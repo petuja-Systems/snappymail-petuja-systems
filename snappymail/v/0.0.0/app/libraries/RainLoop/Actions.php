@@ -399,11 +399,20 @@ class Actions
 			$sFileName = \preg_replace('/[^a-zA-Z0-9@_+=\-\.\/!()\[\]]/', '', $sFileName);
 		}
 
-		if (!\strlen($sFileName)) {
-			$sFileName = 'snappymail-log.txt';
+		if (!\strlen($sFileName) || '/' === \substr($sFileName, -1)) {
+			$sFileName .= 'snappymail-log.txt';
 		}
 
-		return $sFileName;
+		// GHSA-9cmw-3ghj-9q55, stricter than SnappyMail e1d4174e1: a log file always
+		// ends in .log or .txt, and no inner extension of its name survives, so an
+		// admin-chosen name cannot become a script for the web server.
+		$iBase = \strrpos($sFileName, '/');
+		$iBase = false === $iBase ? 0 : $iBase + 1;
+		$sBaseName = \substr($sFileName, $iBase);
+		if (!\preg_match('/\.(log|txt)$/Di', $sBaseName)) {
+			$sBaseName .= '.txt';
+		}
+		return \substr($sFileName, 0, $iBase) . \preg_replace('/\.(?=.*\.)/', '-', $sBaseName);
 	}
 
 	/**
@@ -991,6 +1000,9 @@ class Actions
 				$oAccount->ImapConnectAndLogin($this->ImapClient(), $this->oConfig);
 			} catch (\MailSo\Net\Exceptions\ConnectionException $oException) {
 				throw new Exceptions\ClientException(Notifications::ConnectionError, $oException);
+			} catch (\MailSo\Imap\Exceptions\NegativeResponseException $oException) {
+				throw new Exceptions\ClientException($oException->isTemporaryLoginFailure()
+					? Notifications::MailServerError : Notifications::AuthError, $oException);
 			} catch (\Throwable $oException) {
 				throw new Exceptions\ClientException(Notifications::AuthError, $oException);
 			}

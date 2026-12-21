@@ -1,5 +1,12 @@
 # Account storage and offline recovery
 
+For a new, empty Linux installation, `docs/FRESH_INSTALLATION.md` describes the
+explicit native-only mode and its private-directory requirements. That mode
+uses registry schema 2, refuses legacy main and child bindings, and creates no
+M9 migration or acceptance evidence. Its sibling `storage/` directory remains
+available for shared operational entries; account data uses native
+`storage-v2/` identities. Unknown schemas and ambiguous data fail closed.
+
 petuja.email keeps account-storage ownership in a private registry. Existing
 legacy storage cannot be assigned from directory names, credentials or a
 successful login: an unassigned legacy tree blocks access until the operator
@@ -7,7 +14,7 @@ supplies an independently verified ownership map. An ordinary restore that
 changes file identity may require re-attestation. No data is moved by the
 adoption tool.
 
-Use the `cli/account-storage.php` from the corresponding source with PHP 8.2.35
+Use the `cli/account-storage.php` from the corresponding source with PHP 8.5.14
 or newer. First back up the private data and metadata, and stop all web/PHP
 workers, old-version workers, scheduled garbage collection and GPG processes.
 The `--offline` flag asserts this quiescence; the tool does not establish it.
@@ -62,3 +69,57 @@ as `source`; a v2 child uses its full parent-scoped digest.
 `--reattest --resume` repeats an interrupted re-attestation. Preserve the
 existing registry and data if the tool refuses;
 never remove a pending marker to force startup.
+
+## Restoring a native installation
+
+A restore onto other files (a new volume, disk or host, or an unpacked archive)
+gives the account directories new device and inode numbers. The application
+then refuses the accounts until the operator re-attests them. This is intended:
+do not edit the registry, delete markers or automate a confirmation for data
+whose ownership has not been checked.
+
+1. Keep the service closed. Stop the web server, PHP-FPM, scheduled jobs and
+   GPG processes, for the backup as well as for the restore.
+2. Back up together and keep together: the private data directory with numeric
+   ownership and modes (`tar --numeric-owner -p`), `SALT.php`, the installation
+   marker, the registry, and an external Contacts database dumped while the
+   application is stopped.
+3. Keep the ownership map with your operating records, outside the server and
+   updated when accounts are added. It names every main identity and every
+   additional account. A v2 main account uses `"layout": "v2"` with its
+   directory name under `storage-v2/` as `source`; a v2 child uses its
+   directory name under that account's `.accounts-v2/`.
+4. Restore into an empty directory outside the webroot, owned by the PHP-FPM
+   user with mode 0700, and restore the database into an empty database.
+5. Compare the restored registry identities with your map. Investigate every
+   difference; never build the map only from the data you are about to attest.
+6. As the PHP-FPM user, run the tool from the corresponding source:
+
+   ```sh
+   php cli/account-storage.php --offline --reattest \
+     --storage=/absolute/private/_data_/_default_/storage \
+     --map=/private/authoritative.json
+   ```
+
+   After an interruption, investigate the cause and repeat it with
+   `--reattest --resume` and the same map.
+7. Before opening access, sign in with a test account that uses two-factor
+   authentication and check settings, additional accounts and contacts against
+   the state recorded before the backup.
+
+### MySQL dumps
+
+On MySQL 8, `mysqldump` asks for the global `PROCESS` privilege to read
+tablespace definitions and reports an error without it, while still ending with
+exit status 0, so check its error output. Contacts tables use the
+default tablespace, so the application database can be dumped without that
+information and without the privilege:
+
+```sh
+mysqldump --single-transaction --no-tablespaces --databases <database> > contacts.sql
+```
+
+Tested with MySQL 8.4 and a dump user holding only `SELECT` on the Contacts
+database. `--single-transaction` gives a consistent copy of InnoDB tables only.
+If you add views, triggers, routines or your own tablespaces, this command and
+grant do not cover them.

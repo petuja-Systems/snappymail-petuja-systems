@@ -192,14 +192,18 @@ class MailClient
 			throw new \ValueError;
 		}
 
+		$sMimeIndex = \trim($sMimeIndex);
+		// SnappyMail 3.3.0 9f3637755, checked before the session is touched
+		if (\strlen($sMimeIndex) && !\MailSo\Imap\Section::validatePart($sMimeIndex)) {
+			throw new \ValueError('Invalid MIME part number');
+		}
+
 		$this->oImapClient->FolderExamine($sFolderName);
 
 		$sFileName = '';
 		$sContentType = '';
 		$sMailEncoding = '';
 		$sPeek = FetchType::BODY_PEEK;
-
-		$sMimeIndex = \trim($sMimeIndex);
 		$aFetchResponse = $this->oImapClient->Fetch(array(
 			\strlen($sMimeIndex)
 				? FetchType::BODY_PEEK.'['.$sMimeIndex.'.MIME]'
@@ -640,7 +644,9 @@ class MailClient
 		$aSortTypes = [];
 		if ($bUseSort) {
 			if ($oParams->sSort) {
-				// TODO: $oParams->sortValid($this->oImapClient);
+				if (1 !== \preg_match('/^(REVERSE[ ]+)?(ARRIVAL|CC|DATE|FROM|SIZE|SUBJECT|TO|DISPLAYFROM|DISPLAYTO)$/D', $oParams->sSort)) {
+					throw new \ValueError('Invalid sort');
+				}
 				$aSortTypes[] = $oParams->sSort;
 			}
 			if (!\str_contains($oParams->sSort, 'DATE')) {

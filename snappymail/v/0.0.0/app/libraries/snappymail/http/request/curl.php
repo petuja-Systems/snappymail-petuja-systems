@@ -114,7 +114,7 @@ class CURL extends \SnappyMail\HTTP\Request
 			}
 			return new Response($request_url, $code, $this->response_headers, $this->response_body, $this->response_limit);
 		} finally {
-			\curl_close($c);
+			unset($c);
 			$this->response_headers = array();
 			$this->header_block = array();
 			$this->header_bytes = 0;

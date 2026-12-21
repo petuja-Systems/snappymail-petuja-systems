@@ -88,8 +88,10 @@ class File implements \MailSo\Cache\DriverInterface
 				. \substr($sKeyPath, 0, 2) . '/' . \substr($sKeyPath, 2, 2) . '/' . $sKeyPath;
 			if ($bMkDir) {
 				$dir = \dirname($sFilePath);
-				if (!\is_dir($dir) && !\mkdir($dir, 0700, true)) {
-					\error_log("mkdir({$dir}) failed");
+				try {
+					\MailSo\Base\Utils::mkdir($dir);
+				} catch (\RuntimeException $oException) {
+					\error_log($oException->getMessage());
 					$sFilePath = '';
 				}
 			}

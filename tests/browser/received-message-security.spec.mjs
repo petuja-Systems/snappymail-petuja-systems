@@ -33,7 +33,7 @@ const safeLinks = [
 	'<a id="unsafe-scheme-normalized-link" href="  JaVaScRiPt:safelinks.protection.outlook.com/?url=https%3A%2F%2Fevil.example.test%2Fpage">Unsafe normalized wrapper link</a>',
 	'<a id="unsafe-scheme-copernica-link" data-x-href-tracking="javascript:alert(2)" href="javascript:wrapper.example/https%253A%252F%252Fevil.example.test%252Fpage">Unsafe Copernica wrapper link</a>'
 ].join('');
-const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=', 'base64');
+const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==', 'base64');
 const startupActions = new Set([
 	'Folders', 'AccountsAndIdentities', 'SMimeGetCertificates', 'SettingsUpdate', 'FolderInformation',
 	'FolderInformationMultiply', 'SystemFoldersUpdate', 'AppDelayStart', 'TwoFactorState'

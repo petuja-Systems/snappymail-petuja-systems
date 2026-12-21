@@ -153,10 +153,27 @@ function releaseZipAddString(ZipArchive $zip, string $name, string $contents, in
 
 $options = getopt('', ['aur','docker','skip-gulp','debian','sign']);
 
-$gulp = trim(`which gulp`);
-if (!$gulp) {
-	exit('gulp not installed, run as root: npm install --global gulp-cli');
+function releaseTool(string $name, bool $required = true): ?string
+{
+	foreach (explode(PATH_SEPARATOR, (string) getenv('PATH')) as $directory) {
+		if ('' === $directory) {
+			continue;
+		}
+		foreach (PHP_OS_FAMILY === 'Windows' ? ['', '.exe', '.cmd'] : [''] as $suffix) {
+			$path = $directory . DIRECTORY_SEPARATOR . $name . $suffix;
+			if (is_file($path) && is_executable($path)) {
+				return $path;
+			}
+		}
+	}
+	if ($required) {
+		releaseArchiveFailure("required tool not found: {$name}");
+	}
+	fwrite(STDERR, "Skipping optional compression: {$name} not found\n");
+	return null;
 }
+
+$gulp = releaseTool('gulp');
 
 $packageContents = file_get_contents(releaseArchiveSourcePath('package.json'));
 $package = false !== $packageContents ? json_decode($packageContents) : null;
@@ -191,11 +208,9 @@ $options['aur'] = isset($options['aur']);
 
 // Docker build
 $options['docker'] = isset($options['docker']);
-if ($options['docker'] && !($docker = trim(`which docker`))) {
-	exit('docker not found');
-}
+$docker = $options['docker'] ? releaseTool('docker') : null;
 if ($options['docker'] && $options['aur']) {
-	exit('Conflict between docker and aur');
+	releaseArchiveFailure('Conflict between docker and aur');
 }
 
 $destPath = "build/dist/releases/webmail/{$package->version}/";
@@ -210,31 +225,31 @@ $tar_destination = "{$destPath}snappymail-{$package->version}.tar";
 
 if (!isset($options['skip-gulp'])) {
 	echo "\x1b[33;1m === Gulp === \x1b[0m\n";
-	passthru($gulp, $return_var);
+	passthru(escapeshellarg($gulp), $return_var);
 	if ($return_var) {
-		exit("gulp failed with error code {$return_var}\n");
+		releaseArchiveFailure("gulp failed with error code {$return_var}\n");
 	}
 
-	$cmddir = escapeshellcmd(ROOT_DIR) . '/snappymail/v/0.0.0/static';
+	$cmddir = escapeshellarg(ROOT_DIR . '/snappymail/v/0.0.0/static');
 
-	if ($gzip = trim(`which gzip`)) {
+	if ($gzip = releaseTool('gzip', false)) {
 		echo "\x1b[33;1m === Gzip *.js and *.css === \x1b[0m\n";
-		passthru("{$gzip} -n -k -f --best {$cmddir}/js/*.js", $return_var);
+		passthru(escapeshellarg($gzip) . " -n -k -f --best {$cmddir}/js/*.js", $return_var);
 		if ($return_var) releaseArchiveFailure("gzip failed with error code {$return_var}\n");
-		passthru("{$gzip} -n -k -f --best {$cmddir}/js/min/*.js", $return_var);
+		passthru(escapeshellarg($gzip) . " -n -k -f --best {$cmddir}/js/min/*.js", $return_var);
 		if ($return_var) releaseArchiveFailure("gzip failed with error code {$return_var}\n");
-		passthru("{$gzip} -n -k -f --best {$cmddir}/css/admin*.css", $return_var);
+		passthru(escapeshellarg($gzip) . " -n -k -f --best {$cmddir}/css/admin*.css", $return_var);
 		if ($return_var) releaseArchiveFailure("gzip failed with error code {$return_var}\n");
-		passthru("{$gzip} -n -k -f --best {$cmddir}/css/app*.css", $return_var);
+		passthru(escapeshellarg($gzip) . " -n -k -f --best {$cmddir}/css/app*.css", $return_var);
 		if ($return_var) releaseArchiveFailure("gzip failed with error code {$return_var}\n");
 		unlink(ROOT_DIR . '/snappymail/v/0.0.0/static/js/boot.js.gz');
 		unlink(ROOT_DIR . '/snappymail/v/0.0.0/static/js/min/boot.min.js.gz');
 	}
 
-	if ($brotli = trim(`which brotli`)) {
+	if ($brotli = releaseTool('brotli', false)) {
 		echo "\x1b[33;1m === Brotli *.js and *.css === \x1b[0m\n";
 		foreach (['js/*.js', 'js/min/*.js', 'css/admin*.css', 'css/app*.css'] as $pattern) {
-			passthru("{$brotli} -f -k --best {$cmddir}/{$pattern}", $return_var);
+			passthru(escapeshellarg($brotli) . " -f -k --best {$cmddir}/{$pattern}", $return_var);
 			if ($return_var) releaseArchiveFailure("brotli failed with error code {$return_var}");
 		}
 		unlink(ROOT_DIR . '/snappymail/v/0.0.0/static/js/boot.js.br');
@@ -258,7 +273,7 @@ foreach (['css/app.min.css', 'css/admin.min.css', 'css/boot.min.css',
 // Temporary rename folder to speed up PharData
 //if (!rename('snappymail/v/0.0.0', "snappymail/v/{$package->version}")){
 if (!rename('snappymail/v/0.0.0', "snappymail/v/{$package->version}")) {
-	exit('Failed to temporary rename snappymail/v/0.0.0');
+	releaseArchiveFailure('Failed to temporarily rename snappymail/v/0.0.0');
 }
 register_shutdown_function(function(){
 	// Rename folder back to original
@@ -273,11 +288,26 @@ date_default_timezone_set('UTC');
 
 $zip = new ZipArchive();
 if (!$zip->open($zip_destination, ZIPARCHIVE::CREATE)) {
-	exit("Failed to create {$zip_destination}");
+	releaseArchiveFailure("Failed to create {$zip_destination}");
 }
 
 $tar = new PharData($tar_destination);
 $tar->startBuffering();
+
+// Explicit parents keep extraction modes independent of the extractor's umask.
+foreach (['snappymail', 'snappymail/v', 'data', 'docs'] as $directory) {
+	releaseZipAddDirectory($zip, $directory, $directory, $zipTimestamp);
+}
+if (!$zip->addEmptyDir('LICENSES')) {
+	releaseArchiveFailure('unable to add ZIP directory: LICENSES');
+}
+releaseZipSetMetadata($zip, 'LICENSES', 0040000, 0755, $zipTimestamp);
+$tarParents = $options['docker']
+	? ['v', 'data', 'docs', 'LICENSES']
+	: ['snappymail', 'snappymail/v', 'data', 'docs', 'LICENSES'];
+foreach ($tarParents as $directory) {
+	$tar->addEmptyDir($directory);
+}
 
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator('snappymail/v'), RecursiveIteratorIterator::SELF_FIRST);
 $archiveEntries = [];
@@ -355,6 +385,11 @@ $tar->addFromString('index.php', $index);
 releaseZipAddFile($zip, 'README.md', 'README.md', $zipTimestamp);
 $tar->addFile('README.md');
 
+foreach (['docs/FRESH_INSTALLATION.md', 'docs/MANUAL_TRANSFER.md'] as $guide) {
+	releaseZipAddFile($zip, $guide, $guide, $zipTimestamp);
+	$tar->addFile($guide, $guide);
+}
+
 // Keep the application license with distributable release archives.
 releaseZipAddFile($zip, 'LICENSE', 'LICENSE', $zipTimestamp);
 $tar->addFile('LICENSE');
@@ -375,6 +410,8 @@ $tar->stopBuffering();
 unset($tar);
 releaseArchiveSourcePath('scripts/normalize-release-tar.py');
 putenv('PETUJA_RELEASE_TAR=' . $tar_destination);
+putenv('PETUJA_RELEASE_ZIP=' . $zip_destination);
+putenv('PETUJA_RELEASE_DOCKER=' . ($options['docker'] ? '1' : '0'));
 putenv('PETUJA_RELEASE_EPOCH=' . $zipTimestamp);
 passthru(escapeshellarg($gulp) . ' normalizeReleaseTar', $return_var);
 if ($return_var || !is_file($tar_destination . '.gz')) {
@@ -396,20 +433,21 @@ file_put_contents("{$destPath}core.json", '{
 // Arch User Repository
 if ($options['aur']) {
 	// extension_loaded('blake2')
-	if (!function_exists('b2sum') && $b2sum = trim(`which b2sum`)) {
+	if (!function_exists('b2sum')) {
 		function b2sum($file) {
-			$file = escapeshellarg($file);
-			exec("b2sum --binary {$file} 2>&1", $output, $exitcode);
-			$output = explode(' ', implode("\n", $output));
-			return $output[0];
+			exec(escapeshellarg(releaseTool('b2sum')) . ' --binary ' . escapeshellarg($file), $output, $exitcode);
+			if ($exitcode || !preg_match('/^([a-f0-9]{128}) /', $output[0] ?? '', $matches)) {
+				releaseArchiveFailure('b2sum failed');
+			}
+			return $matches[1];
 		}
 	}
 
-	$b2sums = function_exists('b2sum') ? [
+	$b2sums = [
 		b2sum($tar_destination),
 		b2sum(ROOT_DIR . '/build/arch/snappymail.sysusers'),
 		b2sum(ROOT_DIR . '/build/arch/snappymail.tmpfiles')
-	] : [];
+	];
 
 	file_put_contents('build/arch/.SRCINFO', 'pkgbase = snappymail
 	pkgdesc = modern PHP webmail client
@@ -450,27 +488,32 @@ else if (isset($options['debian'])) {
 else if ($options['docker']) {
 	echo "\x1b[33;1m === Docker === \x1b[0m\n";
 	$zip_filename = "snappymail-{$package->version}.zip";
-	copy($zip_destination, "./.docker/release/{$zip_filename}");
-	if ($docker) {
-		passthru("{$docker} build --pull " . ROOT_DIR . "/.docker/release/ --build-arg FILES_ZIP={$zip_filename} -t snappymail:{$package->version}");
-	} else {
-		echo "Docker not installed!\n";
+	if (!copy($zip_destination, "./.docker/release/{$zip_filename}")) {
+		releaseArchiveFailure('Cannot copy the Docker build input');
 	}
+	passthru(escapeshellarg($docker) . ' build --pull ' . escapeshellarg(ROOT_DIR . '/.docker/release/')
+		. " --build-arg FILES_ZIP={$zip_filename} -t snappymail:{$package->version}", $return_var);
+	if ($return_var) releaseArchiveFailure("Docker build failed with error code {$return_var}");
 }
 
 if (isset($options['sign'])) {
 	echo "\x1b[33;1m === PGP Sign === \x1b[0m\n";
-	passthru('gpg --local-user 1016E47079145542F8BA133548208BA13290F3EB --armor --detach-sign '.escapeshellarg($tar_destination), $return_var);
-	passthru('gpg --local-user 1016E47079145542F8BA133548208BA13290F3EB --armor --detach-sign '.escapeshellarg($zip_destination), $return_var);
+	passthru(escapeshellarg(releaseTool('gpg')) . ' --local-user 1016E47079145542F8BA133548208BA13290F3EB --armor --detach-sign '.escapeshellarg($tar_destination), $return_var);
+	if ($return_var) releaseArchiveFailure("GPG signing failed with error code {$return_var}");
+	passthru(escapeshellarg(releaseTool('gpg')) . ' --local-user 1016E47079145542F8BA133548208BA13290F3EB --armor --detach-sign '.escapeshellarg($zip_destination), $return_var);
+	if ($return_var) releaseArchiveFailure("GPG signing failed with error code {$return_var}");
 	if (isset($options['debian'])) {
-		passthru('gpg --local-user 1016E47079145542F8BA133548208BA13290F3EB --armor --detach-sign '
+		passthru(escapeshellarg(releaseTool('gpg')) . ' --local-user 1016E47079145542F8BA133548208BA13290F3EB --armor --detach-sign '
 			. escapeshellarg(ROOT_DIR . "/build/dist/releases/webmail/{$package->version}/" . basename(DEB_DEST_DIR.'.deb')), $return_var);
+		if ($return_var) releaseArchiveFailure("GPG signing failed with error code {$return_var}");
 		// https://github.com/the-djmaze/snappymail/issues/185#issuecomment-1059420588
-		passthru('gpg --local-user 1016E47079145542F8BA133548208BA13290F3EB --digest-algo SHA512 --clearsign --output '
+		passthru(escapeshellarg(releaseTool('gpg')) . ' --local-user 1016E47079145542F8BA133548208BA13290F3EB --digest-algo SHA512 --clearsign --output '
 			. escapeshellarg(ROOT_DIR . "/build/dist/releases/webmail/{$package->version}/InRelease") . ' '
 			. escapeshellarg(ROOT_DIR . "/build/dist/releases/webmail/{$package->version}/Release"), $return_var);
-		passthru('gpg --local-user 1016E47079145542F8BA133548208BA13290F3EB --digest-algo SHA512 -abs --output '
+		if ($return_var) releaseArchiveFailure("GPG signing failed with error code {$return_var}");
+		passthru(escapeshellarg(releaseTool('gpg')) . ' --local-user 1016E47079145542F8BA133548208BA13290F3EB --digest-algo SHA512 -abs --output '
 			. escapeshellarg(ROOT_DIR . "/build/dist/releases/webmail/{$package->version}/Release.gpg") . ' '
 			. escapeshellarg(ROOT_DIR . "/build/dist/releases/webmail/{$package->version}/Release"), $return_var);
+		if ($return_var) releaseArchiveFailure("GPG signing failed with error code {$return_var}");
 	}
 }

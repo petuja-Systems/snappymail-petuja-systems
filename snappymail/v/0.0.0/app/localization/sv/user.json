@@ -54,8 +54,14 @@
 		"LEGAL_PRIVACY": "Integritet",
 		"LEGAL_SOURCE": "Källkod",
 		"TWO_FACTOR_TITLE": "Tvåstegsverifiering",
+		"TWO_FACTOR_RECOVERY_TITLE": "Använd en återställningskod",
 		"TWO_FACTOR_INSTRUCTION": "Ange en kod från din autentiseringsapp eller en återställningskod.",
+		"TWO_FACTOR_AUTHENTICATOR_INSTRUCTION": "Ange den 6-siffriga koden från din autentiseringsapp.",
 		"TWO_FACTOR_CODE": "Verifieringskod",
+		"TWO_FACTOR_USE_RECOVERY": "Använd en återställningskod i stället",
+		"TWO_FACTOR_USE_AUTHENTICATOR": "Använd en kod från autentiseringsappen i stället",
+		"TWO_FACTOR_RECOVERY_INSTRUCTION": "Ange en av dina återställningskoder för att logga in. Varje kod kan bara användas en gång.",
+		"TWO_FACTOR_RECOVERY_CODE": "Återställningskod",
 		"BUTTON_VERIFY": "Verifiera och logga in"
 	},
 	"TOP_TOOLBAR": {
@@ -243,7 +249,13 @@
 		"ADD_MENU_TAGS": "Taggar",
 		"BUTTON_SHARE_ALL": "Alla",
 		"BUTTON_SYNC": "Synkronisering (CardDAV)",
-		"SEND_TO_ALL_CONTACT_EMAILS": "Send to all contact emails"
+		"SEND_TO_ALL_CONTACT_EMAILS": "Send to all contact emails",
+		"SYNC_KEPT_BOTH": "At least one contact was changed differently here and on the server. Both versions were kept. Please check your address book.",
+		"SYNC_BLOCKED": "CardDAV paused. Check the URL and username in Settings → Contacts. To link the address book shown below, start sync manually in Contacts.",
+		"SYNC_REBIND": "CardDAV paused because the address book could not be verified. Link the following address book? All current contacts and edits will remain local only. Pending deletions will not be sent. Future syncs will import separate copies and may create duplicates. Cancel to check Settings → Contacts.",
+		"SYNC_REBOUND": "Address book linked. No contacts were transferred. Start sync again or wait for the next automatic sync. The copies imported then are linked to the server: deleting one also deletes it there. To remove duplicates safely, first set synchronization to “Read only” in Settings → Contacts, and start sync once before switching back.",
+		"SYNC_EMPTY": "The server address book is empty, so your local changes were not transferred. They remain here. Check the URL in Settings → Contacts. If the address book is meant to be empty, add one contact to it on the server, then start sync manually in Contacts and confirm the link. Earlier contacts then stay local only.",
+		"SYNC_DELETE_SKIPPED": "At least one deletion was not carried out because the server has a different version of the contact. That version was restored in your address book."
 	},
 	"COMPOSE": {
 		"LINK_SHOW_INPUTS": "visa alla fält",
@@ -483,6 +495,8 @@
 		"TFA_QR_INSTRUCTIONS": "Importera denna information till din Google Authenticator klient (eller annan TOTP klient) med denna QR kod eller manuellt med koden här nedan.",
 		"TFA_RECOVERY_CODES": "Backupkoder",
 		"TFA_RECOVERY_CODES_WARNING": "Om du inte kan ta emot koderna med Google Authenticator, så använd backupkoderna för att logga in. När du använt backupkoderna för att logga in så blir dom inaktiva.",
+		"TFA_CURRENT_CODE_LABEL": "Current code",
+		"TFA_CURRENT_CODE_HELP": "To disable or remove two-factor authentication, enter a new 6-digit authenticator code or an unused 9-digit recovery code.",
 		"TFA_CODE_LABEL": "Kod",
 		"TFA_ENABLE": "Aktivera",
 		"TFA_CODE_REJECTED": "That code was not accepted. Check the code and try again.",
@@ -603,7 +617,7 @@
 		"LABEL_REPLY_ALL": "Svara alla",
 		"LABEL_FORWARD": "Vidarebefordra",
 		"LABEL_FORWARD_MULTIPLY": "Vidarebefordra som bilaga(or)",
-		"LABEL_CHECK_ALL": "Kontrollera alla meddelanden",
+		"LABEL_CHECK_ALL": "Markera alla meddelanden",
 		"LABEL_DELETE": "Ta bort",
 		"LABEL_OPEN_THREAD": "Öppna valda trådar",
 		"LABEL_MOVE": "Flytta",

@@ -29,6 +29,7 @@ export class UserSettingsSecurity extends AbstractViewSettings {
 		this.twoFactorState = ko.observable('missing');
 		this.twoFactorBusy = ko.observable(false);
 		this.twoFactorCode = ko.observable('');
+		this.twoFactorCurrentCode = ko.observable('');
 		this.twoFactorError = ko.observable('');
 		this.twoFactorSecret = ko.observable('');
 		this.twoFactorQrCode = ko.observable('');
@@ -178,12 +179,21 @@ export class UserSettingsSecurity extends AbstractViewSettings {
 		if (this.twoFactorBusy()) {
 			return;
 		}
+		const active = this.twoFactorEnabled(),
+			code = this.twoFactorCurrentCode().trim();
+		if (active && (!this.twoFactorCanDisable() || !/^(?:\d{6}|\d{9})$/.test(code))) {
+			this.twoFactorError(i18n('SETTINGS_SECURITY/TFA_CODE_REJECTED'));
+			return;
+		}
 		this.twoFactorBusy(true);
 		this.twoFactorError('');
 		Remote.request(action, iError => {
 			this.twoFactorBusy(false);
+			this.twoFactorCurrentCode('');
 			if (iError) {
-				this.twoFactorError(i18n('SETTINGS_SECURITY/TFA_ERROR'));
+				this.twoFactorError(i18n(active && 102 === iError
+					? 'SETTINGS_SECURITY/TFA_CODE_REJECTED'
+					: 'SETTINGS_SECURITY/TFA_ERROR'));
 				return;
 			}
 
@@ -192,7 +202,11 @@ export class UserSettingsSecurity extends AbstractViewSettings {
 			this.twoFactorRecoveryCodes('');
 			this.twoFactorCode('');
 			this.loadTwoFactorState();
-		});
+		}, active ? { Code: code } : {});
+	}
+
+	onHide() {
+		this.twoFactorCurrentCode('');
 	}
 
 	onBuild() {

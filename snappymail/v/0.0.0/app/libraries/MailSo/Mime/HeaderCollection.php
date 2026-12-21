@@ -136,15 +136,12 @@ class HeaderCollection extends \MailSo\Base\Collection
 					$sHeadersValue = \rtrim($sHeadersValue);
 				}
 
-				if ('=?' === \substr(\ltrim($sHeadersValue), 0, 2)) {
-					$sHeadersValue = \ltrim($sHeadersValue);
+				// Only adjacent encoded words lose their separating whitespace (RFC 2047, 6.2).
+				$continuation = \ltrim($sHeadersValue, " \t");
+				if (!\str_ends_with($sValue, '?=') || !\str_starts_with($continuation, '=?')) {
+					$sValue .= ' ';
 				}
-
-				if ('=?' === \substr($sHeadersValue, 0, 2)) {
-					$sValue .= $sHeadersValue;
-				} else {
-					$sValue .= "\n".$sHeadersValue;
-				}
+				$sValue .= $continuation;
 			} else {
 				if (null !== $sName) {
 					$oHeader = Header::NewInstanceFromEncodedString($sName.': '.$sValue, $this->sParentCharset);

@@ -6,6 +6,104 @@ own product versioning independently from the underlying SnappyMail engine.
 The historical SnappyMail changelog is retained below for upstream provenance
 and technical context.
 
+## petuja.email 1.4.0 — 2026-12-21
+
+Based on SnappyMail 2.38.2. This candidate has not been published.
+
+### Changed
+
+- CardDAV now binds synchronization to the resolved collection and DAV user.
+  Unverified changes pause synchronization. Manual relinking keeps earlier
+  contacts local and imports separate copies on the next run. See
+  [upgrade instructions](docs/MANUAL_TRANSFER.md#carddav-upgrade-to-140).
+  A CardDAV URL that names a user collection instead of an address book now
+  reports an error. An empty server book with waiting local changes is reported.
+
+- Raised the PHP minimum to 8.5.14 and moved the build, integration tests and
+  release container to PHP 8.5. Updated PHP compatibility in the application,
+  bundled libraries and release tooling.
+
+### Security
+
+- Integrated the SnappyMail security fixes published through 3.3.3 that apply
+  to this tree: encoded mail addresses and plain-text links, line-break and
+  argument validation for IMAP, Sieve, SMTP and mail headers, validated MIME
+  part ids, xxtea token hardening, GnuPG key id validation and stricter log
+  file names. The advisory status is documented in
+  `docs/security/upstream-advisories-3.3.3.md`.
+- Deny HTTP access to the versioned `app/` directory in the shipped Nginx
+  configuration.
+- Require a current authenticator or recovery code before disabling or clearing
+  active two-factor authentication.
+- Restrict notification workers explicitly to the same origin by default.
+
+### Fixed
+
+- GnuPG key generation on the server works with a passphrase again, keeps the
+  given name and address as user ID, and no longer passes the passphrase on the
+  command line. An empty passphrase is refused.
+- Parallel first requests no longer fail with an empty page while they create
+  the same data directories.
+- Protect contacts from unintended deletion when one side of a CardDAV sync
+  is empty.
+- Export locally edited CardDAV contacts for every ETag format and send
+  conditional uploads. A failed upload now fails the synchronization and is
+  retried, and a contact changed on both sides is kept in both versions.
+- Delete and overwrite CardDAV contacts only in the version last seen. A newer
+  server version survives a local deletion and is restored, a failed deletion
+  stays open without affecting other contacts, and parallel synchronizations of
+  one account run one after the other. A short notice reports kept or restored
+  versions.
+- Keep embedded images with their HTML message in multipart/related, preserve
+  spaces in folded international headers and retain non-UTF-8 MIME bytes when
+  displaying verified or decrypted S/MIME messages.
+- Preserve early SMTP connection errors and distinguish temporary IMAP
+  failures from invalid credentials when accounting for login attempts.
+- Show the configured attachment limit for oversized uploads and keep
+  Backspace and Delete from skipping text next to nested quotes.
+
+## petuja.email 1.3.2 — Not released separately – included in 1.4.0
+
+Based on SnappyMail 2.38.2. This is a private candidate, not a published release.
+
+### Changed
+
+- Matched authenticator-code entry and the recovery-mode switch to the 2FA
+  mockup, with immediate digit feedback, a centered caret that follows the
+  selection, and formatted-code paste normalization.
+- Added accessible inline validation for incomplete authenticator codes while
+  keeping TOTP verification and recovery-code use on the existing server path.
+
+## petuja.email 1.3.1 — Not released separately – included in 1.4.0
+
+Based on SnappyMail 2.38.2. This is a private candidate, not a published release.
+
+### Changed
+
+- Added a native two-factor login step with separate authenticator and recovery
+  code entry modes.
+
+## petuja.email 1.3.0 — Not released separately – included in 1.4.0
+
+Based on SnappyMail 2.38.2. This is a private candidate, not a published release.
+
+### Changed
+
+- Added an explicit fresh Linux installation mode with a pre-provisioned private
+  data directory and native account-storage bindings. Existing offline recovery
+  and legacy-adoption tools retain their separate contracts.
+- Corrected accessible names in the message list, message view, and Compose
+  dialog; improved Compose keyboard access, narrow layouts and primary-action
+  contrast; and repaired the synthetic demo image used for thumbnail checks.
+- Added installation and manual-transfer guidance to the release archives.
+
+### Security
+
+- Fresh-mode initialization rejects unexpected pre-existing data, unsafe data
+  paths, legacy account bindings, and damaged private initialization state. It
+  serializes initial setup and salt creation without issuing M9 migration or
+  admission evidence.
+
 ## petuja.email 1.1.1 — 2026-10-28
 
 Based on SnappyMail 2.38.2.

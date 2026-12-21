@@ -44,50 +44,100 @@ trait CardDAV
 		/**
 		 * find every <response><href>*.vcf</href> with empty <resourcetype/>
 		 */
-		if (\is_array($aResponse)) {
+		if (\is_array($aResponse) && $aResponse) {
 			$mResult = array();
 			foreach ($aResponse as $sKey => $aItem) {
-				$sKey = \rtrim(\trim($sKey), '\\/');
-				if (!empty($sKey) && is_array($aItem)) {
-					if (isset($aItem['{DAV:}getetag'])) {
-						$aMatch = array();
-						if (\preg_match('/\/([^\/?]+)$/', $sKey, $aMatch) && !empty($aMatch[1])
-						 && !static::hasDAVCollection($aItem))
-						{
-							$sVcfFileName = \urldecode(\urldecode($aMatch[1]));
-							$sKeyID = \preg_replace('/\.vcf$/i', '', $sVcfFileName);
-
-							$mResult[$sKeyID] = array(
-								'deleted' => false,
-								'uid' => $sKeyID,
-								'vcf' => $sVcfFileName,
-								'etag' => \trim(\trim($aItem['{DAV:}getetag']), '"\''),
-								'lastmodified' => '',
-								'changed' => 0
-							);
-
-							if (isset($aItem['{DAV:}getlastmodified'])) {
-								$mResult[$sKeyID]['lastmodified'] = $aItem['{DAV:}getlastmodified'];
-								$mResult[$sKeyID]['changed'] = \MailSo\Base\DateTimeHelper::ParseRFC2822DateString(
-									$aItem['{DAV:}getlastmodified']);
-							} else {
-								$mResult[$sKeyID]['changed'] = \MailSo\Base\DateTimeHelper::TryToParseSpecEtagFormat($mResult[$sKeyID]['etag']);
-								$mResult[$sKeyID]['lastmodified'] = 0 < $mResult[$sKeyID]['changed'] ?
-									\gmdate('c', $mResult[$sKeyID]['changed']) : '';
-							}
-
-							$mResult[$sKeyID]['changed_'] = \gmdate('c', $mResult[$sKeyID]['changed']);
-						}
+				// The listed resource, as the server wrote it
+				$sHref = $sKey;
+				if (static::hasDAVCollection($aItem)) {
+					if (DavBinding::canonical($sHref) !== DavBinding::canonical($oClient->collectionUri)) {
+						return false;
 					}
+					continue;
 				}
+				if (!DavBinding::member($oClient->collectionUri, $sHref)) {
+					return false;
+				}
+				// A failed member also appears here, with no successful properties.
+				// Never infer deletions from a partial inventory.
+				if (!\is_string($aItem['{DAV:}getetag'] ?? null)
+					|| '' === \trim($aItem['{DAV:}getetag'], " \t\r\n\"'")) {
+					return false;
+				}
+				$sKey = \rtrim(\trim($sKey), '\\/');
+				if (!\preg_match('/\/([^\/?]+)$/', $sKey, $aMatch)) {
+					return false;
+				}
+				$sVcfFileName = \urldecode(\urldecode($aMatch[1]));
+				$sKeyID = \preg_replace('/\.vcf$/i', '', $sVcfFileName);
+				if ('' === $sKeyID || isset($mResult[$sKeyID])) {
+					return false;
+				}
+
+				// The ETag is sent back in If-Match
+				if (\preg_match('/[\x00-\x1F\x7F]/', \trim($aItem['{DAV:}getetag']))) {
+					return false;
+				}
+
+				$mResult[$sKeyID] = array(
+					'deleted' => false,
+					'uid' => $sKeyID,
+					'vcf' => $sVcfFileName,
+					'href' => $sHref,
+					'etag' => static::davEtag($aItem['{DAV:}getetag']),
+					'lastmodified' => '',
+					'changed' => 0
+				);
+
+				if (isset($aItem['{DAV:}getlastmodified'])) {
+					$mResult[$sKeyID]['lastmodified'] = $aItem['{DAV:}getlastmodified'];
+					$mResult[$sKeyID]['changed'] = \MailSo\Base\DateTimeHelper::ParseRFC2822DateString(
+						$aItem['{DAV:}getlastmodified']);
+				} else {
+					$mResult[$sKeyID]['changed'] = \MailSo\Base\DateTimeHelper::TryToParseSpecEtagFormat($mResult[$sKeyID]['etag']);
+					$mResult[$sKeyID]['lastmodified'] = 0 < $mResult[$sKeyID]['changed'] ?
+						\gmdate('c', $mResult[$sKeyID]['changed']) : '';
+				}
+
+				$mResult[$sKeyID]['changed_'] = \gmdate('c', $mResult[$sKeyID]['changed']);
 			}
 		}
 
 		return $mResult;
 	}
 
-	protected function davClientRequest(DAVClient $oClient, string $sCmd, string $sUrl, $mData = null) : ?\SnappyMail\HTTP\Response
+	/**
+	 * An ETag is opaque: only the quotes around a strong one are removed,
+	 * so a weak one keeps its W/"..." form.
+	 */
+	private static function davEtag(string $sEtag) : string
 	{
+		$sEtag = \trim($sEtag);
+		return 1 < \strlen($sEtag) && '"' === $sEtag[0] && '"' === $sEtag[-1] ? \substr($sEtag, 1, -1) : $sEtag;
+	}
+
+	/** Whether the value can stand in If-Match: known, not weak, no quote or control character */
+	private static function isStrongEtag(string $sEtag) : bool
+	{
+		return '' !== $sEtag && !\preg_match('/["\x00-\x1F\x7F]/', $sEtag);
+	}
+
+	/** True when the listed version is gone from the server */
+	protected function deleteDavResource(DAVClient $oClient, array $aRemote) : bool
+	{
+		if (!static::isStrongEtag($aRemote['etag'])) {
+			\SnappyMail\Log::warning('PdoAddressBook', 'Remote deletion needs a strong ETag');
+			return false;
+		}
+		$iStatus = 0;
+		$this->davClientRequest($oClient, 'DELETE', $aRemote['href'], null, ['If-Match: "' . $aRemote['etag'] . '"'], $iStatus);
+		// 404 and 410: already removed. 202, 409, 412, other errors and a lost reply leave it open.
+		return \in_array($iStatus, [200, 204, 404, 410], true);
+	}
+
+	protected function davClientRequest(DAVClient $oClient, string $sCmd, string $sUrl, $mData = null, array $aHeaders = [], ?int &$iStatus = null) : ?\SnappyMail\HTTP\Response
+	{
+		$iStatus = 0;
 		\MailSo\Base\Utils::ResetTimeLimit();
 
 		$this->logWrite($sCmd.' '.$sUrl.(('PUT' === $sCmd || 'POST' === $sCmd) && null !== $mData ? ' ('.\strlen($mData).')' : ''),
@@ -95,18 +145,24 @@ trait CardDAV
 
 		try
 		{
+			$sBody = null;
 			if (('PUT' === $sCmd || 'POST' === $sCmd) && null !== $mData) {
-				return $oClient->request($sCmd, $sUrl, $mData, array(
-					'Content-Type' => 'text/vcard; charset=utf-8'
-				));
+				// The HTTP client sends each entry as a complete header line
+				\array_unshift($aHeaders, 'Content-Type: text/vcard; charset=utf-8');
+				$sBody = $mData;
 			}
-			return $oClient->request($sCmd, $sUrl);
+			$oResponse = $oClient->request($sCmd, $sUrl, $sBody, $aHeaders);
+			$iStatus = $oResponse->status;
+			return $oResponse;
 //			if ('GET' === $sCmd) {
 //				$this->oLogger->WriteDump($aResponse, \LOG_INFO, 'DAV');
 //			}
 		}
 		catch (\Throwable $oException)
 		{
+			if ($oException instanceof \SnappyMail\HTTP\Exception) {
+				$iStatus = $oException->getCode();
+			}
 			$this->logException($oException);
 		}
 

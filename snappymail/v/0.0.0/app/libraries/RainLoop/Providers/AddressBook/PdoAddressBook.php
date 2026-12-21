@@ -83,53 +83,142 @@ class PdoAddressBook
 		return 0 < $this->iUserID;
 	}
 
-	private function flushDeletedContacts() : bool
+	/** Removes only the given tombstones, never one created during this run */
+	private function flushDeletedContacts(array $aContactIds) : void
 	{
-		return !!$this->prepareAndExecute('DELETE FROM rainloop_ab_contacts WHERE id_user = :id_user AND deleted = 1', array(
-			':id_user' => array($this->iUserID, \PDO::PARAM_INT)
-		));
+		if ($aContactIds) {
+			$this->prepareAndExecute('DELETE FROM rainloop_ab_contacts WHERE id_user = :id_user AND deleted = 1'
+				. ' AND id_contact IN (' . \implode(',', \array_map('intval', $aContactIds)) . ')',
+				array(':id_user' => array($this->iUserID, \PDO::PARAM_INT))
+			);
+		}
 	}
 
-	private function prepareDatabaseSyncData() : array
+	private function syncRows() : array
 	{
-		$aResult = array();
-		$oStmt = $this->prepareAndExecute('SELECT id_contact, id_contact_str, changed, deleted, etag
-			FROM rainloop_ab_contacts
-			WHERE id_user = :id_user
-			ORDER BY deleted DESC',
-			array(':id_user' => array($this->iUserID, \PDO::PARAM_INT))
+		$oStmt = $this->prepareAndExecute('SELECT c.id_contact, c.id_contact_str, c.changed, c.deleted, c.etag,
+				p.prop_value AS pending
+			FROM rainloop_ab_contacts AS c
+			LEFT JOIN rainloop_ab_properties AS p
+				ON (p.id_contact = c.id_contact AND p.id_user = c.id_user AND p.prop_type = :prop_type)
+			WHERE c.id_user = :id_user
+			ORDER BY c.deleted DESC',
+			array(
+				':id_user' => array($this->iUserID, \PDO::PARAM_INT),
+				':prop_type' => array(PropertyType::DAV_PENDING, \PDO::PARAM_INT)
+			)
 		);
 
-		if ($oStmt) {
-			$aFetch = $oStmt->fetchAll(\PDO::FETCH_ASSOC);
-			if (\is_array($aFetch) && \count($aFetch)) {
-				foreach ($aFetch as $aItem) {
-					if ($aItem && isset($aItem['id_contact'], $aItem['id_contact_str'], $aItem['changed'], $aItem['deleted'], $aItem['etag']) &&
-						!empty($aItem['id_contact_str'])) {
-						$sKeyID = $aItem['id_contact_str'];
+		return $oStmt->fetchAll(\PDO::FETCH_ASSOC);
+	}
 
-						$aResult[$sKeyID] = array(
-							'deleted' => !empty($aItem['deleted']),
-							'id_contact' => $aItem['id_contact'],
-							'uid' => $sKeyID,
-							'etag' => $aItem['etag'],
-							'changed' => (int) $aItem['changed']
-						);
-					}
+	private function prepareDatabaseSyncData(array $rows, array $isolated) : array
+	{
+		$aResult = [];
+		foreach ($rows as $aItem) {
+			if (isset($isolated[$aItem['id_contact']])) {
+				continue;
+			}
+			if ($aItem && isset($aItem['id_contact'], $aItem['id_contact_str'], $aItem['changed'], $aItem['deleted'], $aItem['etag']) &&
+				!empty($aItem['id_contact_str'])) {
+				$sKeyID = $aItem['id_contact_str'];
+
+				// Deleted rows come first: a live contact with the same UID replaces them
+				$aTombstones = $aResult[$sKeyID]['tombstones'] ?? array();
+				if (!empty($aItem['deleted'])) {
+					$aTombstones[$aItem['id_contact']] = (string) $aItem['etag'];
 				}
+
+				$aResult[$sKeyID] = array(
+					'deleted' => !empty($aItem['deleted']),
+					'id_contact' => $aItem['id_contact'],
+					'uid' => $sKeyID,
+					'etag' => (string) $aItem['etag'],
+					'changed' => (int) $aItem['changed'],
+					'pending' => !empty($aItem['pending']),
+					'tombstones' => $aTombstones
+				);
 			}
 		}
-
 		return $aResult;
 	}
 
-	public function Sync() : bool
+	public function saveSyncSettings(string $url, string $user, callable $operation) : bool
 	{
-		if (1 > $this->iUserID) {
+		return $this->withSyncLock(function () use ($url, $user, $operation) {
+			if ('' !== $url) {
+				$binding = new DavBinding($this->syncPath() . '.json');
+				$exists = $this->prepareAndExecute('SELECT 1 FROM rainloop_ab_contacts WHERE id_user = :id_user LIMIT 1',
+					[':id_user' => [$this->iUserID, \PDO::PARAM_INT]])->fetchColumn();
+				if (!$exists) {
+					$binding->reserve($url, $user);
+				}
+			}
+			return $operation();
+		});
+	}
+
+	protected function withSyncLock(callable $operation, ?int $userId = null) : bool
+	{
+		$userId ??= $this->iUserID;
+		if (1 > $userId) {
 			\SnappyMail\Log::warning('PdoAddressBook', 'Sync() invalid $iUserID');
 			return false;
 		}
 
+		// A second run for the same account would resolve the same changes again
+		$rLock = $this->lockSync($userId);
+		if (!$rLock) {
+			\SnappyMail\Log::warning('PdoAddressBook', 'Sync() cannot lock the address book');
+			return false;
+		}
+		try {
+			return $operation();
+		} finally {
+			\flock($rLock, LOCK_UN);
+			\fclose($rLock);
+		}
+	}
+
+	public function Sync(?callable $reload = null, string $confirmation = '') : bool
+	{
+		$aNotice = ['keptBoth' => false, 'deletionSkipped' => false];
+		try {
+			return $this->withSyncLock(function () use ($reload, $confirmation, &$aNotice) {
+				if ($reload) {
+					$this->setDAVClientConfig($reload(), $this->davAllowedOrigins);
+				}
+				return $this->synchronize($aNotice, $confirmation);
+			});
+		} finally {
+			if (\in_array(true, $aNotice, true)) {
+				\SnappyMail\HTTP\Stream::JSON(['ContactsSyncNotice' => $aNotice]);
+			}
+		}
+	}
+
+	private function syncPath(?int $userId = null) : string
+	{
+		return APP_PRIVATE_DATA . 'contacts-sync/' . \hash('sha256', $this->settings->dsn . "\n" . ($userId ?? $this->iUserID));
+	}
+
+	/** @return resource|null Held until the run ends; other accounts have their own file */
+	private function lockSync(int $userId)
+	{
+		$sDirectory = APP_PRIVATE_DATA . 'contacts-sync';
+		if (!\is_dir($sDirectory) && !@\mkdir($sDirectory, 0700) && !\is_dir($sDirectory)) {
+			return null;
+		}
+		$rLock = @\fopen($this->syncPath($userId) . '.lock', 'c');
+		if ($rLock && \flock($rLock, LOCK_EX)) {
+			return $rLock;
+		}
+		$rLock && \fclose($rLock);
+		return null;
+	}
+
+	private function synchronize(array &$aNotice, string $confirmation) : bool
+	{
 		try {
 			$oClient = $this->getDavClient();
 		} catch (\SnappyMail\DAV\UriException $e) {
@@ -153,7 +242,24 @@ class PdoAddressBook
 		\SnappyMail\HTTP\Stream::JSON(['messsage'=>"Received ".\count($aRemoteSyncData)." remote contacts in {$time} seconds"]);
 		\SnappyMail\Log::info('PdoAddressBook', \count($aRemoteSyncData) . ' remote contacts');
 
-		$aLocalSyncData = $this->prepareDatabaseSyncData();
+		// Bind the final listing after discovery and same-origin redirects.
+		$sPath = $oClient->collectionUri;
+		if ('/' !== \substr($sPath, -1)) {
+			return false;
+		}
+		$oClient->pinCollection = true;
+		$binding = new DavBinding($this->syncPath() . '.json');
+		$rows = $this->syncRows();
+		if (!$binding->check($sPath, $this->aDAVConfig['User'], $rows, $aRemoteSyncData, $confirmation, $aNotice)) {
+			return !empty($aNotice['rebound']);
+		}
+		if (!$aRemoteSyncData && $binding->hasHistory($rows)) {
+			// An empty listing cannot authorize deletions or receive pending uploads. Say what waits.
+			$aNotice['heldBack'] = $this->isDAVReadWrite() && $binding->hasUnsent($rows);
+			return true;
+		}
+		$aLocalSyncData = $this->prepareDatabaseSyncData($rows, $binding->isolated());
+		unset($rows);
 		\SnappyMail\Log::info('PdoAddressBook', \count($aLocalSyncData) . ' local contacts');
 
 //		$this->oLogger->WriteDump($aRemoteSyncData);
@@ -161,146 +267,417 @@ class PdoAddressBook
 
 		$bReadWrite = $this->isDAVReadWrite();
 
-		// Delete remote when Mode = read + write
+		/**
+		 * SnappyMail 1a0c9872b (#2060): an empty list on either side is far more
+		 * often a fault than a real "delete everything" (a fresh local store, a
+		 * listing that failed to parse, a stale server index). Skip the deletions
+		 * in that direction and let the following import/export reconcile.
+		 */
+		$iLocalLive = 0;
+		foreach ($aLocalSyncData as $aGuardData) {
+			if (empty($aGuardData['deleted'])) {
+				++$iLocalLive;
+			}
+		}
+		$iRemoteCount = \count($aRemoteSyncData);
+		$bProtectRemote = (0 === $iLocalLive && 0 < $iRemoteCount);
+		$bProtectLocal = (0 === $iRemoteCount && 0 < $iLocalLive);
+		if ($bProtectRemote) {
+			\SnappyMail\Log::warning('PdoAddressBook', "Sync() local store is empty while remote holds"
+				. " {$iRemoteCount} contacts: importing only, no remote deletions");
+		}
+		if ($bProtectLocal) {
+			\SnappyMail\Log::warning('PdoAddressBook', "Sync() remote listing is empty while local holds"
+				. " {$iLocalLive} contacts: keeping local, no local deletions");
+		}
+
+		$bFailed = false;
 		if ($bReadWrite) {
 			\SnappyMail\Log::info('PdoAddressBook', 'Sync() is import and export');
-			$iCount = 0;
-			foreach ($aLocalSyncData as $sKey => $aData) {
-				if ($aData['deleted']) {
-					++$iCount;
-					unset($aLocalSyncData[$sKey]);
-					if (isset($aRemoteSyncData[$sKey], $aRemoteSyncData[$sKey]['vcf'])) {
-						\SnappyMail\HTTP\Stream::JSON(['messsage'=>"Delete remote {$sKey}"]);
-						$this->davClientRequest($oClient, 'DELETE', $sPath.$aRemoteSyncData[$sKey]['vcf']);
-					}
-				}
-			}
-			if ($iCount) {
-				\SnappyMail\Log::info('PdoAddressBook', $iCount . ' remote contacts removed');
-			}
 		} else {
 			\SnappyMail\Log::info('PdoAddressBook', 'Sync() is import only');
 		}
 
-		// Delete local
-		$aIdsForDeletion = array();
+		// Deletions made here. A tombstone is only removed once its outcome is known.
+		$aSettled = array();
 		foreach ($aLocalSyncData as $sKey => $aData) {
-			if (!empty($aData['etag']) && !isset($aRemoteSyncData[$sKey])) {
-				$aIdsForDeletion[] = $aData['id_contact'];
+			$aTombstones = $aData['tombstones'];
+			// Read-only: the server stays authoritative and the contact is imported again.
+			// A live contact with the same UID replaces its tombstones.
+			if (!$aData['deleted'] || !$bReadWrite) {
+				$aSettled += $aTombstones;
+				continue;
+			}
+			unset($aLocalSyncData[$sKey]);
+			$aRemote = $aRemoteSyncData[$sKey] ?? null;
+			if (!$aRemote) {
+				// Gone on the server too, but an empty listing is not trusted for that
+				if (!$bProtectLocal) {
+					$aSettled += $aTombstones;
+				}
+				continue;
+			}
+			// The listing predates what happens now: do not import this entry from it
+			unset($aRemoteSyncData[$sKey]);
+			if (!\in_array($aRemote['etag'], $aTombstones, true)) {
+				// Not the version that was deleted: it stays, and comes back here
+				\SnappyMail\HTTP\Stream::JSON(['messsage'=>"Restore local {$sKey}"]);
+				if ($this->restoreContact($oClient, $aRemote, \array_key_first($aTombstones))) {
+					$aSettled += \array_slice($aTombstones, 1, null, true);
+					$aNotice['deletionSkipped'] = true;
+				} else {
+					$bFailed = true;
+				}
+			} else if ($bProtectRemote) {
+				// The empty-store guard drops the deletions and imports
+				$aSettled += $aTombstones;
+				$aRemoteSyncData[$sKey] = $aRemote;
+			} else {
+				\SnappyMail\HTTP\Stream::JSON(['messsage'=>"Delete remote {$sKey}"]);
+				if ($this->deleteDavResource($oClient, $aRemote)) {
+					$aSettled += $aTombstones;
+				} else {
+					$bFailed = true;
+				}
 			}
 		}
-		if (\count($aIdsForDeletion)) {
-			\SnappyMail\HTTP\Stream::JSON(['messsage'=>'Delete local ' . \implode(', ', $aIdsForDeletion)]);
-			$this->DeleteContacts($aIdsForDeletion);
-			\SnappyMail\Log::info('PdoAddressBook', \count($aIdsForDeletion) . ' local contacts removed');
-			unset($aIdsForDeletion);
+		$this->flushDeletedContacts(\array_keys($aSettled));
+
+		// Gone on the server
+		$aRemoved = array();
+		if (!$bProtectLocal) {
+			foreach ($aLocalSyncData as $sKey => $aData) {
+				if ($aData['deleted'] || '' === $aData['etag'] || isset($aRemoteSyncData[$sKey])) {
+					continue;
+				}
+				$iIdContact = (int) $aData['id_contact'];
+				$bRemoved = $this->removeUneditedContact($iIdContact);
+				if ($bRemoved) {
+					$aRemoved[] = $iIdContact;
+				} else if (null === $bRemoved) {
+					$bFailed = true;
+				} else if ('' !== $this->getPendingToken($iIdContact)) {
+					// An edit that never reached the server outlives a remote deletion:
+					// forget the old version so it counts as a new contact.
+					$this->setEtag($iIdContact, '');
+					$aLocalSyncData[$sKey]['etag'] = '';
+				}
+			}
+		}
+		if ($aRemoved) {
+			\SnappyMail\HTTP\Stream::JSON(['messsage'=>'Delete local ' . \implode(', ', $aRemoved)]);
+			\SnappyMail\Log::info('PdoAddressBook', \count($aRemoved) . ' local contacts removed');
 		}
 
-		$this->flushDeletedContacts();
-
-		// local is new or newer
+		// local is new, or edited while the server version is still the one it was based on
 		if ($bReadWrite) {
 			foreach ($aLocalSyncData as $sKey => $aData) {
-				if ((empty($aData['etag']) && !isset($aRemoteSyncData[$sKey])) // new
-				 // newer
-				 || (!empty($aData['etag']) && isset($aRemoteSyncData[$sKey]) &&
-						$aRemoteSyncData[$sKey]['etag'] !== $aData['etag'] &&
-						$aRemoteSyncData[$sKey]['changed'] < $aData['changed']
-					)
-				) {
-					\SnappyMail\HTTP\Stream::JSON(['messsage'=>"Update remote {$sKey}"]);
-					$mID = $aData['id_contact'];
-					$oContact = $this->GetContactByID($mID);
-					if ($oContact) {
-						$sRemoteID = isset($aRemoteSyncData[$sKey]['vcf']) && !empty($aData['etag'])
-							? $aRemoteSyncData[$sKey]['vcf'] : '';
-						\SnappyMail\Log::info('PdoAddressBook', "Update contact {$sKey} in DAV");
-						$oResponse = $this->davClientRequest($oClient, 'PUT',
-							$sPath . ($sRemoteID ?: $oContact->IdContactStr.'.vcf'),
-							$oContact->vCard->serialize() . "\r\n\r\n");
-						if ($oResponse) {
-							$sEtag = \trim(\trim($oResponse->getHeader('etag')), '"\'');
-							$sDate = \trim($oResponse->getHeader('date'));
-							if (!empty($sEtag)) {
-								$iChanged = empty($sDate) ? \time() : \MailSo\Base\DateTimeHelper::ParseRFC2822DateString($sDate);
-								$this->prepareAndExecute('UPDATE rainloop_ab_contacts SET changed = :changed, etag = :etag '.
-									'WHERE id_user = :id_user AND id_contact = :id_contact', array(
-										':id_user' => array($this->iUserID, \PDO::PARAM_INT),
-										':id_contact' => array($mID, \PDO::PARAM_INT),
-										':changed' => array($iChanged, \PDO::PARAM_INT),
-										':etag' => array($sEtag, \PDO::PARAM_STR)
-									)
-								);
-							}
-						} else {
-							\SnappyMail\Log::warning('PdoAddressBook', "Update/create remote failed");
-						}
-					} else {
-						\SnappyMail\Log::warning('PdoAddressBook', "Local contact {$sKey} not found");
-					}
-					unset($oContact);
+				$aRemote = $aRemoteSyncData[$sKey] ?? null;
+				$bNew = !$aRemote && '' === $aData['etag'];
+				if (!$bNew && !($aRemote && $aData['pending'] && $aRemote['etag'] === $aData['etag'])) {
+					continue;
 				}
+				// Without a strong ETag the server version cannot be protected
+				if (!$bNew && !static::isStrongEtag($aRemote['etag'])) {
+					\SnappyMail\Log::warning('PdoAddressBook', 'Update needs a strong ETag');
+					$bFailed = true;
+					continue;
+				}
+				\SnappyMail\HTTP\Stream::JSON(['messsage'=>"Update remote {$sKey}"]);
+				$mID = $aData['id_contact'];
+				// Read before the contact, so that an edit made during the PUT stays pending
+				$sPending = $this->getPendingToken($mID);
+				$oContact = $this->GetContactByID($mID);
+				if (!$oContact) {
+					\SnappyMail\Log::warning('PdoAddressBook', "Local contact {$sKey} not found");
+					continue;
+				}
+				// Never replace a server version that we have not seen
+				$aHeaders = array($bNew ? 'If-None-Match: *' : 'If-Match: "' . $aRemote['etag'] . '"');
+				\SnappyMail\Log::info('PdoAddressBook', "Update contact {$sKey} in DAV");
+				$iStatus = 0;
+				$href = $aRemote ? $aRemote['href'] : $sPath . \rawurlencode($oContact->IdContactStr) . '.vcf';
+				if (!DavBinding::member($sPath, $href)) {
+					$bFailed = true;
+					continue;
+				}
+				$oResponse = $this->davClientRequest($oClient, 'PUT', $href,
+					$oContact->vCard->serialize() . "\r\n\r\n", $aHeaders, $iStatus);
+				// 202 only promises the write, so the edit stays pending
+				if (!$oResponse || !\in_array($iStatus, [200, 201, 204], true)) {
+					\SnappyMail\Log::warning('PdoAddressBook', "Update/create remote failed");
+					$bFailed = true;
+					continue;
+				}
+				// Without a strong ETag the stored one is outdated and the next sync imports the server copy
+				$mEtag = $oResponse->getHeader('etag');
+				$sEtag = \is_string($mEtag) ? static::davEtag($mEtag) : '';
+				if (static::isStrongEtag($sEtag)) {
+					$sDate = \trim((string) $oResponse->getHeader('date'));
+					$iChanged = '' === $sDate ? \time() : \MailSo\Base\DateTimeHelper::ParseRFC2822DateString($sDate);
+					$this->setEtag($mID, $sEtag, $iChanged);
+				}
+				$this->clearPendingToken($mID, $sPending);
+				unset($oContact);
 			}
 		}
 
-		// remote is new or newer
+		// remote is new or differs from the version the local copy is based on
 		foreach ($aRemoteSyncData as $sKey => $aData) {
-			if (!isset($aLocalSyncData[$sKey]) // new
-			 // newer
-			 || ($aLocalSyncData[$sKey]['etag'] !== $aData['etag'] && $aLocalSyncData[$sKey]['changed'] < $aData['changed'])
-			) {
-				\SnappyMail\HTTP\Stream::JSON(['messsage'=>"Update local {$sKey}"]);
+			$aLocal = $aLocalSyncData[$sKey] ?? null;
+			if ($aLocal && $aLocal['etag'] === $aData['etag']) {
+				continue;
+			}
+			// Read-only: the tombstone is already gone
+			if ($aLocal && $aLocal['deleted']) {
+				$aLocal = null;
+			}
 
-				$oVCard = null;
+			\SnappyMail\HTTP\Stream::JSON(['messsage'=>"Update local {$sKey}"]);
 
-				$oResponse = $this->davClientRequest($oClient, 'GET', $sPath.$aData['vcf']);
-				if ($oResponse) {
-					$sBody = \trim($oResponse->body);
+			$oVCard = $this->fetchDavVCard($oClient, $aData['href']);
+			if (!$oVCard) {
+				\SnappyMail\Log::error('PdoAddressBook', "Import remote contact {$sKey} failed");
+				// An edit waiting for this version could not be handled
+				$bFailed = $bFailed || !empty($aLocal['pending']);
+				continue;
+			}
+			$oVCard->UID = $aData['uid'];
 
-					// Remove UTF-8 BOM
-					if ("\xef\xbb\xbf" === \substr($sBody, 0, 3)) {
-						$sBody = \substr($sBody, 3);
-					}
+			$sPending = '';
+			$oLocalVCard = null;
+			if ($aLocal) {
+				// Asked here again, before loading: the user may have edited during this sync
+				$sPending = $this->getPendingToken($aLocal['id_contact']);
+				$oContact = $this->GetContactByID($aLocal['id_contact']);
+				if (!$oContact) {
+					// Deleted during this run: the next one compares that deletion with the server
+					$bFailed = true;
+					continue;
+				}
+				if ('' !== $sPending || static::isCastEtag($aLocal['etag'], $aData['etag'])) {
+					$oLocalVCard = clone $oContact->vCard;
+				}
+				\SnappyMail\Log::info('PdoAddressBook', "Update local contact {$sKey}");
+			} else {
+				\SnappyMail\Log::info('PdoAddressBook', "Create local contact {$sKey}");
+				$oContact = new Contact();
+			}
 
-					if (!empty($sBody)) {
-						try {
-							$oVCard = \Sabre\VObject\Reader::read($sBody);
-						} catch (\Throwable $oExc) {
-							$this->logException($oExc);
-							$this->oLogger && $this->oLogger->WriteDump($sBody);
-						}
+			$oContact->setVCard($oVCard);
+			$bConflict = $oLocalVCard && static::vCardContent($oLocalVCard) !== static::vCardContent($oContact->vCard);
+
+			// The copy and the original are stored together or not at all
+			$bStored = $this->inTransaction(function () use ($oContact, $oLocalVCard, $bConflict, $sPending, $aData) : bool {
+				// Edited or deleted while being imported: leave it to the next sync
+				if ('' !== $oContact->id && (!$this->lockContact((int) $oContact->id, false)
+					|| $sPending !== $this->getPendingToken($oContact->id))) {
+					return false;
+				}
+				// Both sides changed: keep the local version as an additional contact
+				if ($bConflict) {
+					$oLocalVCard->UID = \SnappyMail\UUID::generate();
+					$oCopy = new Contact();
+					$oCopy->setVCard($oLocalVCard);
+					if (!$this->saveContact($oCopy, true)) {
+						return false;
 					}
 				}
+				// The listed ETag, not the GET header: only the former is compared again, and some
+				// servers differ (compression suffixes). A change since the listing is imported next time.
+				$oContact->Etag = $aData['etag'];
+				return $this->saveContact($oContact, false);
+			});
+			if (!$bStored) {
+				$bFailed = true;
+			} else if ($bConflict) {
+				\SnappyMail\Log::warning('PdoAddressBook', "Contact #{$oContact->id} changed on both sides, keeping both");
+				\SnappyMail\HTTP\Stream::JSON(['messsage'=>"Conflict: keeping both versions of {$sKey}"]);
+				$aNotice['keptBoth'] = true;
+			}
+			unset($oContact);
+		}
 
-				if ($oVCard instanceof VCard) {
-					$oVCard->UID = $aData['uid'];
+		return !$bFailed;
+	}
 
-					$oContact = empty($aLocalSyncData[$sKey]['id_contact'])
-						 ? null
-						 : $this->GetContactByID($aLocalSyncData[$sKey]['id_contact']);
-					if ($oContact) {
-						\SnappyMail\Log::info('PdoAddressBook', "Update local contact {$sKey}");
-					} else {
-						\SnappyMail\Log::info('PdoAddressBook', "Create local contact {$sKey}");
-						$oContact = new Contact();
-					}
+	private function fetchDavVCard(\SnappyMail\DAV\Client $oClient, string $sUrl) : ?VCard
+	{
+		$oResponse = $this->davClientRequest($oClient, 'GET', $sUrl);
+		if ($oResponse) {
+			$sBody = \trim($oResponse->body);
 
-					$oContact->setVCard($oVCard);
+			// Remove UTF-8 BOM
+			if ("\xef\xbb\xbf" === \substr($sBody, 0, 3)) {
+				$sBody = \substr($sBody, 3);
+			}
 
-					$sEtag = \trim($oResponse->getHeader('etag'), " \n\r\t\v\x00\"'");
-					if (!empty($sEtag)) {
-						$oContact->Etag = $sEtag;
-					}
-
-					$this->ContactSave($oContact);
-					unset($oContact);
-				} else {
-					\SnappyMail\Log::error('PdoAddressBook', "Import remote contact {$sKey} failed");
+			if (!empty($sBody)) {
+				try {
+					$oVCard = \Sabre\VObject\Reader::read($sBody);
+					return $oVCard instanceof VCard ? $oVCard : null;
+				} catch (\Throwable $oExc) {
+					$this->logException($oExc);
+					$this->oLogger && $this->oLogger->WriteDump($sBody);
 				}
 			}
 		}
+		return null;
+	}
 
-		return true;
+	/** Brings the server version back into a locally deleted contact */
+	private function restoreContact(\SnappyMail\DAV\Client $oClient, array $aRemote, int $iIdContact) : bool
+	{
+		$oVCard = $this->fetchDavVCard($oClient, $aRemote['href']);
+		if (!$oVCard) {
+			return false;
+		}
+		$oVCard->UID = $aRemote['uid'];
+		// All or nothing: a tombstone that stays keeps its old ETag and can never delete the newer version
+		return true === $this->inTransaction(function () use ($oVCard, $aRemote, $iIdContact) : bool {
+			if (!$this->lockContact($iIdContact, true)) {
+				return false;
+			}
+			$oContact = new Contact();
+			$oContact->id = (string) $iIdContact;
+			$oContact->setVCard($oVCard);
+			$oContact->Etag = $aRemote['etag'];
+			if (!$this->saveContact($oContact, false)) {
+				return false;
+			}
+			$this->prepareAndExecute('UPDATE rainloop_ab_contacts SET deleted = 0
+				WHERE id_user = :id_user AND id_contact = :id_contact', array(
+				':id_user' => array($this->iUserID, \PDO::PARAM_INT),
+				':id_contact' => array($iIdContact, \PDO::PARAM_INT)
+			));
+			return true;
+		});
+	}
+
+	/** Removes a contact the server dropped. False when it was edited or deleted meanwhile, null on failure. */
+	private function removeUneditedContact(int $iIdContact) : ?bool
+	{
+		return $this->inTransaction(function () use ($iIdContact) : bool {
+			if (!$this->lockContact($iIdContact, false) || '' !== $this->getPendingToken($iIdContact)) {
+				return false;
+			}
+			$aParams = array(
+				':id_user' => array($this->iUserID, \PDO::PARAM_INT),
+				':id_contact' => array($iIdContact, \PDO::PARAM_INT)
+			);
+			$this->prepareAndExecute('DELETE FROM rainloop_ab_properties WHERE id_user = :id_user AND id_contact = :id_contact', $aParams);
+			$this->prepareAndExecute('DELETE FROM rainloop_ab_contacts WHERE id_user = :id_user AND id_contact = :id_contact', $aParams);
+			return true;
+		});
+	}
+
+	/** For local writes only, never around network traffic. Stores all of it or, on false or an error, nothing. */
+	private function atomically(callable $cWrite) : bool
+	{
+		$this->beginTransaction();
+		try {
+			$bResult = $cWrite();
+			$bResult ? $this->commit() : $this->rollBack();
+			return $bResult;
+		} catch (\Throwable $oException) {
+			$this->getPDO()->inTransaction() && $this->rollBack();
+			throw $oException;
+		}
+	}
+
+	/** Like atomically(), for a synchronization that goes on: null on an error */
+	private function inTransaction(callable $cWrite) : ?bool
+	{
+		try {
+			return $this->atomically($cWrite);
+		} catch (\Throwable $oException) {
+			$this->logException($oException);
+			return null;
+		}
+	}
+
+	/** Inside a transaction: blocks other writers of the row and checks that it is still (not) deleted */
+	private function lockContact(int $iIdContact, bool $bDeleted) : bool
+	{
+		$aParams = array(
+			':id_user' => array($this->iUserID, \PDO::PARAM_INT),
+			':id_contact' => array($iIdContact, \PDO::PARAM_INT)
+		);
+		$this->prepareAndExecute('UPDATE rainloop_ab_contacts SET changed = changed
+			WHERE id_user = :id_user AND id_contact = :id_contact', $aParams);
+		$oStmt = $this->prepareAndExecute('SELECT deleted FROM rainloop_ab_contacts
+			WHERE id_user = :id_user AND id_contact = :id_contact', $aParams);
+		$aItem = $oStmt ? $oStmt->fetch(\PDO::FETCH_NUM) : null;
+		return $aItem && !empty($aItem[0]) === $bDeleted;
+	}
+
+	/**
+	 * Releases before 1.4.0 stored (int) $etag on a local edit. Such a value does not
+	 * tell which server version the edit was based on.
+	 */
+	private static function isCastEtag(string $sStored, string $sRemote) : bool
+	{
+		return $sStored !== $sRemote
+			&& $sStored === (string) (int) $sStored
+			&& $sRemote !== (string) (int) $sRemote;
+	}
+
+	/** Comparable content of a vCard, ignoring what differs between two copies of the same data */
+	private static function vCardContent(VCard $oVCard) : array
+	{
+		$aLines = array();
+		// Both sides through the stored jCard form
+		foreach (\Sabre\VObject\Reader::readJson(\json_encode($oVCard))->children() as $oProperty) {
+			if (!\in_array($oProperty->name, ['VERSION', 'PRODID', 'REV', 'UID'])) {
+				$aLines[] = $oProperty->serialize();
+			}
+		}
+		\sort($aLines);
+		return $aLines;
+	}
+
+	private function setEtag($mID, string $sEtag, ?int $iChanged = null) : void
+	{
+		$aParams = array(
+			':id_user' => array($this->iUserID, \PDO::PARAM_INT),
+			':id_contact' => array($mID, \PDO::PARAM_INT),
+			':etag' => array($sEtag, \PDO::PARAM_STR)
+		);
+		if (null !== $iChanged) {
+			$aParams[':changed'] = array($iChanged, \PDO::PARAM_INT);
+		}
+		$this->prepareAndExecute('UPDATE rainloop_ab_contacts SET etag = :etag'
+			. (null === $iChanged ? '' : ', changed = :changed')
+			. ' WHERE id_user = :id_user AND id_contact = :id_contact', $aParams);
+	}
+
+	/** Every local edit writes a new token; empty when nothing is waiting for export */
+	private function getPendingToken($mID) : string
+	{
+		$oStmt = $this->prepareAndExecute('SELECT prop_value FROM rainloop_ab_properties
+			WHERE id_user = :id_user AND id_contact = :id_contact AND prop_type = :prop_type',
+			array(
+				':id_user' => array($this->iUserID, \PDO::PARAM_INT),
+				':id_contact' => array($mID, \PDO::PARAM_INT),
+				':prop_type' => array(PropertyType::DAV_PENDING, \PDO::PARAM_INT)
+			)
+		);
+		$aItem = $oStmt ? $oStmt->fetch(\PDO::FETCH_NUM) : null;
+		return $aItem ? (string) $aItem[0] : '';
+	}
+
+	/** Removes only the given token, never the one of a later edit */
+	private function clearPendingToken($mID, string $sToken) : void
+	{
+		$this->prepareAndExecute('DELETE FROM rainloop_ab_properties
+			WHERE id_user = :id_user AND id_contact = :id_contact AND prop_type = :prop_type AND prop_value = :token',
+			array(
+				':id_user' => array($this->iUserID, \PDO::PARAM_INT),
+				':id_contact' => array($mID, \PDO::PARAM_INT),
+				':prop_type' => array(PropertyType::DAV_PENDING, \PDO::PARAM_INT),
+				':token' => array($sToken, \PDO::PARAM_STR)
+			)
+		);
 	}
 
 	public function Export(string $sType = 'vcf') : bool
@@ -313,12 +690,13 @@ class PdoAddressBook
 		$rCsv = 'csv' === $sType ? \fopen('php://output', 'w') : null;
 		$bCsvHeader = true;
 
-		$aDatabaseSyncData = $this->prepareDatabaseSyncData();
+		// Export isolated contacts too, even when a new book reuses their UID.
+		$aDatabaseSyncData = $this->syncRows();
 		if (\count($aDatabaseSyncData)) {
 			foreach ($aDatabaseSyncData as $mData) {
 				try {
 //					if ($mData && isset($mData['id_contact'], $mData['deleted']) && !$mData['deleted']) {
-					if ($mData && !empty($mData['id_contact'])) {
+					if (empty($mData['deleted']) && !empty($mData['id_contact'])) {
 						$oContact = $this->GetContactByID($mData['id_contact']);
 						if ($oContact) {
 							if ($rCsv) {
@@ -340,6 +718,17 @@ class PdoAddressBook
 
 	public function ContactSave(Contact $oContact) : bool
 	{
+		// A synchronization must not see the contact without its pending mark
+		return $this->atomically(function () use ($oContact) : bool {
+			return $this->saveContact($oContact, true);
+		});
+	}
+
+	/**
+	 * @param bool $bPending false only when the data comes from the CardDAV server
+	 */
+	private function saveContact(Contact $oContact, bool $bPending) : bool
+	{
 		if (1 > $this->iUserID) {
 			\SnappyMail\Log::warning('PdoAddressBook', 'ContactSave() invalid $iUserID');
 			return false;
@@ -358,8 +747,7 @@ class PdoAddressBook
 
 			$aFreq = array();
 			if ($bUpdate) {
-				$aFreq = $this->getContactFreq($this->iUserID, $iIdContact);
-
+				// Writes first: within a transaction SQLite cannot turn a read lock into a write lock under load
 				$this->prepareAndExecute('UPDATE rainloop_ab_contacts
 					SET id_contact_str = :id_contact_str, display = :display, changed = :changed, etag = :etag
 					WHERE id_user = :id_user AND id_contact = :id_contact',
@@ -372,6 +760,8 @@ class PdoAddressBook
 						':etag' => array($oContact->Etag, \PDO::PARAM_STR)
 					)
 				);
+
+				$aFreq = $this->getContactFreq($this->iUserID, $iIdContact);
 
 				// clear previous props
 				$this->prepareAndExecute(
@@ -420,6 +810,19 @@ class PdoAddressBook
 						':prop_frec' => array($iFreq, \PDO::PARAM_INT),
 					);
 				}
+				if ($bPending) {
+					$sToken = \bin2hex(\random_bytes(8));
+					$aParams[] = array(
+						':id_contact' => array($iIdContact, \PDO::PARAM_INT),
+						':id_user' => array($this->iUserID, \PDO::PARAM_INT),
+						':prop_type' => array(PropertyType::DAV_PENDING, \PDO::PARAM_INT),
+						':prop_type_str' => array('', \PDO::PARAM_STR),
+						':prop_value' => array($sToken, \PDO::PARAM_STR),
+						':prop_value_lower' => array($sToken, \PDO::PARAM_STR),
+						':prop_value_custom' => array('', \PDO::PARAM_STR),
+						':prop_frec' => array(0, \PDO::PARAM_INT),
+					);
+				}
 				if ($aParams) {
 					$this->prepareAndExecute('INSERT INTO rainloop_ab_properties '.
 						'( id_contact,  id_user,  prop_type,  prop_type_str,  prop_value,  prop_value_lower, prop_value_custom,  prop_frec)'.
@@ -452,31 +855,38 @@ class PdoAddressBook
 		}
 
 		$sIDs = \implode(',', $aContactIds);
-		$aParams = array(':id_user' => array($this->iUserID, \PDO::PARAM_INT));
 
-		$this->prepareAndExecute('DELETE FROM rainloop_ab_properties WHERE id_user = :id_user AND id_contact IN ('.$sIDs.')', $aParams);
+		// Marked and stripped in one step, the mark first
+		return $this->atomically(function () use ($sIDs) : bool {
+			$this->prepareAndExecute('UPDATE rainloop_ab_contacts SET deleted = 1, changed = :changed '.
+				'WHERE id_user = :id_user AND id_contact IN ('.$sIDs.')', array(
+				':id_user' => array($this->iUserID, \PDO::PARAM_INT),
+				':changed' => array(\time(), \PDO::PARAM_INT)
+			));
 
-		$aParams = array(
-			':id_user' => array($this->iUserID, \PDO::PARAM_INT),
-			':changed' => array(\time(), \PDO::PARAM_INT)
-		);
+			$this->prepareAndExecute('DELETE FROM rainloop_ab_properties WHERE id_user = :id_user AND id_contact IN ('.$sIDs.')',
+				array(':id_user' => array($this->iUserID, \PDO::PARAM_INT)));
 
-		$this->prepareAndExecute('UPDATE rainloop_ab_contacts SET deleted = 1, changed = :changed '.
-			'WHERE id_user = :id_user AND id_contact IN ('.$sIDs.')', $aParams);
-
-		return true;
+			return true;
+		});
 	}
 
 	public function DeleteAllContacts(string $sEmail) : bool
 	{
 		$iUserID = $this->getUserId($sEmail);
 
-		$aParams = array(':id_user' => array($iUserID, \PDO::PARAM_INT));
-
-		$this->prepareAndExecute('DELETE FROM rainloop_ab_properties WHERE id_user = :id_user', $aParams);
-		$this->prepareAndExecute('DELETE FROM rainloop_ab_contacts WHERE id_user = :id_user', $aParams);
-
-		return true;
+		// Global-store account removal must not leave a binding for reused row IDs.
+		return $this->withSyncLock(function () use ($iUserID) {
+			$file = $this->syncPath($iUserID) . '.json';
+			\clearstatcache(true, $file);
+			if (\file_exists($file) && !\unlink($file)) {
+				return false;
+			}
+			$aParams = array(':id_user' => array($iUserID, \PDO::PARAM_INT));
+			$this->prepareAndExecute('DELETE FROM rainloop_ab_properties WHERE id_user = :id_user', $aParams);
+			$this->prepareAndExecute('DELETE FROM rainloop_ab_contacts WHERE id_user = :id_user', $aParams);
+			return true;
+		}, $iUserID);
 	}
 
 	protected function getContactsFromPDO(?\PDOStatement $oStmt) : array
@@ -495,7 +905,8 @@ class PdoAddressBook
 						$oContact->IdContactStr = (string) $aItem['id_contact_str'];
 //						$oContact->Display = (string) $aItem['display'];
 						$oContact->Changed = (int) $aItem['changed'];
-						$oContact->Etag = (int) $aItem['etag'];
+						// An ETag is an opaque string
+						$oContact->Etag = (string) ($aItem['etag'] ?? '');
 						if (!empty($aItem['jcard'])) {
 							$oContact->setVCard(
 								\Sabre\VObject\Reader::readJson($aItem['jcard'])
@@ -661,7 +1072,7 @@ class PdoAddressBook
 			}
 		} else {
 			$oStmt = $this->prepareAndExecute(
-				'SELECT COUNT(*) FROM rainloop_ab_contacts WHERE id_user = :id_user',
+				'SELECT COUNT(*) FROM rainloop_ab_contacts WHERE deleted = 0 AND id_user = :id_user',
 				[':id_user' => array($this->iUserID, \PDO::PARAM_INT)]
 			);
 			if ($oStmt && $aItem = $oStmt->fetch(\PDO::FETCH_NUM)) {

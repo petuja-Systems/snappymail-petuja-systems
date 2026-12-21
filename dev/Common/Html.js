@@ -655,9 +655,25 @@ export const
 			.replace(/&/g, '&amp;')
 			.replace(/>/g, '&gt;')
 			.replace(/</g, '&lt;')
-			.replace(urlRegExp, (...m) => {
-				m[0] = stripTracking(m[0]);
-				return `<a href="${m[0]}" target="_blank">${m[0]}</a>`;
+			.replace(urlRegExp, match => {
+				// SnappyMail 3.3.1/3.3.3 (efbb44ce0, 7eaa9b6cf, GHSA-pj4h-72xq-c8wq):
+				// decode the escaped text once, then encode target and label separately.
+				let url = match.replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&'),
+					trailing = '';
+				// Leave trailing unmatched closing brackets outside the link (4b2a8849f)
+				for (const [open, close] of [['(', ')'], ['[', ']'], ['<', '>']]) {
+					while (url.endsWith(close) && (url.split(open).length - 1) < (url.split(close).length - 1)) {
+						url = url.slice(0, -1);
+						trailing = close + trailing;
+					}
+				}
+				let target = stripTracking(url);
+				// Keep the http(s) link restriction when a tracking wrapper is unwrapped
+				if (!/^https?:\/\//i.test(target)) {
+					target = url;
+				}
+				target = encodeHtml(target);
+				return `<a href="${target}" target="_blank">${target}</a>` + encodeHtml(trailing);
 			})
 			.replace(email, '$1<a href="mailto:$2">$2</a>')
 			.replace(tel, '<a href="$1">$1</a>')

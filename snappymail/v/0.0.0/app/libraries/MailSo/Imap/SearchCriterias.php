@@ -178,7 +178,7 @@ class SearchCriterias
 				}
 			} else {
 				if (isset($aLines['IN']) && $oImapClient->hasCapability('MULTISEARCH') && \in_array($aLines['IN'], ['subtree','subtree-one','mailboxes'])) {
-					$aCriteriasResult[] = "IN ({$aLines['IN']} \"{$sFolderName}\")";
+					$aCriteriasResult[] = "IN ({$aLines['IN']} " . $oImapClient->EscapeFolderName($sFolderName) . ')';
 				}
 
 				if (isset($aLines['EMAIL'])) {
@@ -372,6 +372,9 @@ class SearchCriterias
 		// https://github.com/the-djmaze/snappymail/issues/836
 //		return $oImapClient->EscapeString($sSearch);
 //		return \MailSo\Base\Utils::IsAscii($sSearch) || $oImapClient->hasCapability('QQMail'))
+		if (\preg_match('/[\r\n\x00]/', $sSearch)) {
+			throw new \ValueError('Disallowed CR, LF or NUL in a search string');
+		}
 		return (\MailSo\Base\Utils::IsAscii($sSearch) || !$oImapClient->hasCapability('LITERAL+'))
 			? $oImapClient->EscapeString($sSearch)
 			: '{'.\strlen($sSearch).'}'."\r\n{$sSearch}";

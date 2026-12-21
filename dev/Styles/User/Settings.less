@@ -29,6 +29,25 @@
 	}
 }
 
+/* Collapsed desktop rail: centered icons; (60px - 1em icon) / 2 at the link's 128% font size.
+   The icon's full-width end margin moves the label out of view; it stays the link's accessible name. */
+@media screen and (min-width: @maxMobileWidth + 1px) {
+	html.rl-left-panel-disabled #V-SettingsMenu nav a {
+		padding-inline: 21px 0;
+		text-overflow: clip;
+
+		&::before {
+			margin-inline-end: 100%;
+		}
+	}
+}
+
+@media screen and (min-width: @maxMobileWidth + 1px) and (prefers-reduced-motion: no-preference) {
+	html.rl-left-panel-animating #V-SettingsMenu nav a {
+		transition: padding @rlLeftPanelTransition;
+	}
+}
+
 #V-SettingsPane {
 	height: calc(100% - 50px - @rlLowMargin);
 	margin: 50px @rlLowMargin 0 0;

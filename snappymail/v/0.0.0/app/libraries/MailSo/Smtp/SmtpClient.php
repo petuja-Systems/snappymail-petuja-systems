@@ -69,6 +69,18 @@ class SmtpClient extends \MailSo\Net\NetClient
 		return $this->iSizeCapaValue;
 	}
 
+	/**
+	 * Mailbox for MAIL FROM/RCPT TO: a dot-atom or quoted local part and a domain
+	 * or address literal, without controls, spaces outside quotes or path delimiters.
+	 */
+	private static function validPath(string $sPath) : bool
+	{
+		return 1 === \preg_match(
+			'/^(?:"(?:[^"\\\\\x00-\x1f\x7f]|\\\\[\x20-\x7e])*"|[^\x00-\x20\x7f"(),:;<>@\[\\\\\]]+)@(?:[^\x00-\x20\x7f"(),:;<>@\[\\\\\]]+|\[[^\x00-\x20\x7f\[\\\\\]]+\])$/Du',
+			$sPath
+		);
+	}
+
 	public static function EhloHelper() : string
 	{
 		$sEhloHost = empty($_SERVER['SERVER_NAME']) ? '' : \trim($_SERVER['SERVER_NAME']);
@@ -82,11 +94,15 @@ class SmtpClient extends \MailSo\Net\NetClient
 
 		$sEhloHost = \trim(\preg_replace('/:\d+$/', '', \trim($sEhloHost)));
 
-		if (\preg_match('/^\d+\.\d+\.\d+\.\d+$/', $sEhloHost)) {
-			$sEhloHost = '['.$sEhloHost.']';
+		if (\filter_var($sEhloHost, \FILTER_VALIDATE_IP, \FILTER_FLAG_IPV4)) {
+			return '['.$sEhloHost.']';
+		}
+		if (\filter_var(\trim($sEhloHost, '[]'), \FILTER_VALIDATE_IP, \FILTER_FLAG_IPV6)) {
+			return '[IPv6:'.\trim($sEhloHost, '[]').']';
 		}
 
-		return empty($sEhloHost) ? 'localhost' : $sEhloHost;
+		return \preg_match('/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/Di', $sEhloHost)
+			? $sEhloHost : 'localhost';
 	}
 
 	/**
@@ -250,6 +266,9 @@ class SmtpClient extends \MailSo\Net\NetClient
 	public function MailFrom(string $sFrom, int $iSizeIfSupported = 0, bool $bDsn = false, bool $bRequireTLS = false) : self
 	{
 //		$sFrom = IDN::emailToAscii($sFrom);
+		if (\strlen($sFrom) && !static::validPath($sFrom)) {
+			throw new \ValueError('Invalid SMTP reverse path');
+		}
 		$sCmd = "FROM:<{$sFrom}>";
 		// RFC 6531
 		if ($this->hasCapability('SMTPUTF8')) {
@@ -300,6 +319,9 @@ class SmtpClient extends \MailSo\Net\NetClient
 		}
 
 //		$sTo = IDN::emailToAscii($sTo);
+		if ('postmaster' !== \strtolower($sTo) && !static::validPath($sTo)) {
+			throw new \ValueError('Invalid SMTP forward path');
+		}
 
 		$sCmd = 'TO:<'.$sTo.'>';
 

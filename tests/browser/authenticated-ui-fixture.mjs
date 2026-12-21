@@ -59,13 +59,52 @@ const fixtureContact = (id = 1) => ({
 	]]
 });
 
+const firefoxNavigationErrorGraceMs = 100;
+
+function firefoxNavigationErrorDelta(error, browserName) {
+	if ('firefox' !== browserName || 'console' !== error.source
+		|| '[JavaScript Error: "InvalidStateError: Navigated away from page"]' !== error.text
+		|| '' !== error.location?.url || 0 !== error.location?.lineNumber) {
+		return null;
+	}
+	const errorTime = Date.parse(error.at), deltas = error.recentMainFrameNavigations
+		.map(navigation => Math.abs(errorTime - Date.parse(navigation.at)))
+		.filter(Number.isFinite);
+	if (!deltas.length) return null;
+	const nearestDelta = Math.min(...deltas);
+	return nearestDelta <= firefoxNavigationErrorGraceMs ? nearestDelta : null;
+}
+
 export const test = base.extend({
 	authenticated: async ({ page, browserName }, use, testInfo) => {
 		const consoleErrors = [], unexpectedRequests = [], unexpectedActions = [], actions = [], settingUpdates = [], appearanceUpdates = [];
+		const mainFrameNavigations = [];
 		let appData, contacts, identities, failNextContacts = false, twoFactorState = 'missing';
-		page.on('pageerror', error => consoleErrors.push(error.name));
+		page.on('framenavigated', frame => {
+			if (frame === page.mainFrame()) {
+				mainFrameNavigations.push({ at: new Date().toISOString(), url: frame.url() });
+			}
+		});
+		page.on('pageerror', error => consoleErrors.push({
+			source: 'pageerror', name: error.name, text: error.message,
+			pageUrl: page.url(), at: new Date().toISOString(),
+			recentMainFrameNavigations: mainFrameNavigations.slice(-3)
+		}));
 		page.on('console', message => {
-			if ('error' === message.type()) consoleErrors.push('console:error');
+			if ('error' === message.type()) {
+				const error = {
+					source: 'console', type: message.type(), text: message.text(),
+					location: message.location(), pageUrl: page.url(), at: new Date().toISOString(),
+					recentMainFrameNavigations: mainFrameNavigations.slice(-3)
+				};
+				// Keep Gecko's line-zero teardown diagnostic in artifacts; exclude only this exact message when tightly correlated with navigation.
+				const navigationDeltaMs = firefoxNavigationErrorDelta(error, browserName);
+				consoleErrors.push({
+					...error,
+					classification: null === navigationDeltaMs ? 'unexpected' : 'firefox-navigation-lifecycle',
+					...(null === navigationDeltaMs ? {} : { navigationDeltaMs })
+				});
+			}
 		});
 		await page.addInitScript(() => {
 			window.__authenticatedFixtureAlerts = [];
@@ -188,7 +227,7 @@ export const test = base.extend({
 
 		try {
 			await use(fixture);
-			expect(consoleErrors, 'Browser runtime errors').toEqual([]);
+			expect(consoleErrors.filter(error => 'firefox-navigation-lifecycle' !== error.classification), 'Browser runtime errors').toEqual([]);
 			expect(unexpectedRequests, 'Unmocked or external requests').toEqual([]);
 			expect(unexpectedActions, 'Unmocked application actions').toEqual([]);
 		} finally {
@@ -196,7 +235,7 @@ export const test = base.extend({
 			await mkdir(path.dirname(diagnostics), { recursive: true });
 			await writeFile(diagnostics, JSON.stringify({
 				browserName, browserVersion: page.context().browser().version(),
-				viewport: page.viewportSize(), actions, consoleErrors,
+				viewport: page.viewportSize(), actions, consoleErrors, mainFrameNavigations,
 				unexpectedActions, unexpectedRequests
 			}, null, 2));
 			await testInfo.attach('authenticated-ui-network', { path: diagnostics, contentType: 'application/json' });

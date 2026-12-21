@@ -324,8 +324,14 @@
 .toggleLeft::before {
 	.ui-icon-pseudo(chevron-left; 0);
 }
+/* One chevron that turns, instead of swapping two icons. */
 html.rl-left-panel-disabled .toggleLeft::before {
-	.ui-icon-pseudo(chevron-right; 0);
+	transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+	.toggleLeft::before {
+		transition: transform @rlLeftPanelTransition;
+	}
 }
 
 /* Spinner state is drawn by the existing CSS ring on the element itself. */

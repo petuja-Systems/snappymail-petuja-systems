@@ -204,7 +204,7 @@ export class UserSettingsGeneral extends AbstractViewSettings {
 	}
 
 	testSystemNotification() {
-		NotificationUserStore.display('SnappyMail', 'Test notification');
+		NotificationUserStore.display('petuja.email', 'Test notification');
 	}
 
 	selectLanguage() {

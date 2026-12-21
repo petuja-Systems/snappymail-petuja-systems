@@ -123,7 +123,9 @@ abstract class HtmlUtils
 			$sCid = $oElement->getAttribute('data-x-src-cid');
 			$oElement->removeAttribute('data-x-src-cid');
 			if (!empty($sCid)) {
-				$aFoundCids[] = $sCid;
+				if ('img' !== $oElement->nodeName) {
+					$aFoundCids[] = $sCid;
+				}
 				$oElement->setAttribute('src', 'cid:'.$sCid);
 			}
 		}
@@ -174,7 +176,13 @@ abstract class HtmlUtils
 		$aNodes = $oBody->getElementsByTagName('img');
 		foreach ($aNodes as /* @var $oElement \DOMElement */ $oElement) {
 			$sSrc = $oElement->getAttribute('src');
-			if ('data:image/' === \strtolower(\substr($sSrc, 0, 11))) {
+			// Inspect the final source after restoring internal image attributes.
+			if (0 === \strncasecmp($sSrc, 'cid:', 4)) {
+				$sCid = \trim(\substr($sSrc, 4), '<>');
+				if ('' !== $sCid) {
+					$aFoundCids[] = $sCid;
+				}
+			} else if ('data:image/' === \strtolower(\substr($sSrc, 0, 11))) {
 				$sHash = \md5($sSrc) . '@' . $sIdRight;
 				$aFoundDataURL[$sHash] = $sSrc;
 				$oElement->setAttribute('src', 'cid:'.$sHash);

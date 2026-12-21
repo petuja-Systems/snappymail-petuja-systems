@@ -27,11 +27,19 @@ export class EmailCollectionModel extends AbstractCollectionModel
 
 	/**
 	 * @param {boolean=} friendlyView = false
-	 * @param {boolean=} wrapWithLink = false
 	 * @returns {string}
 	 */
-	toString(friendlyView, wrapWithLink) {
-		return this.map(email => email.toLine(friendlyView, wrapWithLink)).join(', ');
+	toString(friendlyView) {
+		return this.map(email => email.toLine(friendlyView)).join(', ');
+	}
+
+	/**
+	 * @param {boolean=} asLink = false
+	 * @param {boolean=} friendly = false
+	 * @returns {string}
+	 */
+	toHTML(asLink, friendly) {
+		return this.map(email => email.toHTML(asLink, friendly)).join(', ');
 	}
 
 	/**

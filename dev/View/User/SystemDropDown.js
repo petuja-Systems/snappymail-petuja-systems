@@ -26,7 +26,11 @@ import Remote from 'Remote/User/Fetch';
 import { getNotification } from 'Common/Translator';
 //import { koComputable } from 'External/ko';
 import { addObservablesTo } from 'External/ko';
-import { AppearanceStore } from 'Stores/Appearance';
+import { AppearanceStore, setAppearancePreference } from 'Stores/Appearance';
+
+// Below this width the top bar cannot hold the Appearance switch beside the list toolbar,
+// so it moves into the account menu. Keep in sync with Styles/User/SystemDropDown.less.
+const compactHeaderQuery = matchMedia('(max-width: 959px)');
 
 export class SystemDropDownUserView extends AbstractViewRight {
 	constructor() {
@@ -45,6 +49,9 @@ export class SystemDropDownUserView extends AbstractViewRight {
 */
 
 		addObservablesTo(this, {
+			// The header Appearance switch hides its focus ring while a pointer click put focus there.
+			appearancePointerFocus: false,
+			compactHeader: compactHeaderQuery.matches,
 			currentAudio: '',
 			// bootstrap dropdown
 			accountMenu: null
@@ -52,8 +59,30 @@ export class SystemDropDownUserView extends AbstractViewRight {
 
 		this.allowContacts = AppUserStore.allowContacts();
 
+		compactHeaderQuery.addEventListener('change', event => this.compactHeader(event.matches));
+
 		addEventListener('audio.stop', () => this.currentAudio(''));
 		addEventListener('audio.start', e => this.currentAudio(e.detail));
+	}
+
+	selectAppearance(view, event) {
+		setAppearancePreference(event.currentTarget.dataset.appearanceChoice);
+	}
+
+	// Knockout event handlers return true to keep the browser's default behavior.
+	appearancePointerDown() {
+		this.appearancePointerFocus(true);
+		return true;
+	}
+
+	appearanceKeyDown() {
+		this.appearancePointerFocus(false);
+		return true;
+	}
+
+	appearanceFocusOut(view, event) {
+		event.currentTarget.contains(event.relatedTarget) || this.appearancePointerFocus(false);
+		return true;
 	}
 
 	stopPlay() {

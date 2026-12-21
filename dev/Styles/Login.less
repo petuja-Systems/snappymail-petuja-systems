@@ -501,6 +501,176 @@ html.rl-started-trigger .LoginView {
 
 		.login-factor-control {
 			margin-bottom: 16px;
+			animation: login-factor-view-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+
+			&.has-code-error {
+				animation: login-factor-code-shake 380ms ease-in-out;
+			}
+		}
+
+		.login-factor-totp {
+			height: 58px;
+			position: relative;
+		}
+
+		.login-factor-slots {
+			align-items: stretch;
+			display: grid;
+			gap: 8px;
+			grid-template-columns: repeat(6, minmax(0, 1fr));
+			inset: 0;
+			pointer-events: none;
+			position: absolute;
+		}
+
+		.login-factor-slot {
+			align-items: center;
+			background: rgba(5, 12, 18, 0.54);
+			border: 1px solid rgba(255, 255, 255, 0.16);
+			border-radius: 9px;
+			display: flex;
+			font-size: 1.35rem;
+			font-variant-numeric: tabular-nums;
+			font-weight: 700;
+			justify-content: center;
+			min-width: 0;
+			position: relative;
+			transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+
+			&.is-filled {
+				background: rgba(17, 198, 219, 0.1);
+				border-color: rgba(17, 198, 219, 0.42);
+			}
+
+			&.is-active {
+				background: rgba(17, 198, 219, 0.16);
+				border-color: var(--petuja-login-accent);
+				box-shadow: 0 0 0 2px rgba(17, 198, 219, 0.2);
+			}
+
+			&.is-selected {
+				background: rgba(17, 198, 219, 0.2);
+				border-color: var(--petuja-login-accent);
+			}
+		}
+
+		.login-factor-slot-caret,
+		.login-factor-slot-caret-end {
+			animation: login-factor-caret-blink 1s step-end infinite;
+		}
+
+		.login-factor-control.has-code-error .login-factor-totp .login-factor-slot {
+			border-color: #ffb4ab;
+		}
+
+		.login-factor-control.has-code-error input:not(.login-factor-code-input) {
+			border-color: #ffb4ab;
+		}
+
+		.login-factor-code-error {
+			color: #ffb4ab;
+			font-size: 0.9rem;
+			line-height: 1.4;
+			margin: 8px 0 0;
+		}
+
+		.login-factor-slot-caret,
+		.login-factor-slot-caret-end {
+			background: var(--petuja-login-accent);
+			height: 1.35em;
+			position: absolute;
+			top: 50%;
+			transform: translateY(-50%);
+			width: 2px;
+		}
+
+		.login-factor-slot-caret {
+			left: 50%;
+			transform: translate(-50%, -50%);
+		}
+
+		.login-factor-slot-caret-end {
+			right: 0;
+		}
+
+		.login-factor-totp input.login-factor-code-input {
+			background: transparent;
+			border: 0;
+			box-shadow: none;
+			caret-color: transparent;
+			color: transparent;
+			height: 100%;
+			left: 0;
+			opacity: 0.01;
+			outline: none;
+			padding: 0;
+			position: absolute;
+			top: 0;
+			width: 100%;
+			z-index: 2;
+
+			&::selection {
+				background: transparent;
+				color: transparent;
+			}
+		}
+
+		@keyframes login-factor-caret-blink {
+			50% { opacity: 0; }
+		}
+
+		@keyframes login-factor-view-enter {
+			from { opacity: 0; transform: translateY(5px); }
+			to { opacity: 1; transform: translateY(0); }
+		}
+
+		@keyframes login-factor-code-shake {
+			0%, 100% { transform: translateX(0); }
+			20%, 60% { transform: translateX(-4px); }
+			40%, 80% { transform: translateX(4px); }
+		}
+
+		& .login-factor-mode-switch {
+			appearance: none;
+			background: transparent;
+			border: 0;
+			border-radius: 8px;
+			box-shadow: none;
+			color: var(--petuja-login-muted);
+			cursor: pointer;
+			align-items: center;
+			display: flex;
+			justify-content: center;
+			font: inherit;
+			font-size: 0.88rem;
+			line-height: 1.35;
+			margin: 12px auto 0;
+			min-height: 44px;
+			max-width: 100%;
+			padding: 8px 6px;
+			text-align: center;
+			text-decoration: none;
+			transition: color 0.15s ease;
+			width: fit-content;
+
+			> span {
+				color: inherit;
+			}
+
+			&:hover {
+				color: var(--petuja-login-text);
+			}
+
+			&:focus-visible {
+				color: var(--petuja-login-text);
+				outline: 2px solid var(--petuja-login-accent);
+				outline-offset: 1px;
+			}
+
+			&:disabled {
+				cursor: wait;
+				opacity: 0.65;
+			}
 		}
 
 		.login-factor-actions {
@@ -509,16 +679,25 @@ html.rl-started-trigger .LoginView {
 		}
 
 		.login-back {
+			appearance: none;
 			background: transparent;
-			border: 1px solid var(--petuja-login-surface-border);
-			border-radius: 12px;
-			color: var(--petuja-login-text);
+			border: 0;
+			border-radius: 8px;
+			box-shadow: none;
+			color: var(--petuja-login-muted);
+			cursor: pointer;
+			display: block;
+			font-size: 0.88rem;
+			line-height: 1.35;
+			margin: 0 auto;
 			min-height: 44px;
-			transition: background-color 0.2s ease, border-color 0.2s ease;
+			padding: 8px 6px;
+			text-transform: none;
+			transition: background-color 0.15s ease, color 0.15s ease;
+			width: fit-content;
 
 			&:hover {
 				background: rgba(255, 255, 255, 0.06);
-				border-color: rgba(255, 255, 255, 0.28);
 				color: var(--petuja-login-text);
 			}
 
@@ -639,6 +818,38 @@ html.rl-started-trigger .LoginView {
 	}
 }
 
+@media (forced-colors: active) {
+	#rl-app #V-Login.LoginView form {
+		.login-factor-totp {
+			border: 0;
+			box-shadow: none;
+		}
+
+		.login-factor-slots {
+			display: none;
+		}
+
+		.login-factor-totp input.login-factor-code-input {
+			background: Field;
+			border: 1px solid FieldText;
+			caret-color: FieldText;
+			color: FieldText;
+			opacity: 1;
+			padding: 0 15px;
+
+			&:focus {
+				outline: 2px solid Highlight;
+				outline-offset: 2px;
+			}
+
+			&::selection {
+				background: Highlight;
+				color: HighlightText;
+			}
+		}
+	}
+}
+
 // Keep the legacy theme background off the public login without changing
 // mailbox or admin surfaces that still use the theme background.
 @media screen and (min-width: @maxMobileWidth + 1px) {
@@ -668,7 +879,11 @@ html.rl-started-trigger .LoginView {
 }
 
 @media screen and (min-width: 900px) and (min-height: 700px) {
-	#rl-app #V-Login.LoginView {
+	#rl-app #V-Login.LoginView:has(.login-factor-step) {
+		padding-bottom: calc(clamp(24px, 5vh, 64px) + 60px);
+	}
+
+	#rl-app #V-Login.LoginView:not(:has(.login-factor-step)) {
 		.login-product-version {
 			bottom: 18px;
 			margin: 0;
@@ -677,6 +892,19 @@ html.rl-started-trigger .LoginView {
 			right: 20px;
 			text-align: right;
 			width: calc(100% - 40px);
+		}
+	}
+}
+
+@media screen and (max-width: 380px) {
+	#rl-app #V-Login.LoginView form {
+		.login-factor-slots {
+			gap: 5px;
+		}
+
+		.login-factor-slot {
+			border-radius: 8px;
+			font-size: 1.25rem;
 		}
 	}
 }

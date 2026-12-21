@@ -25,9 +25,19 @@ class AddressBook extends AbstractProvider
 		return $this->oDriver && $this->oDriver->IsSupported();
 	}
 
-	public function Sync() : bool
+	public function saveSyncSettings(string $url, string $user, callable $operation) : bool
 	{
-		return $this->IsActive() ? $this->oDriver->Sync() : false;
+		return $this->oDriver instanceof AddressBook\PdoAddressBook
+			? $this->oDriver->saveSyncSettings($url, $user, $operation) : $operation();
+	}
+
+	public function Sync(?callable $reload = null, string $confirmation = '') : bool
+	{
+		if (!$this->IsActive()) {
+			return false;
+		}
+		return $this->oDriver instanceof AddressBook\PdoAddressBook
+			? $this->oDriver->Sync($reload, $confirmation) : ('' === $confirmation && $this->oDriver->Sync());
 	}
 
 	public function Export(string $sType = 'vcf') : bool

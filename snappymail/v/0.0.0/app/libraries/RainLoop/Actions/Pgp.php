@@ -179,9 +179,10 @@ trait Pgp
 		$oPassphrase = $this->GetActionParam('isPrivate', '')
 			? new \SnappyMail\SensitiveString($this->GetActionParam('passphrase', ''))
 			: null;
+		$sKeyId = $this->gnupgKeyIdParam();
 		$GPG = $this->GnuPG();
 		return $this->DefaultResponse($GPG ? $GPG->export(
-			$this->GetActionParam('keyId', ''),
+			$sKeyId,
 			$oPassphrase
 		) : false);
 	}
@@ -204,8 +205,8 @@ trait Pgp
 
 	public function DoGnupgDeleteKey() : array
 	{
+		$sKeyId = $this->gnupgKeyIdParam();
 		$GPG = $this->GnuPG();
-		$sKeyId = $this->GetActionParam('keyId', '');
 		$bPrivate = !!$this->GetActionParam('isPrivate', 0);
 		return $this->DefaultResponse($GPG ? $GPG->deleteKey($sKeyId, $bPrivate) : false);
 	}
@@ -300,8 +301,22 @@ trait Pgp
 	public function DoStorePGPKey() : array
 	{
 		$key = $this->GetActionParam('key', '');
-		$keyId = $this->GetActionParam('keyId', '');
+		$keyId = $this->gnupgKeyIdParam();
 		return $this->DefaultResponse(($key && $keyId && Backup::PGPKey($key, $keyId)));
+	}
+
+	/**
+	 * Key ids select keys on the gpg command line and name backup files: accept
+	 * only a hexadecimal key id or fingerprint (GHSA-q76m-wrw4-pc7q; the upstream
+	 * check in 825e1f2e6 does not match anything).
+	 */
+	private function gnupgKeyIdParam() : string
+	{
+		$sKeyId = \trim((string) $this->GetActionParam('keyId', ''));
+		if (!Backup::validKeyId($sKeyId)) {
+			throw new \RainLoop\Exceptions\ClientException(\RainLoop\Notifications::InvalidInputArgument);
+		}
+		return $sKeyId;
 	}
 
 	/**
@@ -318,9 +333,17 @@ trait Pgp
 		} else {
 			$sFolderName = $this->GetActionParam('folder', '');
 			$iUid = (int) $this->GetActionParam('uid', 0);
-			$sPartId = $this->GetActionParam('partId', '');
-			$sSigPartId = $this->GetActionParam('sigPartId', '');
+			$sPartId = (string) $this->GetActionParam('partId', '');
+			$sSigPartId = (string) $this->GetActionParam('sigPartId', '');
 //			$sMicAlg = $this->GetActionParam('micAlg', '');
+
+			// SnappyMail 3.3.0 9f3637755: both ids go into BODY.PEEK[...]
+			if (\strlen($sPartId) && !\MailSo\Imap\Section::validate($sPartId)) {
+				throw new \RainLoop\Exceptions\ClientException(\RainLoop\Notifications::InvalidInputArgument);
+			}
+			if (\strlen($sSigPartId) && !\MailSo\Imap\Section::validatePart($sSigPartId)) {
+				throw new \RainLoop\Exceptions\ClientException(\RainLoop\Notifications::InvalidInputArgument);
+			}
 
 			$this->initMailClientConnection();
 			$oImapClient = $this->ImapClient();

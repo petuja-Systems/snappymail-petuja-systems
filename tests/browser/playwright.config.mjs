@@ -11,13 +11,15 @@ export default defineConfig({
 	workers: 1,
 	retries: 0,
 	timeout: 60_000,
-	globalTimeout: 15 * 60_000,
+	// The three browser projects run serially; keep headroom for slower CI runners.
+	globalTimeout: 25 * 60_000,
 	reporter: 'list',
 	preserveOutput: 'always',
 	use: {
 		viewport: { width: 375, height: 667 },
 		hasTouch: true,
-		reducedMotion: 'reduce',
+		// Exercise normal animations by default. Reduced-motion cases opt in explicitly.
+		contextOptions: { reducedMotion: 'no-preference' },
 		serviceWorkers: 'block',
 		screenshot: 'only-on-failure',
 		trace: 'retain-on-failure'

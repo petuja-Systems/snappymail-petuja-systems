@@ -197,8 +197,8 @@ export class ContactsPopupView extends AbstractViewPopup {
 	}
 
 	syncCommand() {
-		ContactUserStore.sync(iError => {
-			iError && alert(getNotification(iError));
+		ContactUserStore.sync((iError, result, handled) => {
+			iError && !handled && alert(getNotification(iError));
 			this.reloadContactList(true);
 		});
 	}

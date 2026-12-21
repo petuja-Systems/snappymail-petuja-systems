@@ -150,7 +150,7 @@ abstract class JWT
 					}
 				} finally {
 					if ($free_key) {
-						\openssl_pkey_free($key);
+						unset($key);
 					}
 				}
 				return $signature;
@@ -204,7 +204,7 @@ abstract class JWT
 					}
 				} finally {
 					if ($free_key) {
-						\openssl_pkey_free($key);
+						unset($key);
 					}
 				}
 				return $success;

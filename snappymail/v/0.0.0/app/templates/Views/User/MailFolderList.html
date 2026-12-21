@@ -10,7 +10,7 @@
 			<li>
 				<a data-bind="dropmessages: $data,
 					css: { 'selected': selected, 'selectable': selectable, 'anim-action-class': actionBlink, 'is-flagged': isFlagged },
-					attr: { 'data-ui-icon': icon, 'data-unread': unreadCount, href: href }">
+					attr: { 'data-ui-icon': icon, 'data-unread': unreadCount, href: href, title: localName }">
 					<!-- ko text: localName --><!-- /ko -->
 					<!-- ko if: isInbox -->
 					<span class="flag-icon" data-bind="attr: {'data-ui-icon': isFlagged() ? 'star-filled' : 'star'}"></span>
@@ -32,7 +32,7 @@
 	</div>
 	<div class="b-footer btn-toolbar">
 		<div class="btn-group">
-			<button type="button" class="btn ui-icon toggleLeft" data-bind="click: toggleLeftPanel" data-ui-icon="spacer" data-i18n="[title]SETTINGS_LABELS/FOLDERS"></button>
+			<button type="button" class="btn ui-icon toggleLeft" data-bind="click: toggleLeftPanel, attr: {'aria-expanded': leftPanelDisabled() ? 'false' : 'true'}" aria-controls="rl-left" data-ui-icon="spacer" data-i18n="[title]SETTINGS_LABELS/FOLDERS"></button>
 		</div>
 		<div class="btn-group hide-on-panel-disabled">
 			<button type="button" class="btn ui-icon" data-bind="click: createFolder" data-i18n="[title]POPUPS_CREATE_FOLDER/TITLE_CREATE_FOLDER" data-ui-icon="folder-plus"></button>

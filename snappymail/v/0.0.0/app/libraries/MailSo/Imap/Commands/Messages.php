@@ -141,6 +141,10 @@ trait Messages
 			], $iUid, true)[0];
 			$sHeader = $oFetchResponse->GetFetchValue(FetchType::BODY_HEADER);
 		} else {
+			// SnappyMail 3.3.0 9f3637755: a part id reaches BODY[...] as is
+			if (!\MailSo\Imap\Section::validate($sPartId)) {
+				throw new \ValueError('Invalid MIME part');
+			}
 			$oFetchResponse = $this->Fetch([
 				FetchType::BODY_PEEK.'['.$sPartId.']',
 				// An empty section specification refers to the entire message, including the header.
@@ -175,6 +179,7 @@ trait Messages
 			throw new \ValueError('$iStreamSize must be higher then 0');
 		}
 
+		$aFlagsList && static::validateFlags($aFlagsList);
 		$aParams = array(
 			$this->EscapeFolderName($sFolderName),
 			$aFlagsList
@@ -350,6 +355,20 @@ trait Messages
 	}
 
 	/**
+	 * A flag is a system flag or a keyword atom (RFC 9051 flag-keyword).
+	 * Based on SnappyMail 3.2.0 Atom::validate() (49c415106).
+	 * @throws \ValueError
+	 */
+	private static function validateFlags(array $aFlags) : void
+	{
+		foreach ($aFlags as $sFlag) {
+			if (!\is_string($sFlag) || 1 !== \preg_match('/^\\\\?[^(){\x00-\x20\x7f%*"\\\\\\]]+$/D', $sFlag)) {
+				throw new \ValueError('Invalid IMAP flag');
+			}
+		}
+	}
+
+	/**
 	 * @throws \InvalidArgumentException
 	 * @throws \MailSo\RuntimeException
 	 * @throws \MailSo\Net\Exceptions\*
@@ -369,6 +388,7 @@ trait Messages
 		 */
 
 		$aInputStoreItems = \array_map('\\MailSo\\Base\\Utils::Utf8ToUtf7Modified', $aInputStoreItems);
+		static::validateFlags($aInputStoreItems);
 
 		return $this->SendRequestGetResponse(
 			$oRange->UID ? 'UID STORE' : 'STORE',

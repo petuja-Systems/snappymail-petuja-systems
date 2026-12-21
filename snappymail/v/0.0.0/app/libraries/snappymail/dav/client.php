@@ -11,6 +11,8 @@ namespace SnappyMail\DAV;
 class Client
 {
 	public string $urlPath;
+	public string $collectionUri = '';
+	public bool $pinCollection = false;
 
 	const
 		NS_DAV  = 'urn:DAV',
@@ -70,7 +72,7 @@ class Client
 		$url = $this->resolveUri($url);
 		\SnappyMail\Log::debug('DAV', "{$method} {$url}" . ($body ? "\n\t" . \str_replace("\n", "\n\t", $body) : ''));
 		$response = $this->HTTP->doRequest($method, $url, $body, $headers);
-		if (301 == $response->status) {
+		if (301 == $response->status && !$this->pinCollection) {
 			// Like: RewriteRule ^\.well-known/carddav /nextcloud/remote.php/dav [R=301,L]
 			$location = $response->getHeader('location');
 			if (!\is_string($location) || '' === $location) {
@@ -134,7 +136,10 @@ class Client
 			"Depth: {$depth}",
 			'Content-Type: application/xml'
 		));
-		$responseUri = $response->final_uri;
+		$responseUri = $this->collectionUri = $response->final_uri;
+		if ($depth && 207 !== $response->status) {
+			throw new \UnexpectedValueException('Expected a DAV multistatus listing');
+		}
 
 		/**
 		 * Parse the WebDAV multistatus response body
@@ -200,7 +205,11 @@ class Client
 			if ('' === $href) {
 				throw new UriException('Missing DAV response href');
 			}
-			$result[$this->resolveUri($href, $responseUri)] = $properties;
+			$resolved = $this->resolveUri($href, $responseUri);
+			if ($depth && isset($result[$resolved])) {
+				throw new \UnexpectedValueException('Duplicate DAV listing member');
+			}
+			$result[$resolved] = $properties;
 		}
 
 		if (0 === $depth) {

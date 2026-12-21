@@ -56,6 +56,11 @@
 	width: 30px;
 }
 
+/* Icon-only control without .btn/.ui-icon-only: drop the icon mixin's trailing gap. */
+#V-MailMessageView .messageItemHeader .subjectParent > .close::before {
+	margin-inline-end: 0;
+}
+
 .messageView {
 	background-color: var(--panel-bg-clr, #fff);
 	border: 1px solid var(--border-color, #aaa);
@@ -110,11 +115,27 @@
 		color: #DA4F49;
 	}
 
+	/* One row of header actions whose last button lines up under the close button. */
 	.message-fixed-button-toolbar {
+		align-items: center;
+		display: flex;
+		gap: 2px;
 		z-index: 100;
 		position: absolute;
 		top: 33px;
 		right: 10px;
+
+		.btn-group,
+		.btn-group > span {
+			align-items: center;
+			display: flex;
+			gap: 2px;
+		}
+
+		.btn,
+		.btn-group {
+			margin: 0;
+		}
 	}
 
 	.infoParent {

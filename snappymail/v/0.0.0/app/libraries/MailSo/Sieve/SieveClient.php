@@ -248,8 +248,7 @@ class SieveClient extends \MailSo\Net\NetClient
 	 */
 	public function GetScript(string $sScriptName) : string
 	{
-		$sScriptName = \addcslashes($sScriptName, '"\\');
-		$this->sendRequest('GETSCRIPT "'.$sScriptName.'"');
+		$this->sendRequest('GETSCRIPT '.static::quoteName($sScriptName));
 		$aResponse = $this->parseResponse();
 
 		$sScript = '';
@@ -275,9 +274,9 @@ class SieveClient extends \MailSo\Net\NetClient
 	 */
 	public function PutScript(string $sScriptName, string $sScriptSource) : self
 	{
-		$sScriptName = \addcslashes($sScriptName, '"\\');
+		$sScriptName = static::quoteName($sScriptName);
 		$sScriptSource = \preg_replace('/\r?\n/', "\r\n", $sScriptSource);
-		$this->sendRequest('PUTSCRIPT "'.$sScriptName.'" {'.\strlen($sScriptSource).'+}');
+		$this->sendRequest('PUTSCRIPT '.$sScriptName.' {'.\strlen($sScriptSource).'+}');
 		$this->sendRequestWithCheck($sScriptSource);
 
 		return $this;
@@ -304,8 +303,7 @@ class SieveClient extends \MailSo\Net\NetClient
 	 */
 	public function SetActiveScript(string $sScriptName) : self
 	{
-		$sScriptName = \addcslashes($sScriptName, '"\\');
-		$this->sendRequestWithCheck('SETACTIVE "'.$sScriptName.'"');
+		$this->sendRequestWithCheck('SETACTIVE '.static::quoteName($sScriptName));
 
 		return $this;
 	}
@@ -317,8 +315,7 @@ class SieveClient extends \MailSo\Net\NetClient
 	 */
 	public function DeleteScript(string $sScriptName) : self
 	{
-		$sScriptName = \addcslashes($sScriptName, '"\\');
-		$this->sendRequestWithCheck('DELETESCRIPT "'.$sScriptName.'"');
+		$this->sendRequestWithCheck('DELETESCRIPT '.static::quoteName($sScriptName));
 
 		return $this;
 	}
@@ -330,11 +327,21 @@ class SieveClient extends \MailSo\Net\NetClient
 	 */
 	public function RenameScript(string $sOldName, string $sNewName) : self
 	{
-		$sOldName = \addcslashes($sOldName, '"\\');
-		$sNewName = \addcslashes($sNewName, '"\\');
-		$this->sendRequestWithCheck('RENAMESCRIPT "'.$sOldName.'" "'.$sNewName.'"');
+		$this->sendRequestWithCheck('RENAMESCRIPT '.static::quoteName($sOldName).' '.static::quoteName($sNewName));
 
 		return $this;
+	}
+
+	/**
+	 * RFC 5804 script names are UTF-8 without CR, LF or NUL (SnappyMail 3.2.0, 029e36848).
+	 * @throws \ValueError
+	 */
+	private static function quoteName(string $sName) : string
+	{
+		if (1024 < \strlen($sName) || !\MailSo\Base\Utils::IsUtf8($sName) || \preg_match('/[\r\n\x00]/', $sName)) {
+			throw new \ValueError('Invalid Sieve script name');
+		}
+		return '"' . \addcslashes($sName, '"\\') . '"';
 	}
 
 	private function parseLine(string $sLine) : ?array

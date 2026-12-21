@@ -94,6 +94,8 @@ export class MailMessageList extends AbstractViewRight {
 	constructor() {
 		super();
 
+		this.leftPanelDisabled = leftPanelDisabled;
+
 		this.allowDangerousActions = SettingsCapa('DangerousActions');
 
 		this.messageList = MessagelistUserStore;

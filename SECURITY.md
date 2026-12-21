@@ -3,6 +3,18 @@
 Security issues in petuja.email should be reported privately so they can be
 investigated and fixed before public disclosure.
 
+## CardDAV synchronization boundary
+
+The native PDO provider compares the effective collection URI and exact DAV
+username before reconciliation, including import-only runs. Discovery and
+listing retain the DAV origin policy. Member operations cannot follow redirects.
+An ETag controls a resource version, not the identity of an address book.
+With no matching keys a nonempty replacement is blocked. Partial overlap with
+both additions and losses and no unchanged key/version pair also pauses sync.
+A server reusing keys and versions can look like ordinary changes. Never
+repurpose a collection or switch its backing account while sync is enabled.
+See [operational requirements](docs/MANUAL_TRANSFER.md#carddav-upgrade-to-140).
+
 ## Supported versions
 
 Only the latest maintained petuja.email release line is intended to receive

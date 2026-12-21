@@ -64,8 +64,18 @@ abstract class Crypt
 	) /* : mixed */
 	{
 		if (3 === \count($data) && isset($data[0], $data[1], $data[2]) && \strlen($data[0])) {
-			$fn = "{$data[0]}Decrypt";
-			if (!\method_exists(__CLASS__, $fn)) {
+			// SnappyMail 3.3.0 7f1b1e628/0195fadb4 (GHSA-crj4-pmx2-cxqm): the algorithm
+			// name comes from the token. Dispatch only the three ciphers, and refuse
+			// xxtea wherever Encrypt() would have used sodium or openssl instead.
+			$algo = \strtolower($data[0]);
+			if ('xxtea' === $algo
+			 && (\is_callable('sodium_crypto_aead_xchacha20poly1305_ietf_decrypt') || static::openSSLUsable())
+			) {
+				Log::warning('Crypt', 'xxtea token refused, a stronger algorithm is available');
+				return null;
+			}
+			$fn = "{$algo}Decrypt";
+			if (!\in_array($algo, ['sodium', 'openssl', 'xxtea'], true) || !\method_exists(__CLASS__, $fn)) {
 				Log::warning('Crypt', "{$fn} does not exists");
 			} else {
 				try {
@@ -261,6 +271,43 @@ abstract class Crypt
 		return $result;
 	}
 
+	/**
+	 * Whether Encrypt() can produce an openssl token. A listed cipher is not
+	 * necessarily usable (OpenSSL 3 lists aes-256-cbc-hmac-sha1 but cannot use it
+	 * here), and then Encrypt() falls back to xxtea, which Decrypt() must accept.
+	 */
+	public static function openSSLUsable() : bool
+	{
+		static $usable = [];
+		$cipher = static::$cipher;
+		if (!\is_callable('openssl_encrypt') || '' === $cipher) {
+			return false;
+		}
+		if (!isset($usable[$cipher])) {
+			try {
+				$iv = \random_bytes(\openssl_cipher_iv_length($cipher));
+				$usable[$cipher] = false !== \openssl_encrypt('probe', $cipher, \random_bytes(32), \OPENSSL_RAW_DATA, $iv);
+			} catch (\Throwable $e) {
+				$usable[$cipher] = false;
+			}
+		}
+		return $usable[$cipher];
+	}
+
+	/**
+	 * XXTEA reads only the first 16 bytes of its key. The key used to be
+	 * $salt . Passphrase() with a 16 byte salt stored in the token, so the server
+	 * secret never took part (SnappyMail 3.3.0 7f1b1e628). Tokens made under the
+	 * old derivation no longer decrypt.
+	 */
+	private static function XxteaKey(string $salt,
+		#[\SensitiveParameter]
+		?string $key
+	) : string
+	{
+		return \substr(\hash('sha256', $salt . static::Passphrase($key), true), 0, 16);
+	}
+
 	public static function XxteaDecrypt(string $data, string $salt,
 		#[\SensitiveParameter]
 		?string $key = null
@@ -269,7 +316,7 @@ abstract class Crypt
 		if (!$data || !$salt) {
 			throw new \ValueError('$data or $salt is empty string');
 		}
-		$key = $salt . static::Passphrase($key);
+		$key = static::XxteaKey($salt, $key);
 		return \is_callable('xxtea_decrypt')
 			? \xxtea_decrypt($data, $key)
 			: \MailSo\Base\Xxtea::decrypt($data, $key);
@@ -286,7 +333,7 @@ abstract class Crypt
 		if (!$data || !$salt) {
 			throw new \ValueError('$data or $salt is empty string');
 		}
-		$key = $salt . static::Passphrase($key);
+		$key = static::XxteaKey($salt, $key);
 		$result = \is_callable('xxtea_encrypt')
 			? \xxtea_encrypt($data, $key)
 			: \MailSo\Base\Xxtea::encrypt($data, $key);

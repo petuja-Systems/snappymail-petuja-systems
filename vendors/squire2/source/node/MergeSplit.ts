@@ -29,23 +29,42 @@ const fixCursor = (node: Node): Node => {
 };
 
 // Examine container nodes and wrap any inline children.
-// This should only be needed on the root node
 const fixContainer = (
     container: Node,
 ): Node => {
     let wrapper: HTMLElement | null = null;
-    [...container.childNodes].forEach((child) => {
+    for (const child of Array.from(container.childNodes)) {
         if (isInline(child)) {
             wrapper || (wrapper = createElement('DIV'));
             wrapper.append(child);
         } else if (wrapper) {
-            (wrapper.children.length || wrapper.textContent.trim().length)
+            (wrapper.children.length || wrapper.textContent?.trim().length)
             && container.insertBefore(wrapper, child);
             wrapper = null;
         }
-    });
-    wrapper && container.append(wrapper);
+    }
+    if (wrapper && (wrapper.children.length || wrapper.textContent?.trim().length || !container.firstChild)) {
+        container.appendChild(wrapper);
+    }
     return container;
+};
+
+// Neighbouring quotes may mix bare text with nested blocks. Expose that
+// text as a block before looking for the closest merge target.
+const fixContainersAround = (node: Node, root: Node, backwards: boolean): void => {
+    while (node !== root && node.parentNode) {
+        const parent = node.parentNode;
+        fixContainer(parent);
+        let sibling: Node | null = backwards ? node.previousSibling : node.nextSibling;
+        if (sibling) {
+            while (sibling && isContainer(sibling)) {
+                fixContainer(sibling);
+                sibling = backwards ? sibling.lastChild : sibling.firstChild;
+            }
+            return;
+        }
+        node = parent;
+    }
 };
 
 const split = (
@@ -248,6 +267,7 @@ const mergeContainers = (node: Node, root: Element): void => {
 
 export {
     fixContainer,
+    fixContainersAround,
     fixCursor,
     mergeContainers,
     mergeInlines,

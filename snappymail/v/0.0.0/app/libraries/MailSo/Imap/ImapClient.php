@@ -229,6 +229,10 @@ class ImapClient extends \MailSo\Net\NetClient
 		}
 		catch (Exceptions\NegativeResponseException $oException)
 		{
+			if ($oException->isTemporaryLoginFailure()) {
+				// Preserve the server error so a temporary outage does not spend the login budget.
+				$this->writeLogException($oException, \LOG_ERR);
+			}
 			$this->writeLogException(new Exceptions\LoginBadCredentialsException($oException->GetResponses(), '', 0, $oException));
 		}
 
@@ -613,7 +617,10 @@ class ImapClient extends \MailSo\Net\NetClient
 			return \sprintf("{%d}\r\n%s", \strlen($sStringForEscape), $sStringForEscape);
 		}
 */
-		// quoted-string
+		// quoted-string; CR, LF and NUL cannot be represented (SnappyMail 3.2.0, 9085e3846)
+		if (\preg_match('/[\r\n\x00]/', $sStringForEscape)) {
+			throw new \ValueError('Disallowed CR, LF or NUL in a string');
+		}
 		return '"' . \addcslashes($sStringForEscape, '\\"') . '"';
 	}
 

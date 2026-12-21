@@ -9,8 +9,16 @@ namespace SnappyMail\PGP;
 
 class Backup
 {
+	public static function validKeyId(string $keyId) : bool
+	{
+		return 1 === \preg_match('/^(0x)?[0-9A-F]{8,40}$/Di', $keyId);
+	}
+
 	public static function PGPKey(string $key, string $keyId = '') : bool
 	{
+		if ($keyId && !static::validKeyId($keyId)) {
+			return false;
+		}
 		$oActions = \RainLoop\Api::Actions();
 		$oAccount = $oActions->getMainAccountFromToken();
 		if ($oAccount) {

@@ -85,7 +85,7 @@ trait SMime
 	{
 		$sFolderName = $this->GetActionParam('folder', '');
 		$iUid = (int) $this->GetActionParam('uid', 0);
-		$sPartId = $this->GetActionParam('partId', '');
+		$sPartId = $this->smimePartIdParam('partId');
 		$sCertificate = $this->GetActionParam('certificate', '');
 		$sPrivateKey = $this->GetActionParam('privateKey', '');
 		$oPassphrase = new \SnappyMail\SensitiveString($this->GetActionParam('passphrase', ''));
@@ -133,6 +133,8 @@ trait SMime
 					$result['data'] = $signed['body'];
 				}
 			}
+			// Preserve raw MIME bytes through JSON until the client applies each part's charset.
+			$result['data'] = \base64_encode($result['data']);
 		}
 
 		return $this->DefaultResponse($result ?: false);
@@ -141,7 +143,7 @@ trait SMime
 	public function DoSMimeVerifyMessage() : array
 	{
 		$sBody = $this->GetActionParam('bodyPart', '');
-		$sPartId = $this->GetActionParam('partId', '');
+		$sPartId = $this->smimePartIdParam('partId');
 		$bDetached = !empty($this->GetActionParam('detached', 0));
 		if (!$sBody && $sPartId) {
 			$iUid = (int) $this->GetActionParam('uid', 0);
@@ -157,6 +159,10 @@ trait SMime
 			return $this->DefaultResponse(false);
 		}
 
+		if (isset($result['body'])) {
+			$result['body'] = \base64_encode($result['body']);
+		}
+
 		// Signature integrity is not authority to trust a claimed email identity.
 		return $this->DefaultResponse($result);
 	}
@@ -168,6 +174,20 @@ trait SMime
 				$this->GetActionParam('pem', '')
 			)
 		);
+	}
+
+	/**
+	 * A part id from the client goes into an IMAP FETCH section, BODY.PEEK[...],
+	 * as is. Accept only a section number (1, 1.2.3) or TEXT
+	 * (SnappyMail 3.3.0 099ee3b97, GHSA-crj4-pmx2-cxqm).
+	 */
+	private function smimePartIdParam(string $sKey) : string
+	{
+		$sPartId = \trim((string) $this->GetActionParam($sKey, ''));
+		if ('' !== $sPartId && !\preg_match('/^(TEXT|[1-9][0-9]*(\.[1-9][0-9]*)*)$/D', $sPartId)) {
+			throw new \RainLoop\Exceptions\ClientException(\RainLoop\Notifications::InvalidInputArgument);
+		}
+		return $sPartId;
 	}
 
 	public function DoSMimeImportCertificatesFromMessage() : array

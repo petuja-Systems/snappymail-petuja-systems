@@ -1,22 +1,21 @@
 # syntax=docker/dockerfile:1
 
-FROM php:8.2-cli-alpine AS builder
+FROM php:8.5-cli-alpine AS builder
 ARG SOURCE_DATE_EPOCH=315532800
-RUN php -r 'if (version_compare(PHP_VERSION, "8.2.35", "<")) { fwrite(STDERR, "petuja.email requires PHP 8.2.35 or newer; found " . PHP_VERSION . PHP_EOL); exit(1); }'
+RUN php -r 'if (version_compare(PHP_VERSION, "8.5.14", "<")) { fwrite(STDERR, "petuja.email requires PHP 8.5.14 or newer; found " . PHP_VERSION . PHP_EOL); exit(1); }'
 RUN set -eux; \
     apk add --no-cache libzip; \
     apk add --no-cache --virtual .build-dependencies $PHPIZE_DEPS libzip-dev; \
     docker-php-ext-install zip; \
     apk del .build-dependencies
 RUN apk add --no-cache npm python3
-RUN npm install -g gulp yarn
+RUN npm install -g yarn@1.22.22
 WORKDIR /source
 COPY package.json yarn.lock ./
-RUN yarn install
-COPY . .
-# Patch release.php with hotfix from: https://github.com/xgbstar1/snappymail-docker/blob/main/Dockerfile, so that release.php doesn't fail with error
-RUN sed -i 's_^if.*rename.*snappymail.v.0.0.0.*$_if (!!system("mv snappymail/v/0.0.0 snappymail/v/{$package->version}")) {_' cli/release.php  || true
-RUN php release.php
+RUN yarn install --frozen-lockfile
+ENV PATH="/source/node_modules/.bin:$PATH"
+# Keep the source and temporary version-directory rename on the same layer.
+RUN --mount=type=bind,target=/input cp -a /input/. . && php release.php
 RUN set -eux; \
     VERSION=$( ls build/dist/releases/webmail ); \
     ls -al build/dist/releases/webmail/$VERSION/snappymail-$VERSION.tar.gz; \
@@ -29,9 +28,9 @@ RUN set -eux; \
     rm -v /snappymail/README.md /snappymail/_include.php
 
 # Inspired by the original Rainloop dockerfile from youtous on GitLab
-FROM php:8.2-fpm-alpine AS final
+FROM php:8.5-fpm-alpine AS final
 
-RUN php -r 'if (version_compare(PHP_VERSION, "8.2.35", "<")) { fwrite(STDERR, "petuja.email requires PHP 8.2.35 or newer; found " . PHP_VERSION . PHP_EOL); exit(1); }'
+RUN php -r 'if (version_compare(PHP_VERSION, "8.5.14", "<")) { fwrite(STDERR, "petuja.email requires PHP 8.5.14 or newer; found " . PHP_VERSION . PHP_EOL); exit(1); }'
 
 LABEL org.label-schema.description="SnappyMail webmail client image using nginx, php-fpm on Alpine"
 
@@ -39,10 +38,13 @@ LABEL org.label-schema.description="SnappyMail webmail client image using nginx,
 RUN apk add --no-cache ca-certificates nginx supervisor bash
 
 # Install PHP extensions
+# PECL releases are pinned; .docker/release/test/runtime-smoke.sh checks the same versions.
+# igbinary 3.2.17RC1 is a deliberately accepted release candidate: 3.2.16 does not
+# compile on PHP 8.5. Move to the final 3.2.17 once it is released.
 # apcu
 RUN set -eux; \
     apk add --no-cache --virtual .build-dependencies $PHPIZE_DEPS; \
-    pecl install apcu; \
+    pecl install apcu-5.2.0; \
     docker-php-ext-enable apcu; \
     docker-php-source delete; \
     apk del .build-dependencies;
@@ -71,7 +73,7 @@ RUN set -eux; \
     apk add --no-cache gnupg gpgme; \
     apk add --no-cache --virtual .deps gpgme-dev; \
     apk add --no-cache --virtual .build-dependencies $PHPIZE_DEPS; \
-    pecl install gnupg; \
+    pecl install gnupg-1.5.4; \
     docker-php-ext-enable gnupg; \
     docker-php-source delete; \
     apk del .build-dependencies; \
@@ -82,7 +84,7 @@ RUN set -eux; \
     apk add --no-cache imagemagick libgomp; \
     apk add --no-cache --virtual .deps imagemagick-dev; \
     apk add --no-cache --virtual .build-dependencies $PHPIZE_DEPS; \
-    echo | pecl install imagick; \
+    echo | pecl install imagick-3.8.1; \
     docker-php-ext-enable imagick; \
     docker-php-source delete; \
     apk del .build-dependencies; \
@@ -107,8 +109,7 @@ RUN set -eux; \
 # mysql
 RUN docker-php-ext-install pdo_mysql
 
-# opcache
-RUN docker-php-ext-install opcache
+# OPcache is built into PHP 8.5.
 
 # postgres
 RUN set -eux; \
@@ -122,9 +123,9 @@ RUN set -eux; \
     apk add --no-cache liblzf zstd-libs; \
     apk add --no-cache --virtual .deps zstd-dev; \
     apk add --no-cache --virtual .build-dependencies $PHPIZE_DEPS; \
-    pecl install igbinary; \
+    pecl install igbinary-3.2.17RC1; \
     docker-php-ext-enable igbinary; \
-    pecl install --configureoptions 'enable-redis-igbinary="yes" enable-redis-lzf="yes" enable-redis-zstd="yes"' redis; \
+    pecl install --configureoptions 'enable-redis-igbinary="yes" enable-redis-lzf="yes" enable-redis-zstd="yes"' redis-6.3.0; \
     docker-php-ext-enable redis; \
     docker-php-source delete; \
     apk del .build-dependencies; \
@@ -142,7 +143,7 @@ RUN set -eux; \
     apk add --no-cache libuuid; \
     apk add --no-cache --virtual .deps util-linux-dev; \
     apk add --no-cache --virtual .build-dependencies $PHPIZE_DEPS; \
-    pecl install uuid; \
+    pecl install uuid-1.3.0; \
     docker-php-ext-enable uuid; \
     docker-php-source delete; \
     apk del .build-dependencies; \

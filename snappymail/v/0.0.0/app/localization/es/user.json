@@ -54,8 +54,14 @@
 		"LEGAL_PRIVACY": "Privacidad",
 		"LEGAL_SOURCE": "Código fuente",
 		"TWO_FACTOR_TITLE": "Verificación en dos pasos",
+		"TWO_FACTOR_RECOVERY_TITLE": "Usar un código de recuperación",
 		"TWO_FACTOR_INSTRUCTION": "Introduce un código de tu aplicación de autenticación o un código de recuperación.",
+		"TWO_FACTOR_AUTHENTICATOR_INSTRUCTION": "Introduce el código de 6 dígitos de tu aplicación de autenticación.",
 		"TWO_FACTOR_CODE": "Código de verificación",
+		"TWO_FACTOR_USE_RECOVERY": "Usar un código de recuperación en su lugar",
+		"TWO_FACTOR_USE_AUTHENTICATOR": "Usar un código de la aplicación de autenticación en su lugar",
+		"TWO_FACTOR_RECOVERY_INSTRUCTION": "Introduce uno de tus códigos de recuperación para iniciar sesión. Cada código solo se puede usar una vez.",
+		"TWO_FACTOR_RECOVERY_CODE": "Código de recuperación",
 		"BUTTON_VERIFY": "Verificar e iniciar sesión"
 	},
 	"TOP_TOOLBAR": {
@@ -243,7 +249,13 @@
 		"ADD_MENU_TAGS": "Etiquetas",
 		"BUTTON_SHARE_ALL": "Todos",
 		"BUTTON_SYNC": "Sincronización (CardDAV)",
-		"SEND_TO_ALL_CONTACT_EMAILS": "Enviar a todos los correos de contactos"
+		"SEND_TO_ALL_CONTACT_EMAILS": "Enviar a todos los correos de contactos",
+		"SYNC_KEPT_BOTH": "At least one contact was changed differently here and on the server. Both versions were kept. Please check your address book.",
+		"SYNC_BLOCKED": "CardDAV paused. Check the URL and username in Settings → Contacts. To link the address book shown below, start sync manually in Contacts.",
+		"SYNC_REBIND": "CardDAV paused because the address book could not be verified. Link the following address book? All current contacts and edits will remain local only. Pending deletions will not be sent. Future syncs will import separate copies and may create duplicates. Cancel to check Settings → Contacts.",
+		"SYNC_REBOUND": "Address book linked. No contacts were transferred. Start sync again or wait for the next automatic sync. The copies imported then are linked to the server: deleting one also deletes it there. To remove duplicates safely, first set synchronization to “Read only” in Settings → Contacts, and start sync once before switching back.",
+		"SYNC_EMPTY": "The server address book is empty, so your local changes were not transferred. They remain here. Check the URL in Settings → Contacts. If the address book is meant to be empty, add one contact to it on the server, then start sync manually in Contacts and confirm the link. Earlier contacts then stay local only.",
+		"SYNC_DELETE_SKIPPED": "At least one deletion was not carried out because the server has a different version of the contact. That version was restored in your address book."
 	},
 	"COMPOSE": {
 		"LINK_SHOW_INPUTS": "mostrar todos los campos",
@@ -483,6 +495,8 @@
 		"TFA_QR_INSTRUCTIONS": "Importar esta información en su cliente Google Authenticator (u otro cliente TOTP) utilizando el código QR ​​se indica debajo o introduciendo el código manualmente.",
 		"TFA_RECOVERY_CODES": "Códigos de copia de seguridad",
 		"TFA_RECOVERY_CODES_WARNING": "Si usted no puede recibir los códigos a través de Google Authenticator, puede utilizar códigos de copia de seguridad para firmar pulg Después de que usted ha utilizado un código de copia de seguridad para iniciar sesión, se convertirá en inactiva.",
+		"TFA_CURRENT_CODE_LABEL": "Current code",
+		"TFA_CURRENT_CODE_HELP": "To disable or remove two-factor authentication, enter a new 6-digit authenticator code or an unused 9-digit recovery code.",
 		"TFA_CODE_LABEL": "Código",
 		"TFA_ENABLE": "Activate",
 		"TFA_CODE_REJECTED": "That code was not accepted. Check the code and try again.",
@@ -603,7 +617,7 @@
 		"LABEL_REPLY_ALL": "Responder a todos",
 		"LABEL_FORWARD": "Adelante",
 		"LABEL_FORWARD_MULTIPLY": "Reenviar (multiplicar)",
-		"LABEL_CHECK_ALL": "Comprobar todos los mensajes",
+		"LABEL_CHECK_ALL": "Seleccionar todos los mensajes",
 		"LABEL_DELETE": "Eliminar",
 		"LABEL_OPEN_THREAD": "Abrir hilo seleccionado",
 		"LABEL_MOVE": "Mover",

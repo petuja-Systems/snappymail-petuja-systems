@@ -54,8 +54,14 @@
 		"LEGAL_PRIVACY": "隐私",
 		"LEGAL_SOURCE": "源代码",
 		"TWO_FACTOR_TITLE": "两步验证",
+		"TWO_FACTOR_RECOVERY_TITLE": "使用恢复代码",
 		"TWO_FACTOR_INSTRUCTION": "输入身份验证器应用中的代码或恢复代码。",
+		"TWO_FACTOR_AUTHENTICATOR_INSTRUCTION": "输入身份验证器应用中的6位验证码。",
 		"TWO_FACTOR_CODE": "验证码",
+		"TWO_FACTOR_USE_RECOVERY": "改用恢复代码",
+		"TWO_FACTOR_USE_AUTHENTICATOR": "改用身份验证器应用中的代码",
+		"TWO_FACTOR_RECOVERY_INSTRUCTION": "输入一个恢复代码即可登录。每个代码只能使用一次。",
+		"TWO_FACTOR_RECOVERY_CODE": "恢复代码",
 		"BUTTON_VERIFY": "验证并登录"
 	},
 	"TOP_TOOLBAR": {
@@ -243,7 +249,13 @@
 		"ADD_MENU_TAGS": "标签",
 		"BUTTON_SHARE_ALL": "所有人",
 		"BUTTON_SYNC": "同步 (CardDAV)",
-		"SEND_TO_ALL_CONTACT_EMAILS": "发送到所有联系人邮箱"
+		"SEND_TO_ALL_CONTACT_EMAILS": "发送到所有联系人邮箱",
+		"SYNC_KEPT_BOTH": "At least one contact was changed differently here and on the server. Both versions were kept. Please check your address book.",
+		"SYNC_BLOCKED": "CardDAV paused. Check the URL and username in Settings → Contacts. To link the address book shown below, start sync manually in Contacts.",
+		"SYNC_REBIND": "CardDAV paused because the address book could not be verified. Link the following address book? All current contacts and edits will remain local only. Pending deletions will not be sent. Future syncs will import separate copies and may create duplicates. Cancel to check Settings → Contacts.",
+		"SYNC_REBOUND": "Address book linked. No contacts were transferred. Start sync again or wait for the next automatic sync. The copies imported then are linked to the server: deleting one also deletes it there. To remove duplicates safely, first set synchronization to “Read only” in Settings → Contacts, and start sync once before switching back.",
+		"SYNC_EMPTY": "The server address book is empty, so your local changes were not transferred. They remain here. Check the URL in Settings → Contacts. If the address book is meant to be empty, add one contact to it on the server, then start sync manually in Contacts and confirm the link. Earlier contacts then stay local only.",
+		"SYNC_DELETE_SKIPPED": "At least one deletion was not carried out because the server has a different version of the contact. That version was restored in your address book."
 	},
 	"COMPOSE": {
 		"LINK_SHOW_INPUTS": "显示所有信息",
@@ -483,6 +495,8 @@
 		"TFA_QR_INSTRUCTIONS": "将下面的信息导入 Google Authenticator (或其他 TOTP 客户端)。 扫描下面的二维码或手动输入密钥。\n",
 		"TFA_RECOVERY_CODES": "备用代码",
 		"TFA_RECOVERY_CODES_WARNING": "如果你无法从验证器获取验证码，你可以使用备用代码登录。 当你使用过某一个备用代码后，它将会失效。\n",
+		"TFA_CURRENT_CODE_LABEL": "Current code",
+		"TFA_CURRENT_CODE_HELP": "To disable or remove two-factor authentication, enter a new 6-digit authenticator code or an unused 9-digit recovery code.",
 		"TFA_CODE_LABEL": "代码",
 		"TFA_ENABLE": "启用",
 		"TFA_CODE_REJECTED": "That code was not accepted. Check the code and try again.",

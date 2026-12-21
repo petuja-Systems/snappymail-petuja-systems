@@ -300,7 +300,8 @@ abstract class Utils
 			$sValue = static::ConvertEncoding($sValue, $sMainCharset, Enumerations\Charset::UTF_8);
 		}
 
-		return $sValue;
+		// Encoded words may decode to line breaks (SnappyMail b6607bf6e, GHSA-crj4-pmx2-cxqm)
+		return \preg_replace('/[\r\n\0]+/', ' ', $sValue);
 	}
 
 	public static function RemoveHeaderFromHeaders(string $sIncHeaders, array $aHeadersToRemove = array()) : string
@@ -725,11 +726,26 @@ abstract class Utils
 
 	public static function mkdir(string $directory) : void
 	{
-		if (!\is_dir($directory)) {
-			if (!\mkdir($directory, 0700, true)) {
-				throw new \RuntimeException("Failed to create directory {$directory}");
-			}
+		$sDeepest = '';
+		while (!\is_dir($directory)) {
+			\error_clear_last();
+			// A parallel request may create the path or one of its parents at any moment.
+			// Only the resulting state decides, so a lost race is not reported.
+			$bCreated = @\mkdir($directory, 0700, true);
+			$sReason = \error_get_last()['message'] ?? 'mkdir(): failed';
 			\clearstatcache();
+			if ($bCreated || \is_dir($directory)) {
+				break;
+			}
+			// Try again only while the existing part of the path keeps growing.
+			$sExisting = $directory;
+			while (!@\file_exists($sExisting) && \dirname($sExisting) !== $sExisting) {
+				$sExisting = \dirname($sExisting);
+			}
+			if (\strlen($sExisting) <= \strlen($sDeepest)) {
+				throw new \RuntimeException("Failed to create directory {$directory}: {$sReason}");
+			}
+			$sDeepest = $sExisting;
 		}
 /*
 		if (!\is_writable($directory)) {

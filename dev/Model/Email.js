@@ -46,31 +46,46 @@ export class EmailModel extends AbstractModel {
 	}
 
 	/**
+	 * Plain text for inputs, titles, text nodes and further encoding.
 	 * @param {boolean} friendlyView = false
-	 * @param {boolean} wrapWithLink = false
 	 * @returns {string}
 	 */
-	toLine(friendlyView, wrapWithLink) {
-		let name = this.name,
-			result = this.email,
-			toLink = text =>
-				'<a href="mailto:'
-				+ encodeHtml(result) + (name ? '?to=' + encodeURIComponent('"' + name + '" <' + result + '>') : '')
+	toLine(friendlyView) {
+		const name = this.name,
+			email = this.email;
+		return email
+			? (name ? (friendlyView ? name : '"' + name + '" <' + email + '>') : email)
+			: name;
+	}
+
+	/**
+	 * Encoded HTML for markup sinks; every branch encodes sender data.
+	 * Based on SnappyMail 3.3.1 (b13e9c319, GHSA-63mh-fhjg-6288).
+	 * @param {boolean} asLink = false
+	 * @param {boolean} friendly = false
+	 * @returns {string}
+	 */
+	toHTML(asLink, friendly) {
+		const name = this.name,
+			email = this.email,
+			nameHtml = encodeHtml(name),
+			emailHtml = encodeHtml(email),
+			toLink = html =>
+				'<a href="mailto:' + emailHtml
+				+ (name ? '?to=' + encodeURIComponent('"' + name + '" <' + email + '>') : '')
 				+ '" target="_blank" tabindex="-1">'
-				+ encodeHtml(text || result)
+				+ (html || emailHtml)
 				+ '</a>';
-		if (result) {
-			if (name) {
-				result = friendlyView
-					? (wrapWithLink ? toLink(name) : name)
-					: (wrapWithLink
-						? encodeHtml('"' + name + '" <') + toLink() + encodeHtml('>')
-						: '"' + name + '" <' + result + '>'
-					);
-			} else if (wrapWithLink) {
-				result = toLink();
-			}
+		if (!email) {
+			return nameHtml;
 		}
-		return result || name;
+		if (asLink) {
+			return (friendly || !name)
+				? toLink(nameHtml)
+				: encodeHtml('"' + name + '" <') + toLink() + encodeHtml('>');
+		}
+		return name
+			? (friendly ? nameHtml : encodeHtml('"' + name + '" <' + email + '>'))
+			: emailHtml;
 	}
 }

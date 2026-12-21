@@ -57,17 +57,20 @@ trait Contacts
 			return $this->FalseResponse();
 		}
 
-		$sPassword = $this->GetActionParam('Password', '');
-		$mData = $this->getContactsSyncData($oAccount);
+		$sUser = $this->GetActionParam('User', '');
+		$bResult = $oAddressBookProvider->saveSyncSettings($iMode ? $sUrl : '', $sUser, function () use ($oAccount, $iMode, $sUrl, $sUser) {
+			$sPassword = $this->GetActionParam('Password', '');
+			$mData = $this->getContactsSyncData($oAccount);
 
-		$bResult = $this->setContactsSyncData($oAccount, array(
-			'Mode' => $iMode,
-			'User' => $this->GetActionParam('User', ''),
-			'Password' => static::APP_DUMMY === $sPassword
-				? (isset($mData['Password']) ? $mData['Password'] : '')
-				: $sPassword,
-			'Url' => $sUrl
-		));
+			return $this->setContactsSyncData($oAccount, array(
+				'Mode' => $iMode,
+				'User' => $sUser,
+				'Password' => static::APP_DUMMY === $sPassword
+					? (isset($mData['Password']) ? $mData['Password'] : '')
+					: $sPassword,
+				'Url' => $sUrl
+			));
+		});
 
 		return $this->DefaultResponse($bResult);
 	}
@@ -89,7 +92,10 @@ trait Contacts
 		\ignore_user_abort(true);
 		\SnappyMail\HTTP\Stream::start(/*$binary = false*/);
 		\SnappyMail\HTTP\Stream::JSON(['messsage'=>'start']);
-		if (!$oAddressBookProvider->Sync()) {
+		if (!$oAddressBookProvider->Sync(
+			fn() => $this->getContactsSyncData($oAccount),
+			$this->GetActionParam('ConfirmBook', '')
+		)) {
 			throw new \RainLoop\Exceptions\ClientException(\RainLoop\Notifications::ContactsSyncError, null, 'AddressBookProvider->Sync() failed');
 		}
 		return $this->TrueResponse();

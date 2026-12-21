@@ -20,6 +20,7 @@ import { folderInformation } from 'Common/Folders';
 import { serverRequest } from 'Common/Links';
 import { i18n, i18nHtml, getNotification, getUploadErrorDescByCode, timestampToString } from 'Common/Translator';
 import { setFolderETag } from 'Common/Cache';
+import { FileInfo } from 'Common/File';
 import { SettingsCapa, SettingsGet, elementById, addShortcut, createElement } from 'Common/Globals';
 //import { exitFullscreen, isFullscreen, toggleFullscreen } from 'Common/Fullscreen';
 
@@ -739,6 +740,22 @@ export class ComposePopupView extends AbstractViewPopup {
 		}
 	}
 
+	updateEditorAccessibility() {
+		const area = this.editorArea();
+		if (!area) return;
+		const bodyName = i18n('POPUPS_FILTER/SELECT_FIELD_BODY');
+		area.querySelectorAll('.squire-wysiwyg, .squire-plain').forEach(element => {
+			element.setAttribute('aria-label', bodyName);
+			if (element.classList.contains('squire-wysiwyg')) {
+				element.setAttribute('role', 'textbox');
+				element.setAttribute('aria-multiline', 'true');
+			}
+		});
+		area.querySelectorAll('.squire-toolbar [data-action]').forEach(element => { element.tabIndex = 0; });
+		const colorPicker = area.querySelector('.squire-toolbar input[type="color"]');
+		if (colorPicker) colorPicker.tabIndex = -1;
+	}
+
 	editor(fOnInit) {
 		if (fOnInit && this.editorArea()) {
 			if (this.oEditor) {
@@ -747,7 +764,10 @@ export class ComposePopupView extends AbstractViewPopup {
 				// setTimeout(() => {
 				this.oEditor = new HtmlEditor(
 					this.editorArea(),
-					() => fOnInit(this.oEditor),
+					() => {
+						this.updateEditorAccessibility();
+						fOnInit(this.oEditor);
+					},
 					bHtml => this.isHtml(!!bHtml)
 				);
 				// }, 1000);
@@ -811,6 +831,8 @@ export class ComposePopupView extends AbstractViewPopup {
 	 * @param {string=} sCustomPlainText = null
 	 */
 	onShow(type, oMessageOrArray, aToEmails, aCcEmails, aBccEmails, sCustomSubject, sCustomPlainText) {
+		this.viewModelDom.setAttribute('aria-label', i18n('SHORTCUTS_HELP/TAB_COMPOSE'));
+		this.updateEditorAccessibility();
 		this.autosaveStart();
 
 		this.viewModelDom.dataset.wysiwyg = SettingsUserStore.editorDefaultType();
@@ -988,18 +1010,18 @@ export class ComposePopupView extends AbstractViewPopup {
 				case ComposeType.Reply:
 				case ComposeType.ReplyAll:
 					sText = '<br><br><p>'
-						+ i18n('COMPOSE/REPLY_MESSAGE_TITLE', { DATETIME: sDate, EMAIL: oLastMessage.from.toString(false, true) })
+						+ i18n('COMPOSE/REPLY_MESSAGE_TITLE', { DATETIME: sDate, EMAIL: oLastMessage.from.toHTML(true) })
 						+ ':</p><blockquote>'
 						+ sText.trim()
 						+ '</blockquote>';
 					break;
 
 				case ComposeType.Forward:
-					sCc = oLastMessage.cc.toString(false, true);
+					sCc = oLastMessage.cc.toHTML(true);
 					sText = '<br><br><p>' + i18n('COMPOSE/FORWARD_MESSAGE_TOP_TITLE') + '</p><div>'
-						+ i18n('GLOBAL/FROM') + ': ' + oLastMessage.from.toString(false, true)
+						+ i18n('GLOBAL/FROM') + ': ' + oLastMessage.from.toHTML(true)
 						+ '<br>'
-						+ i18n('GLOBAL/TO') + ': ' + oLastMessage.to.toString(false, true)
+						+ i18n('GLOBAL/TO') + ': ' + oLastMessage.to.toHTML(true)
 						+ (sCc.length ? '<br>' + i18n('GLOBAL/CC') + ': ' + sCc : '')
 						+ '<br>'
 						+ i18n('COMPOSE/FORWARD_MESSAGE_TOP_SENT')
@@ -1154,7 +1176,7 @@ export class ComposePopupView extends AbstractViewPopup {
 						.waiting(false)
 						.uploading(true)
 						.complete(true)
-						.error(i18n('UPLOAD/ERROR_FILE_IS_TOO_BIG'));
+						.error(i18n('UPLOAD/ERROR_FILE_IS_TOO_BIG') + ' (≤ ' + FileInfo.friendlySize(attachmentSizeLimit) + ')');
 
 					return false;
 				}

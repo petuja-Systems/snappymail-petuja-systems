@@ -1,13 +1,13 @@
 # petuja.email
 
 petuja.email is a webmail product from petuja Systems. This source targets
-**petuja.email 1.1.1**, based on **SnappyMail 2.38.2**, which is derived from
-RainLoop Webmail Community Edition. Product and engine versions are maintained
+**petuja.email 1.4.0** (unreleased candidate), based on **SnappyMail 2.38.2**,
+which is derived from RainLoop Webmail Community Edition. Product and engine versions are maintained
 separately in `snappymail/v/0.0.0/app/petuja-product.json` and `package.json`.
 
 ## Build and package
 
-Use PHP 8.2.35 or newer with the ZIP, Phar and mbstring extensions, Node.js with
+Use PHP 8.5.14 or newer with the ZIP, Phar and mbstring extensions, Node.js with
 Corepack and Yarn, Python 3, and the pinned dependencies in `yarn.lock`. `gzip`
 and `brotli` are used when available to produce precompressed assets.
 

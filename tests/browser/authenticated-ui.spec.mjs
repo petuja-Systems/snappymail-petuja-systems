@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { test, expect, fixtureContact } from './authenticated-ui-fixture.mjs';
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const geometryTolerance = 0.01;
 
 async function openContactsFromAccountMenu(page) {
 	await page.locator('#top-system-dropdown-id').click();
@@ -17,6 +18,24 @@ async function openSettingsNavigation(page) {
 async function closeSettingsNavigation(page) {
 	await page.locator('#V-SettingsMenu .toggleLeft').click();
 	await expect(page.locator('#V-SettingsMenu nav')).toBeHidden();
+}
+
+async function minimumTextContrast(locator) {
+	return locator.evaluate(element => {
+		const style = getComputedStyle(element);
+		const parse = value => value.match(/[\d.]+/g).map(Number);
+		const foreground = parse(style.color), background = parse(style.backgroundColor);
+		if (background.length > 3 && background[3] !== 1) return 0;
+		const opacity = Number(style.opacity);
+		const luminance = channels => channels.map(channel => channel / 255).map(channel =>
+			channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+		).reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+		return Math.min(...[0, 255].map(backdrop => {
+			const over = color => color.slice(0, 3).map(channel => channel * opacity + backdrop * (1 - opacity));
+			const values = [luminance(over(foreground)), luminance(over(background))].sort((a, b) => b - a);
+			return (values[0] + 0.05) / (values[1] + 0.05);
+		}));
+	});
 }
 
 test('German mailbox and settings titles retain the petuja.email brand', async ({ authenticated }) => {
@@ -37,6 +56,143 @@ test('English mailbox and settings titles retain a configured deployment title',
 	await page.locator('#top-system-dropdown-id').click();
 	await page.locator('#V-SystemDropDown a[data-bind*="settingsClick"]').click();
 	await expect(page).toHaveTitle('demo@example.test - Settings - Example deployment');
+});
+
+test('mailbox selection and compose fields expose localized accessible names', async ({ authenticated }) => {
+	const { page, actions } = authenticated;
+	await authenticated.open({ language: 'de', capabilities: { Identities: true } });
+	await expect(page.getByRole('button', { name: 'Alle Nachrichten auswählen' })).toBeVisible();
+	await authenticated.openFolderNavigation();
+	await page.locator('#V-MailFolderList .buttonCompose').click();
+
+	const compose = page.getByRole('dialog', { name: 'Nachricht schreiben' });
+	await expect(compose).toBeVisible();
+	await expect(compose.getByRole('textbox', { name: 'Von', exact: true })).toBeVisible();
+	await expect(compose.getByRole('combobox', { name: 'An', exact: true })).toBeFocused();
+	await expect(compose.getByRole('textbox', { name: 'Betreff', exact: true })).toBeVisible();
+	await compose.locator('button.dropdown-toggle').first().click();
+	await compose.getByRole('menuitemcheckbox', { name: 'BCC' }).click();
+	await expect(compose.getByRole('combobox', { name: 'BCC', exact: true })).toBeVisible();
+	await expect(actions).not.toContain('SendEmail');
+	await expect(actions).not.toContain('SaveMessage');
+});
+
+for (const [language, name] of [
+	['cs', 'Vybrat všechny zprávy'],
+	['bg', 'Избери всички съобщения'],
+	['es', 'Seleccionar todos los mensajes'],
+	['sv', 'Markera alla meddelanden']
+]) {
+	test(`select-all button exposes the correct ${language} name`, async ({ authenticated }) => {
+		await authenticated.open({ language });
+		await expect(authenticated.page.getByRole('button', { name, exact: true })).toBeVisible();
+	});
+}
+
+test('compose address fields remain within the dialog at narrow widths', async ({ authenticated }) => {
+	const { page, actions } = authenticated;
+	await page.setViewportSize({ width: 320, height: 900 });
+	await authenticated.open({ language: 'de', capabilities: { Identities: true } });
+	await authenticated.openFolderNavigation();
+	await page.locator('#V-MailFolderList .buttonCompose').click();
+
+	const compose = page.getByRole('dialog', { name: 'Nachricht schreiben' });
+	const recipient = compose.getByRole('combobox', { name: 'An', exact: true });
+	const fields = [compose.getByRole('textbox', { name: 'Von', exact: true }),
+		recipient, compose.getByRole('textbox', { name: 'Betreff', exact: true })];
+	const expectFieldsInsideDialog = async () => {
+		for (const field of fields) {
+			await expect(field).toBeVisible();
+		}
+		await expect.poll(() => compose.evaluate((dialog, tolerance) => {
+			const bounds = dialog.getBoundingClientRect();
+			return ['compose-from-label', 'compose-to-label', 'compose-subject-label'].map(label => {
+				const field = dialog.querySelector(`input[aria-labelledby="${label}"]`).getBoundingClientRect();
+				return field.left >= bounds.left - tolerance && field.right <= bounds.right + tolerance;
+			});
+		}, geometryTolerance)).toEqual([true, true, true]);
+	};
+	await expectFieldsInsideDialog();
+	await recipient.fill('first.synthetic@example.test');
+	await recipient.press('Enter');
+	await expect(compose.locator('.emailaddresses li[draggable]')).toHaveCount(1);
+	for (const width of [320, 375, 1440]) {
+		await page.setViewportSize({ width, height: 900 });
+		await expectFieldsInsideDialog();
+	}
+	await expect(actions).not.toContain('SendEmail');
+	await expect(actions).not.toContain('SaveMessage');
+});
+
+test('compose editor exposes its message body and formatting to keyboard users', async ({ authenticated }) => {
+	const { page, actions } = authenticated;
+	await authenticated.open({ language: 'de' });
+	await authenticated.openFolderNavigation();
+	await page.locator('#V-MailFolderList .buttonCompose').click();
+
+	const compose = page.getByRole('dialog', { name: 'Nachricht schreiben' });
+	const body = compose.getByRole('textbox', { name: 'Nachrichteninhalt' });
+	const toolbar = compose.locator('.squire-toolbar');
+	const mode = toolbar.locator('[data-action="plain"]');
+	const font = toolbar.locator('[data-action="fontFamily"]');
+	const bold = toolbar.getByRole('button', { name: 'Fett', exact: true });
+	await expect(body).toBeVisible();
+	await expect(toolbar.locator('input[type="color"]')).toHaveAttribute('tabindex', '-1');
+	// Compose places its initial focus on the recipient after a short delay; wait for it so that
+	// it cannot move focus away from the toolbar in the middle of the keyboard sequence.
+	await expect(compose.getByRole('combobox', { name: 'An', exact: true })).toBeFocused();
+	await mode.focus();
+	await page.keyboard.press('Tab');
+	await expect(font).toBeFocused();
+	await body.fill('Synthetischer Text');
+	// Squire saves the range on selectionchange while the editor still has focus.
+	const selected = await body.evaluateHandle(editor => {
+		const state = { text: '' };
+		document.addEventListener('selectionchange', function observe() {
+			const selection = document.getSelection();
+			if (editor.contains(selection.anchorNode) && !selection.isCollapsed) {
+				state.text = selection.toString();
+				document.removeEventListener('selectionchange', observe);
+			}
+		});
+		return state;
+	});
+	await body.press('ControlOrMeta+A');
+	await expect.poll(() => selected.evaluate(state => state.text.trim())).toBe('Synthetischer Text');
+	await selected.dispose();
+	await bold.focus();
+	await bold.press('Enter');
+	await expect(body.locator('b, strong')).toHaveText('Synthetischer Text');
+	await mode.selectOption('plain');
+	await expect(compose.getByRole('textbox', { name: 'Nachrichteninhalt' })).toBeVisible();
+	await expect(actions).not.toContain('SendEmail');
+});
+
+test('primary mailbox and compose actions retain readable text contrast', async ({ authenticated }) => {
+	const { page, actions } = authenticated;
+	await authenticated.open({ language: 'de' });
+	const mobileCompose = page.locator('#V-MailMessageList .buttonCompose');
+	await expect(mobileCompose).toBeVisible();
+	await page.setViewportSize({ width: 1440, height: 900 });
+	const desktopCompose = page.locator('#V-MailFolderList .buttonCompose');
+	await expect(desktopCompose).toBeVisible();
+	for (const scheme of ['light', 'dark']) {
+		await page.locator('html').evaluate((root, value) => { root.dataset.appearanceScheme = value; }, scheme);
+		expect(await minimumTextContrast(mobileCompose)).toBeGreaterThanOrEqual(4.5);
+		expect(await minimumTextContrast(desktopCompose)).toBeGreaterThanOrEqual(4.5);
+	}
+	await desktopCompose.click();
+	const compose = page.getByRole('dialog', { name: 'Nachricht schreiben' });
+	const recipient = compose.getByRole('combobox', { name: 'An', exact: true });
+	await recipient.fill('sink@example.test');
+	await recipient.press('Enter');
+	const send = compose.locator('button[data-bind*="sendCommand"]');
+	await expect(send).toBeEnabled();
+	for (const scheme of ['light', 'dark']) {
+		await page.locator('html').evaluate((root, value) => { root.dataset.appearanceScheme = value; }, scheme);
+		expect(await minimumTextContrast(send)).toBeGreaterThanOrEqual(4.5);
+	}
+	await expect(actions).not.toContain('SendEmail');
 });
 
 test('authenticated mailbox and blank compose controls render at phone width', async ({ authenticated }) => {
@@ -160,7 +316,8 @@ test('folder toolbar Compose fills the expanded rail, centers its content, and s
 			iconVisible: iconRect.width > 0
 		};
 	});
-	expect(expanded.buttonWidth).toBeCloseTo(expanded.availableWidth, 0);
+	// clientWidth is integral, while WebKit can lay out the button on a half pixel.
+	expect(Math.abs(expanded.buttonWidth - expanded.availableWidth)).toBeLessThanOrEqual(0.5);
 	expect(expanded.buttonHeight).toBeGreaterThanOrEqual(30);
 	expect(expanded.leftGap).toBeCloseTo(8, 0);
 	expect(expanded.rightGap).toBeCloseTo(8, 0);
@@ -460,6 +617,8 @@ test('authenticated settings change live appearance and display synthetic 2FA se
 test('authenticated header Appearance switch persists and synchronizes with Settings', async ({ authenticated }) => {
 	const { page, appearanceUpdates } = authenticated;
 	await authenticated.open({ appearance: 'light' });
+	// The header switch is shown only where the top bar has room for it.
+	await page.setViewportSize({ width: 1280, height: 800 });
 
 	const switcher = page.locator('#V-SystemDropDown .appearance-quick-switch'),
 		light = switcher.getByRole('radio', { name: 'Light' }),
@@ -571,9 +730,10 @@ test('authenticated header Appearance switch persists and synchronizes with Sett
 	expect(appearanceUpdates).toHaveLength(7);
 });
 
-test('Appearance header switch supports native radio keyboard focus and fits a narrow header', async ({ authenticated }) => {
+test('Appearance header switch supports native radio keyboard focus and yields a narrow header', async ({ authenticated }) => {
 	const { page, appearanceUpdates } = authenticated;
 	await authenticated.open({ appearance: 'light' });
+	await page.setViewportSize({ width: 1280, height: 800 });
 	const switcher = page.locator('#V-SystemDropDown .appearance-quick-switch'),
 		light = switcher.getByRole('radio', { name: 'Light' }),
 		dark = switcher.getByRole('radio', { name: 'Dark' });
@@ -603,7 +763,7 @@ test('Appearance header switch supports native radio keyboard focus and fits a n
 	await page.keyboard.press('Tab');
 	await expect(page.locator('#top-system-dropdown-id')).toBeFocused();
 
-	for (const width of [1280, 768, 375, 320]) {
+	for (const width of [1280, 960]) {
 		await page.setViewportSize({ width, height: 667 });
 		await page.evaluate(() => window.dispatchEvent(new CustomEvent('audio.start', { detail: 'synthetic notification' })));
 		const geometry = await page.evaluate(() => {
@@ -622,13 +782,40 @@ test('Appearance header switch supports native radio keyboard focus and fits a n
 			};
 		});
 		expect(geometry.document).toBeLessThanOrEqual(geometry.viewport);
-		expect(geometry.bounds.left).toBeGreaterThanOrEqual(0);
-		expect(geometry.bounds.right).toBeLessThanOrEqual(geometry.viewport);
-		expect(geometry.appearance.right).toBeLessThanOrEqual(geometry.account.left);
-		expect(geometry.segmentWidths).toEqual([30, 30, 30]);
+		expect(geometry.bounds.left).toBeGreaterThanOrEqual(-geometryTolerance);
+		expect(geometry.bounds.right).toBeLessThanOrEqual(geometry.viewport + geometryTolerance);
+		expect(geometry.appearance.right).toBeLessThanOrEqual(geometry.account.left + geometryTolerance);
+		for (const width of geometry.segmentWidths) {
+			expect(Math.abs(width - 30)).toBeLessThanOrEqual(geometryTolerance);
+		}
 		await expect(page.locator('#top-system-dropdown-id')).toBeVisible();
 	}
+	for (const width of [959, 800, 768, 375, 320]) {
+		await page.setViewportSize({ width, height: 667 });
+		await expect(page.locator('#V-SystemDropDown .appearance-quick-switch')).toBeHidden();
+		await expect(page.locator('#top-system-dropdown-id')).toBeVisible();
+		const geometry = await page.evaluate(() => {
+			const header = document.querySelector('#V-SystemDropDown'),
+				account = header.querySelector('#top-system-dropdown-id').getBoundingClientRect(),
+				toolbarRight = Math.max(0, ...[...document.querySelectorAll('#rl-right button, #rl-right .btn')]
+					.filter(element => !header.contains(element) && element.offsetParent && 'visible' === getComputedStyle(element).visibility)
+					.map(element => element.getBoundingClientRect())
+					.filter(bounds => bounds.width && bounds.bottom < account.bottom + 8)
+					.map(bounds => bounds.right));
+			return {
+				viewport: document.documentElement.clientWidth,
+				document: document.documentElement.scrollWidth,
+				toolbarRight,
+				accountLeft: account.left
+			};
+		});
+		expect(geometry.document).toBeLessThanOrEqual(geometry.viewport);
+		expect(geometry.toolbarRight).toBeLessThanOrEqual(geometry.accountLeft + geometryTolerance);
+	}
+	await page.setViewportSize({ width: 1280, height: 667 });
 	await page.evaluate(() => { document.documentElement.dir = 'rtl'; });
+	// The compact-header media query updates Knockout after the viewport resize.
+	await expect(switcher).toBeVisible();
 	const rtlGeometry = await page.evaluate(() => {
 		const toolbar = document.querySelector('#V-SystemDropDown'),
 			appearance = toolbar.querySelector('.appearance-quick-switch').getBoundingClientRect(),
@@ -645,12 +832,52 @@ test('Appearance header switch supports native radio keyboard focus and fits a n
 	});
 	expect(rtlGeometry.direction).toBe('rtl');
 	expect(rtlGeometry.document).toBeLessThanOrEqual(rtlGeometry.viewport);
-	expect(rtlGeometry.bounds.left).toBeGreaterThanOrEqual(0);
-	expect(rtlGeometry.bounds.right).toBeLessThanOrEqual(rtlGeometry.viewport);
-	expect(rtlGeometry.appearance.left).toBeGreaterThanOrEqual(rtlGeometry.account.right + 7);
+	expect(rtlGeometry.bounds.left).toBeGreaterThanOrEqual(-geometryTolerance);
+	expect(rtlGeometry.bounds.right).toBeLessThanOrEqual(rtlGeometry.viewport + geometryTolerance);
+	expect(rtlGeometry.appearance.left).toBeGreaterThanOrEqual(rtlGeometry.account.right + 7 - geometryTolerance);
 
 	await page.locator('#top-system-dropdown-id').click();
 	await expect(page.locator('#V-SystemDropDown menu[role="menu"]')).toBeVisible();
+	await expect(page.locator('#V-SystemDropDown .appearance-menu-switch')).toBeHidden();
+});
+
+test('narrow top bars offer Appearance as menu radios in the account menu', async ({ authenticated }) => {
+	const { page, appearanceUpdates } = authenticated;
+	await authenticated.open({ appearance: 'light' });
+	const toggle = page.locator('#top-system-dropdown-id'),
+		group = page.locator('#V-SystemDropDown').getByRole('group', { name: 'Appearance' });
+
+	await expect(page.locator('#V-SystemDropDown .appearance-quick-switch')).toBeHidden();
+	await toggle.click();
+	await expect(group).toBeVisible();
+	await expect(group.getByRole('menuitemradio')).toHaveCount(3);
+	await expect(group.getByRole('menuitemradio', { name: 'Light' })).toHaveAttribute('aria-checked', 'true');
+	await expect(group.getByRole('menuitemradio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'false');
+
+	await group.getByRole('menuitemradio', { name: 'Dark' }).click();
+	await expect(page.locator('html')).toHaveAttribute('data-appearance-scheme', 'dark');
+	await expect.poll(() => appearanceUpdates.length).toBe(1);
+	expect(appearanceUpdates[0]).toBe('dark');
+	await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+	await expect(toggle).toBeFocused();
+
+	await toggle.press('Enter');
+	await expect(group.getByRole('menuitemradio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true');
+	for (let i = 0; i < 9; ++i) {
+		await page.keyboard.press('ArrowDown');
+		if (await group.getByRole('menuitemradio', { name: 'System' }).evaluate(item => item === document.activeElement)) {
+			break;
+		}
+	}
+	await expect(group.getByRole('menuitemradio', { name: 'System' })).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect.poll(() => appearanceUpdates.length).toBe(2);
+	expect(appearanceUpdates[1]).toBe('system');
+
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await expect(page.locator('#V-SystemDropDown .appearance-quick-switch').getByRole('radio', { name: 'System' })).toBeChecked();
+	await toggle.click();
+	await expect(group).toBeHidden();
 });
 
 test('check mail interval offers and saves only numeric preset values', async ({ authenticated }) => {

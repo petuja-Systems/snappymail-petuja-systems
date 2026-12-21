@@ -28,6 +28,17 @@ const
 	SignMeOn = 1,
 	SignMeUnused = 2;
 
+function countAsciiDigits(value) {
+	let count = 0;
+	for (let index = 0; index < value.length; index++) {
+		const code = value.charCodeAt(index);
+		if (48 <= code && 57 >= code) {
+			count++;
+		}
+	}
+	return count;
+}
+
 export class LoginUserView extends AbstractViewLogin {
 	constructor() {
 		super();
@@ -51,6 +62,11 @@ export class LoginUserView extends AbstractViewLogin {
 			passwordError: false,
 			loginStep: LoginStep.Primary,
 			factorCode: '',
+			factorMode: 'authenticator',
+			factorCodeSelectionStart: 0,
+			factorCodeSelectionEnd: 0,
+			factorCodeFocused: false,
+			factorCodeError: '',
 
 			submitRequest: false,
 			submitError: '',
@@ -77,7 +93,11 @@ export class LoginUserView extends AbstractViewLogin {
 		addComputablesTo(this, {
 
 			languageFullName: () => convertLangName(this.language()),
-
+			factorCodeActiveIndex: () => Math.min(this.factorCodeSelectionStart(), 5),
+			factorSubmitEnabled: () => !this.submitRequest()
+				&& ('authenticator' === this.factorMode()
+					? /^[0-9]{6}$/.test(String(this.factorCode() || ''))
+					: Boolean(this.factorCode())),
 			signMeVisibility: () => SignMeUnused !== this.signMeType()
 		});
 
@@ -122,6 +142,174 @@ export class LoginUserView extends AbstractViewLogin {
 		this.signMe(nextSignMeValue(this.signMe(), this.submitRequest()));
 	}
 
+	switchFactorMode() {
+		if (LoginStep.Factor !== this.loginStep() || this.submitRequest() || !this.challengeState) {
+			return false;
+		}
+
+		const nextMode = 'authenticator' === this.factorMode() ? 'recovery' : 'authenticator';
+		this.resetFactorCode();
+		this.submitError('');
+		this.submitErrorAdditional('');
+		this.formError(false);
+		this.factorMode(nextMode);
+		this.focusLoginInput('recovery' === nextMode ? 'login-recovery-code' : 'login-factor-code', LoginStep.Factor);
+		return false;
+	}
+
+	resetFactorCode() {
+		this.viewModelDom?.querySelectorAll('.login-factor-slot-value').forEach(value => {
+			value.getAnimations?.().forEach(animation => animation.cancel());
+		});
+		const input = this.viewModelDom?.querySelector('#login-factor-code');
+		if (input) {
+			input.value = '';
+			input.setSelectionRange(0, 0);
+		}
+		this.factorCode('');
+		this.factorCodeError('');
+		this.factorCodeSelectionStart(0);
+		this.factorCodeSelectionEnd(0);
+		this.factorCodeFocused(false);
+	}
+
+	updateFactorCode(self, event) {
+		const input = event?.target;
+		if ('login-factor-code' !== input?.id) {
+			return;
+		}
+
+		const rawValue = String(input.value || ''),
+			rawStart = Number.isInteger(input.selectionStart) ? input.selectionStart : rawValue.length,
+			rawEnd = Number.isInteger(input.selectionEnd) ? input.selectionEnd : rawStart,
+			previous = String(this.factorCode() || ''),
+			code = rawValue.replace(/[^0-9]/g, '').slice(0, 6),
+			start = Math.min(code.length, countAsciiDigits(rawValue.slice(0, rawStart))),
+			end = Math.min(code.length, countAsciiDigits(rawValue.slice(0, rawEnd)));
+
+		input.value = code;
+		input.setSelectionRange(start, end);
+		this.factorCode(code);
+		this.factorCodeError('');
+		this.formError(false);
+		this.syncFactorCodeSelection(this, {target: input});
+		this.animateFactorCodeDigits(input, previous, code);
+	}
+
+	clearFactorCodeError(self, event) {
+		this.factorCodeError('');
+		this.formError(false);
+		this.syncFactorCodeSelection(this, event);
+	}
+
+	updateRecoveryCode(self, event) {
+		const input = event?.target;
+		if ('login-recovery-code' !== input?.id) {
+			return;
+		}
+
+		// Keep button readiness in sync with the raw, unrestricted recovery value.
+		this.factorCode(input.value);
+		this.clearFactorCodeError();
+	}
+
+	animateFactorCodeDigits(input, previous, code) {
+		if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			return;
+		}
+
+		const values = input.parentElement?.querySelectorAll('.login-factor-slot-value');
+		if (!values) {
+			return;
+		}
+
+		for (let index = 0; index < 6; index++) {
+			if (!code.charAt(index) || code.charAt(index) === previous.charAt(index)) {
+				continue;
+			}
+
+			const value = values[index];
+			if ('function' !== typeof value?.animate) {
+				continue;
+			}
+
+			value.getAnimations?.().forEach(animation => animation.cancel());
+			value.animate([
+				{opacity: 0, transform: 'translateY(-0.3em) scale(0.88)'},
+				{opacity: 1, transform: 'translateY(0) scale(1)'}
+			], {
+				duration: 260,
+				delay: 28 * index,
+				easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)'
+			});
+		}
+	}
+
+	syncFactorCodeSelection(self, event) {
+		const input = event?.target;
+		if (!input || !['login-factor-code', 'login-recovery-code'].includes(input.id)) {
+			return;
+		}
+
+		const maximum = 'login-factor-code' === input.id ? 6 : String(input.value || '').length,
+			start = Number.isInteger(input.selectionStart) ? input.selectionStart : 0,
+			end = Number.isInteger(input.selectionEnd) ? input.selectionEnd : start;
+		this.factorCodeSelectionStart(Math.min(maximum, Math.max(0, start)));
+		this.factorCodeSelectionEnd(Math.min(maximum, Math.max(start, end)));
+	}
+
+	focusFactorCode(self, event) {
+		this.factorCodeFocused(true);
+		this.syncFactorCodeSelection(this, event);
+	}
+
+	blurFactorCode() {
+		this.factorCodeFocused(false);
+	}
+
+	submitFactorCodeOnEnter(self, event) {
+		if ('Enter' !== event?.key || event.isComposing || event.altKey || event.ctrlKey
+			|| event.metaKey || event.shiftKey) {
+			return true;
+		}
+
+		event.preventDefault();
+		return this.submitCommand(this, event);
+	}
+
+	positionFactorCodeCaret(self, event) {
+		const input = event?.currentTarget;
+		if ('login-factor-code' !== input?.id || 1 !== event.detail) {
+			this.syncFactorCodeSelection(this, event);
+			return;
+		}
+
+		const slots = [...(input.parentElement?.querySelectorAll('.login-factor-slot') || [])];
+		if (6 !== slots.length || !slots[0].getClientRects().length) {
+			return;
+		}
+
+		let position = event.clientX < slots[0].getBoundingClientRect().left ? 0 : 6;
+		for (let index = 0; index < slots.length; index++) {
+			const bounds = slots[index].getBoundingClientRect();
+			if (event.clientX >= bounds.left && event.clientX <= bounds.right) {
+				position = index + (event.clientX >= (bounds.left + bounds.right) / 2 ? 1 : 0);
+				break;
+			}
+			if (event.clientX < bounds.left) {
+				position = index;
+				break;
+			}
+		}
+		setTimeout(() => {
+			if (input.isConnected && document.activeElement === input
+				&& LoginStep.Factor === this.loginStep() && 'authenticator' === this.factorMode()) {
+				input.setSelectionRange(position, position);
+				this.syncFactorCodeSelection(this, {target: input});
+			}
+		}, 0);
+	}
+
 	submitCommand(self, event) {
 		const target = event?.target,
 			form = 'FORM' === target?.nodeName ? target : target?.form;
@@ -138,19 +326,26 @@ export class LoginUserView extends AbstractViewLogin {
 			this.passwordError(!this.password());
 		}
 
-		const formValid = form.reportValidity(),
-			code = isPrimary ? '' : String(this.factorCode() || '').trim(),
+		const formValid = isPrimary ? form.reportValidity() : form.checkValidity(),
+			code = isPrimary ? '' : String(this.factorCode() || ''),
+			codeValid = isPrimary || ('authenticator' === this.factorMode()
+				? /^[0-9]{6}$/.test(code)
+				: Boolean(code)),
+			hasChallenge = Boolean(this.challengeState?.id),
 			valid = formValid && (isPrimary
 			? Boolean(email && this.password())
-			: Boolean(code && this.challengeState));
+			: Boolean(codeValid && hasChallenge));
 
 		if (!isPrimary) {
-			this.factorCode(code);
+			const input = form.querySelector('recovery' === this.factorMode()
+				? '#login-recovery-code' : '#login-factor-code');
+			this.factorCodeError(formValid ? '' : (input?.validationMessage || ''));
 		}
-		this.formError(!valid);
+		this.formError(isPrimary && !valid);
 		if (!valid) {
 			if (!isPrimary) {
-				this.focusLoginInput('login-factor-code', LoginStep.Factor);
+				this.focusLoginInput(
+					'recovery' === this.factorMode() ? 'login-recovery-code' : 'login-factor-code', LoginStep.Factor);
 			}
 			return false;
 		}
@@ -209,7 +404,8 @@ export class LoginUserView extends AbstractViewLogin {
 			this.showLoginError(loginError, response, requestType);
 		} else if ('begin' === requestType && 'factor' === result.type) {
 			this.challengeState = result.challenge;
-			this.factorCode('');
+			this.resetFactorCode();
+			this.factorMode('authenticator');
 			this.submitError('');
 			this.submitErrorAdditional('');
 			this.formError(false);
@@ -231,8 +427,9 @@ export class LoginUserView extends AbstractViewLogin {
 		this.submitErrorAdditional(response?.messageAdditional || response?.message);
 		this.formError(true);
 		if ('verify' === requestType) {
-			this.factorCode('');
-			this.focusLoginInput('login-factor-code', LoginStep.Factor);
+			this.resetFactorCode();
+			this.focusLoginInput(
+				'recovery' === this.factorMode() ? 'login-recovery-code' : 'login-factor-code', LoginStep.Factor);
 		}
 	}
 
@@ -243,7 +440,8 @@ export class LoginUserView extends AbstractViewLogin {
 		this.loginComplete = true;
 		this.challengeState = null;
 		this.password('');
-		this.factorCode('');
+		this.resetFactorCode();
+		this.factorMode('authenticator');
 		this.email('');
 		this.loginStep(LoginStep.Primary);
 		rl.setData(appData);
@@ -258,8 +456,9 @@ export class LoginUserView extends AbstractViewLogin {
 			data = new FormData();
 		data.set('Account', challenge.account);
 		data.set('Challenge', challenge.id);
-		this.factorCode('');
+		this.resetFactorCode();
 		this.password('');
+		this.factorMode('authenticator');
 		this.activeRequest = 'abort';
 		const requestRevision = ++this.requestRevision;
 		this.submitRequest(true);
@@ -338,7 +537,8 @@ export class LoginUserView extends AbstractViewLogin {
 		this.submitRequest(false);
 		this.challengeState = null;
 		this.password('');
-		this.factorCode('');
+		this.resetFactorCode();
+		this.factorMode('authenticator');
 		this.email('');
 		this.loginStep(LoginStep.Primary);
 		super.onHide();

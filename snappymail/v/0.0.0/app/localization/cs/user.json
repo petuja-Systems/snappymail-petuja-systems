@@ -54,8 +54,14 @@
 		"LEGAL_PRIVACY": "Soukromí",
 		"LEGAL_SOURCE": "Zdrojový kód",
 		"TWO_FACTOR_TITLE": "Dvoufázové ověření",
+		"TWO_FACTOR_RECOVERY_TITLE": "Použít obnovovací kód",
 		"TWO_FACTOR_INSTRUCTION": "Zadejte kód z ověřovací aplikace nebo kód pro obnovení.",
+		"TWO_FACTOR_AUTHENTICATOR_INSTRUCTION": "Zadejte 6místný kód z ověřovací aplikace.",
 		"TWO_FACTOR_CODE": "Ověřovací kód",
+		"TWO_FACTOR_USE_RECOVERY": "Místo toho použít obnovovací kód",
+		"TWO_FACTOR_USE_AUTHENTICATOR": "Místo toho použít kód z ověřovací aplikace",
+		"TWO_FACTOR_RECOVERY_INSTRUCTION": "Zadejte jeden ze svých obnovovacích kódů a přihlaste se. Každý kód lze použít pouze jednou.",
+		"TWO_FACTOR_RECOVERY_CODE": "Obnovovací kód",
 		"BUTTON_VERIFY": "Ověřit a přihlásit se"
 	},
 	"TOP_TOOLBAR": {
@@ -243,7 +249,13 @@
 		"ADD_MENU_TAGS": "Tagy",
 		"BUTTON_SHARE_ALL": "Vše",
 		"BUTTON_SYNC": "Synchronizace (CardDAV)",
-		"SEND_TO_ALL_CONTACT_EMAILS": "Send to all contact emails"
+		"SEND_TO_ALL_CONTACT_EMAILS": "Send to all contact emails",
+		"SYNC_KEPT_BOTH": "At least one contact was changed differently here and on the server. Both versions were kept. Please check your address book.",
+		"SYNC_BLOCKED": "CardDAV paused. Check the URL and username in Settings → Contacts. To link the address book shown below, start sync manually in Contacts.",
+		"SYNC_REBIND": "CardDAV paused because the address book could not be verified. Link the following address book? All current contacts and edits will remain local only. Pending deletions will not be sent. Future syncs will import separate copies and may create duplicates. Cancel to check Settings → Contacts.",
+		"SYNC_REBOUND": "Address book linked. No contacts were transferred. Start sync again or wait for the next automatic sync. The copies imported then are linked to the server: deleting one also deletes it there. To remove duplicates safely, first set synchronization to “Read only” in Settings → Contacts, and start sync once before switching back.",
+		"SYNC_EMPTY": "The server address book is empty, so your local changes were not transferred. They remain here. Check the URL in Settings → Contacts. If the address book is meant to be empty, add one contact to it on the server, then start sync manually in Contacts and confirm the link. Earlier contacts then stay local only.",
+		"SYNC_DELETE_SKIPPED": "At least one deletion was not carried out because the server has a different version of the contact. That version was restored in your address book."
 	},
 	"COMPOSE": {
 		"LINK_SHOW_INPUTS": "zobrazit všechna pole",
@@ -483,6 +495,8 @@
 		"TFA_QR_INSTRUCTIONS": "Import this info into your Google Authenticator client (or other TOTP client) using the provided QR code below or by entering the code manually.\n",
 		"TFA_RECOVERY_CODES": "Backup codes",
 		"TFA_RECOVERY_CODES_WARNING": "If you can't receive codes via Google Authenticator (or other TOTP client), you can use backup codes to sign in. After you’ve used a backup code to sign in, it will become inactive.\n",
+		"TFA_CURRENT_CODE_LABEL": "Current code",
+		"TFA_CURRENT_CODE_HELP": "To disable or remove two-factor authentication, enter a new 6-digit authenticator code or an unused 9-digit recovery code.",
 		"TFA_CODE_LABEL": "Code",
 		"TFA_ENABLE": "Activate",
 		"TFA_CODE_REJECTED": "That code was not accepted. Check the code and try again.",
@@ -603,7 +617,7 @@
 		"LABEL_REPLY_ALL": "Odpovědět všem",
 		"LABEL_FORWARD": "Přeposlat",
 		"LABEL_FORWARD_MULTIPLY": "Přeposlat jako přílohu",
-		"LABEL_CHECK_ALL": "Zjistit nové zprávy",
+		"LABEL_CHECK_ALL": "Vybrat všechny zprávy",
 		"LABEL_DELETE": "Smazat",
 		"LABEL_OPEN_THREAD": "Otevřít označenou konverzaci",
 		"LABEL_MOVE": "Přesunout",

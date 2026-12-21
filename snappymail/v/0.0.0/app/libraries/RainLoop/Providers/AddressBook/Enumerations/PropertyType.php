@@ -34,4 +34,7 @@ abstract class PropertyType
 	const CUSTOM = 250;
 
 	const JCARD = 251;
+
+	// Not vCard data: a local edit that CardDAV sync still has to export
+	const DAV_PENDING = 252;
 }

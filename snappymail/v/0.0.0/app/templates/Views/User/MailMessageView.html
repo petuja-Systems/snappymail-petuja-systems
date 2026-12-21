@@ -43,18 +43,19 @@
 
 	<div class="b-message" data-bind="visible: message, i18nUpdate: message, css: message()?.lineAsCss(0)">
 		<div class="message-fixed-button-toolbar">
-			<button type="button" class="btn btn-success buttonEdit ui-icon hide-mobile" data-bind="visible: isDraftFolder(), command: editCommand" data-ui-icon="pencil" data-i18n="[title]MESSAGE/BUTTON_EDIT"></button>
-			<div class="btn-group" style="margin-right: -8px; display: inline;">
+			<button type="button" class="btn btn-thin btn-transparent buttonEdit ui-icon hide-mobile" data-bind="visible: isDraftFolder(), command: editCommand" data-ui-icon="pencil" data-i18n="[title]MESSAGE/BUTTON_EDIT"></button>
+			<div class="btn-group">
 				<span data-bind="visible: canBeRepliedOrForwarded">
 					<button type="button" class="btn btn-thin btn-transparent buttonReply ui-icon"
 						data-bind="visible: 1 == msgDefaultAction(), command: replyCommand" data-i18n="[title]MESSAGE/BUTTON_REPLY" data-ui-icon="reply"></button>
 					<button type="button" class="btn btn-thin btn-transparent buttonReplyAll ui-icon"
 						data-bind="visible: 2 == msgDefaultAction(), command: replyAllCommand" data-i18n="[title]MESSAGE/BUTTON_REPLY_ALL" data-ui-icon="reply-all"></button>
 				</span>
-				<div class="btn-group" data-bind="registerBootstrapDropdown: true, initDom: actionsMenu" style="display: inline-block">
+				<div class="btn-group" data-bind="registerBootstrapDropdown: true, initDom: actionsMenu">
 					<button type="button" class="btn btn-thin btn-transparent dropdown-toggle ui-icon" id="more-view-dropdown-id" aria-haspopup="menu" data-ui-icon="more-horizontal" data-i18n="[title]GLOBAL/MORE"></button>
 					<menu class="dropdown-menu right-edge" role="menu" aria-labelledby="more-view-dropdown-id">
-						<div data-bind="visible: !isDraftFolder()">
+						<!-- ko ifnot: isDraftFolder -->
+						<div>
 							<li role="presentation">
 								<a href="#" tabindex="-1" data-bind="command: replyCommand" data-ui-icon="reply" data-i18n="MESSAGE/BUTTON_REPLY"></a>
 							</li>
@@ -71,6 +72,7 @@
 								<a href="#" tabindex="-1" data-bind="command: editAsNewCommand" data-ui-icon="pencil" data-i18n="MESSAGE/BUTTON_EDIT_AS_NEW"></a>
 							</li>
 						</div>
+						<!-- /ko -->
 						<div class="dividerbar">
 							<li role="presentation">
 								<a href="#" tabindex="-1" data-bind="click: setUnseen" data-ui-icon="mail" data-i18n="MESSAGE_LIST/MENU_UNSET_SEEN"></a>
@@ -146,7 +148,7 @@
 		<div class="messageItemHeader" data-bind="if: message, i18nUpdate: message">
 			<div class="subjectParent">
 				<button type="button" class="infoParent g-ui-user-select-none ui-icon" data-bind="click: toggleFullInfo, attr: {'aria-expanded': showFullInfo() ? 'true' : 'false'}" aria-controls="message-information-full" data-i18n="[title]MESSAGE/MENU_HEADERS" data-ui-icon="info"></button>
-				<button type="button" class="flagParent g-ui-user-select-none flagOff" data-bind="css: {flagOn: message().isFlagged(), flagOff: !message().isFlagged()}, attr: {'data-ui-icon': message().isFlagged() ? 'star-filled' : 'star'}" data-i18n="[title]MESSAGE_LIST/LABEL_IMPORTANT"></button>
+				<button type="button" class="flagParent g-ui-user-select-none flagOff" data-bind="css: {flagOn: message().isFlagged(), flagOff: !message().isFlagged()}, attr: {'data-ui-icon': message().isFlagged() ? 'star-filled' : 'star'}" data-i18n="[title]SHORTCUTS_HELP/LABEL_IMPORTANT"></button>
 				<span class="subject" data-bind="text: message().subject"></span>
 				<button type="button" class="close" data-bind="click: closeMessage" style="margin-top: -8px;" data-ui-icon="x" data-i18n="[title]GLOBAL/CLOSE"></button>
 			</div>

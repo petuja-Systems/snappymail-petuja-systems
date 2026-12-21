@@ -302,7 +302,7 @@ function commandResponse(session, tag, command, args, socket) {
 				session.authenticated = true;
 				send(tag + ' OK [CAPABILITY ' + capability + '] authenticated');
 			} else {
-				send(tag + ' NO [AUTHENTICATIONFAILED] ' + session.loginFailure);
+				send(tag + ' NO [' + session.loginFailureCode + '] ' + session.loginFailure);
 			}
 			return;
 		}
@@ -536,6 +536,7 @@ function validFolderName(name) {
 export function createSyntheticImapServer({
 	expectedPassword,
 	expectedUsername,
+	loginFailureCode = 'AUTHENTICATIONFAILED',
 	loginFailure = 'Invalid local demo credentials',
 	greeting = 'petuja.email local synthetic mailbox',
 	mailbox = { folders: { INBOX: [] }, nextUid: 1, uidValidity: 1 }
@@ -564,6 +565,7 @@ export function createSyntheticImapServer({
 			mailbox,
 			expectedUsername,
 			expectedPassword,
+			loginFailureCode,
 			loginFailure,
 			logins,
 			authenticated: false,

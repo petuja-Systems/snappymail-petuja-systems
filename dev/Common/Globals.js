@@ -79,4 +79,18 @@ dropdownVisibility.subscribe(value => {
 	}
 });
 
-leftPanelDisabled.subscribe(value => $htmlCL.toggle('rl-left-panel-disabled', value));
+// The width transition runs only while toggling, so manual resizing stays immediate.
+let leftPanelAnimationTimer;
+const endLeftPanelAnimation = () => {
+	clearTimeout(leftPanelAnimationTimer);
+	$htmlCL.remove('rl-left-panel-animating');
+};
+doc.addEventListener('transitionend', event =>
+	'rl-left' === event.target.id && 'width' === event.propertyName && endLeftPanelAnimation()
+);
+leftPanelDisabled.subscribe(value => {
+	clearTimeout(leftPanelAnimationTimer);
+	$htmlCL.add('rl-left-panel-animating');
+	$htmlCL.toggle('rl-left-panel-disabled', value);
+	leftPanelAnimationTimer = setTimeout(endLeftPanelAnimation, 400);
+});

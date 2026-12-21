@@ -1,11 +1,18 @@
 
+/* Groups wrap onto further rows when space runs out instead of scrolling out of view. */
 .squire-toolbar {
+	align-items: center;
 	border-bottom: 1px solid #b6b6b6;
+	display: flex;
+	/* Keep every wrapped row visible; the editing area below gives up the space instead. */
+	flex-shrink: 0;
+	flex-wrap: wrap;
 	min-height: 28px;
 	overflow-x: auto;
 	overflow-y: hidden;
 	padding: 2px;
 	position: relative;
+	row-gap: 3px;
 	white-space: nowrap;
 }
 
@@ -23,10 +30,8 @@
 	padding: 4px 1.5em 4px 6px;
 	text-align: var(--left, left);
 	vertical-align: middle;
-	width: 7em;
-}
-.squire-toolbar select[data-action="fontSize"] {
-	width: 5em;
+	/* As wide as the longest option, so labels such as "Unformatierter Text" are never cut. */
+	width: auto;
 }
 .squire-toolbar button {
 	font-family: var(--appearance-font-ui);

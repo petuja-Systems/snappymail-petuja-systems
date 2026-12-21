@@ -11,6 +11,8 @@ use SnappyMail\SensitiveString;
 
 class PGP extends Base implements \SnappyMail\PGP\PGPInterface
 {
+	private const PASSPHRASE_FROM_PIPE = '--passphrase-fd ' . self::FD_MESSAGE;
+
 	private
 		$_message,
 
@@ -50,7 +52,7 @@ class PGP extends Base implements \SnappyMail\PGP\PGPInterface
 		// How to use gpgme-json ?
 		$this->binary = static::findBinary('gpg');
 
-		$info = \preg_replace('/\R +/', ' ', `$this->binary --with-colons --list-config`);
+		$info = $this->binaryInfo(['--with-colons', '--list-config']);
 		if (\preg_match('/cfg:version:([0-9]+\\.[0-9]+\\.[0-9]+)/', $info, $match)) {
 			$this->version = $match[1];
 		}
@@ -274,15 +276,20 @@ class PGP extends Base implements \SnappyMail\PGP\PGPInterface
 	 */
 	public function generateKey(string $uid, SensitiveString $passphrase) /*: string|false*/
 	{
-		$settings = new PGPKeySettings;
-		$settings->name = $uid;
-		$settings->email = $uid;
-		$settings->passphrase = $passphrase;
+		// Without a passphrase gpg would store an unprotected private key.
+		// gpg reads one line from the pipe, so a line break would cut it short.
+		if (!\strlen($passphrase) || \preg_match('/[\r\n\0]/', $passphrase)) {
+			throw new \InvalidArgumentException('A passphrase without line breaks is required to generate a key');
+		}
 
+		// $uid is already the complete user ID, "Name <address>" or "address".
+		$settings = new PGPKeySettings;
+
+		// The passphrase goes through a pipe, never through the command line.
 		$arguments = [
 			'--batch',
 			'--yes',
-			'--passphrase', \escapeshellarg($settings->passphrase)
+			self::PASSPHRASE_FROM_PIPE
 		];
 
 		/**
@@ -292,9 +299,11 @@ class PGP extends Base implements \SnappyMail\PGP\PGPInterface
 		$this->_input = $settings->asUnattendedData();
 		$result = $this->exec(['--batch', '--yes', '--full-gen-key']);
 		 */
+		$this->setPassphrasePipe($passphrase);
 		$result = $this->exec(\array_merge($arguments, [
 			'--quick-gen-key',
-			\escapeshellarg($settings->uid()),
+			'--', // a user ID is never an option
+			\escapeshellarg($uid),
 			$settings->algo(),
 			$settings->usage
 		]));
@@ -324,7 +333,12 @@ class PGP extends Base implements \SnappyMail\PGP\PGPInterface
 			if (!empty($key['type'])) {
 				$algo = $key['type'] . ($key['length'] ?? '');
 			}
-			$this->exec(\array_merge($arguments, [$algo, $key['usage'], '0']));
+			try {
+				$this->setPassphrasePipe($passphrase);
+				$this->exec(\array_merge($arguments, [$algo, $key['usage'], '0']));
+			} catch (\Throwable $e) {
+				throw new \RuntimeException("Key {$fingerprint} is incomplete: {$e->getMessage()}", 0, $e);
+			}
 		}
 
 /*
@@ -336,6 +350,13 @@ class PGP extends Base implements \SnappyMail\PGP\PGPInterface
 		[status][1] => KEY_CREATED P B2FD2BCADCC6A9E4B2C90DBBE776CADFF94D327F
 */
 		return $fingerprint;
+	}
+
+	private function setPassphrasePipe(SensitiveString $passphrase) : void
+	{
+		$line = $passphrase . "\n";
+		// Rebind, $_message can still reference the data of an earlier verification.
+		$this->_message =& $line;
 	}
 
 	protected function _importKey($input) /*: array|false*/
@@ -438,6 +459,8 @@ class PGP extends Base implements \SnappyMail\PGP\PGPInterface
 		];
 		if ($pattern) {
 			$arguments[] = '--utf8-strings';
+			// GHSA-q76m-wrw4-pc7q: a pattern is never an option
+			$arguments[] = '--';
 			$arguments[] = \escapeshellarg($pattern);
 		}
 
@@ -739,7 +762,7 @@ class PGP extends Base implements \SnappyMail\PGP\PGPInterface
 	/**
 	 * Verifies a signed text
 	 */
-	public function verify(string $signed_text, string $signature, string &$plaintext = null) /*: array|false*/
+	public function verify(string $signed_text, string $signature, ?string &$plaintext = null) /*: array|false*/
 	{
 		return $this->_verify($signed_text, $signature);
 	}
@@ -747,7 +770,7 @@ class PGP extends Base implements \SnappyMail\PGP\PGPInterface
 	/**
 	 * Verifies a signed file
 	 */
-	public function verifyFile(string $filename, string $signature, string &$plaintext = null) /*: array|false*/
+	public function verifyFile(string $filename, string $signature, ?string &$plaintext = null) /*: array|false*/
 	{
 		$fp = \fopen($filename, 'rb');
 		try {
@@ -763,7 +786,7 @@ class PGP extends Base implements \SnappyMail\PGP\PGPInterface
 	/**
 	 * Verifies a signed file
 	 */
-	public function verifyStream($fp, string $signature, string &$plaintext = null) /*: array|false*/
+	public function verifyStream($fp, string $signature, ?string &$plaintext = null) /*: array|false*/
 	{
 		if (!$fp || !\is_resource($fp)) {
 			throw new \Exception('Invalid stream resource');
@@ -823,7 +846,8 @@ class PGP extends Base implements \SnappyMail\PGP\PGPInterface
 			'--exit-on-status-write-error', // 1.4.2+
 			'--trust-model always',         // 1.3.2+ else --always-trust
 			// If no passphrases are set, cancel them
-			'--pinentry-mode ' . (empty($_ENV['PINENTRY_USER_DATA']) ? 'cancel' : 'loopback') // 2.1.13+
+			'--pinentry-mode ' . (empty($_ENV['PINENTRY_USER_DATA'])
+				&& !\in_array(self::PASSPHRASE_FROM_PIPE, $arguments, true) ? 'cancel' : 'loopback') // 2.1.13+
 		];
 
 		if (!$this->strict) {
@@ -850,7 +874,7 @@ class PGP extends Base implements \SnappyMail\PGP\PGPInterface
 			}
 		}
 
-		$commandLine = $this->binary . ' ' . \implode(' ', \array_merge($defaultArguments, $arguments));
+		$commandLine = \escapeshellarg($this->binary) . ' ' . \implode(' ', \array_merge($defaultArguments, $arguments));
 
 		$descriptorSpec = [
 			self::FD_INPUT   => array('pipe', 'rb'), // stdin
@@ -867,6 +891,8 @@ class PGP extends Base implements \SnappyMail\PGP\PGPInterface
 		// Don't localize GnuPG results.
 		$env = $_ENV;
 		$env['LC_ALL'] = 'C';
+		// Passphrases are answered over the command pipe, gpg needs no copy.
+		unset($env['PINENTRY_USER_DATA']);
 		$env = \array_filter($env, fn($var) => \is_scalar($var));
 
 		$proc_pipes = [];

@@ -3,6 +3,7 @@ import { SettingsGet } from 'Common/Globals';
 import { koComputable, addObservablesTo, koArrayWithDestroy } from 'External/ko';
 import Remote from 'Remote/User/Fetch';
 import { Notifications } from 'Common/Enums';
+import { i18n } from 'Common/Translator';
 
 export const ContactUserStore = koArrayWithDestroy();
 
@@ -24,29 +25,62 @@ ContactUserStore.hasChecked = koComputable(
 	() => !!ContactUserStore.find(item => item.checked())
 );
 
+let warnedBook, warnedHeld;
+
 /**
  * @param {Function} fResultFunc
+ * @param {string} [confirmation]
  * @returns {void}
  */
-ContactUserStore.sync = fResultFunc => {
+ContactUserStore.sync = (fResultFunc, confirmation = '') => {
 	if (ContactUserStore.syncMode()
 	 && !ContactUserStore.importing()
 	 && !ContactUserStore.syncing()
 	) {
 		ContactUserStore.syncing(true);
+		let notice;
 		Remote.streamPerLine(line => {
 			try {
 				line = JSON.parse(line);
+				notice = line.ContactsSyncNotice || notice;
 				if ('ContactsSync' === line.Action) {
 					ContactUserStore.syncing(false);
+					if (notice?.blocked) {
+						const target = '\n\n' + notice.target + '\n' + notice.user;
+						if (fResultFunc && !confirmation && confirm(i18n('CONTACTS/SYNC_REBIND') + target)) {
+							ContactUserStore.sync(fResultFunc, notice.challenge);
+							return;
+						}
+						if (confirmation || (!fResultFunc && warnedBook !== notice.challenge)) {
+							alert(i18n('CONTACTS/SYNC_BLOCKED') + target);
+						}
+						warnedBook = notice.challenge;
+						fResultFunc?.(line.code, line, true);
+						return;
+					}
+					warnedBook = null;
 					fResultFunc?.(line.code, line);
+					if (notice?.rebound) {
+						alert(i18n('CONTACTS/SYNC_REBOUND'));
+						return;
+					}
+					// The timed sync repeats every few minutes: mention waiting changes once
+					const held = notice?.heldBack && (fResultFunc || !warnedHeld);
+					warnedHeld = !!notice?.heldBack;
+					// Shown here, as the timed sync has no caller that could
+					const texts = [
+						notice?.keptBoth && i18n('CONTACTS/SYNC_KEPT_BOTH'),
+						notice?.deletionSkipped && i18n('CONTACTS/SYNC_DELETE_SKIPPED'),
+						held && i18n('CONTACTS/SYNC_EMPTY')
+					].filter(Boolean);
+					texts.length && alert(texts.join('\n\n'));
 				}
 			} catch (e) {
 				ContactUserStore.syncing(false);
 				console.error(e);
 				fResultFunc?.(Notifications.UnknownError);
 			}
-		}, '', {Action: 'ContactsSync'});
+		}, '', {Action: 'ContactsSync', ConfirmBook: confirmation});
 	}
 };
 

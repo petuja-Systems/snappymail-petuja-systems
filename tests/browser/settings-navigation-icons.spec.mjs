@@ -3,6 +3,7 @@ import { expect, test as authenticatedTest } from './authenticated-ui-fixture.mj
 import { fixtureStaticBase, fixtureStaticFile, indexFixture } from './login-fixture.mjs';
 
 const adminOrigin = 'http://127.0.0.1:8793';
+const geometryTolerance = 0.01;
 
 const userEntries = [
 	['General', 'settings'],
@@ -74,7 +75,7 @@ async function checkNoNavOverflow(nav) {
 		expect(link.left).toBeGreaterThanOrEqual(dimensions.navLeft - 1);
 		expect(link.right).toBeLessThanOrEqual(dimensions.navRight + 1);
 		expect(link.scrollWidth).toBeLessThanOrEqual(link.width);
-		expect(link.height).toBe(dimensions.links[0].height);
+		expect(Math.abs(link.height - dimensions.links[0].height)).toBeLessThanOrEqual(geometryTolerance);
 	}
 }
 

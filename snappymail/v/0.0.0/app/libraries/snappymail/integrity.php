@@ -4,7 +4,7 @@ namespace SnappyMail;
 
 abstract class Integrity
 {
-	public const MINIMUM_PHP_VERSION = '8.2.35';
+	public const MINIMUM_PHP_VERSION = '8.5.14';
 
 	/**
 	 * Called by https://webmail.tld/?/Test

@@ -77,8 +77,8 @@ abstract class Base
 	{
 		$this->proc_close();
 		$gpgconf = static::findBinary('gpgconf');
-		if ($gpgconf) {
-			$cmd = $gpgconf . ' --kill gpg-agent';
+		if ($gpgconf && \is_callable('proc_open')) {
+			$cmd = \escapeshellarg($gpgconf) . ' --kill gpg-agent';
 			// https://github.com/the-djmaze/snappymail/issues/1560#issuecomment-2144817883
 //			if (\version_compare($this->version, '2.4.0', '<')) {
 				$cmd .= ' ' . \escapeshellarg($this->options['homedir']);
@@ -93,7 +93,7 @@ abstract class Base
 
 	public static function isSupported() : bool
 	{
-		return \is_callable('shell_exec') && \is_callable('proc_open');
+		return \is_callable('proc_open');
 	}
 
 	protected function listDecryptKeys(/*string|resource*/ $input, /*string|resource*/ $output = null)
@@ -251,7 +251,7 @@ abstract class Base
 	/**
 	 * Verifies a signed text
 	 */
-	public function verify(string $signed_text, string $signature, string &$plaintext = null) /*: array|false*/
+	public function verify(string $signed_text, string $signature, ?string &$plaintext = null) /*: array|false*/
 	{
 		return false;
 	}
@@ -259,7 +259,7 @@ abstract class Base
 	/**
 	 * Verifies a signed file
 	 */
-	public function verifyFile(string $filename, string $signature, string &$plaintext = null) /*: array|false*/
+	public function verifyFile(string $filename, string $signature, ?string &$plaintext = null) /*: array|false*/
 	{
 		return false;
 	}
@@ -267,7 +267,7 @@ abstract class Base
 	/**
 	 * Verifies a signed file
 	 */
-	public function verifyStream($fp, string $signature, string &$plaintext = null) /*: array|false*/
+	public function verifyStream($fp, string $signature, ?string &$plaintext = null) /*: array|false*/
 	{
 		return false;
 	}
@@ -485,25 +485,44 @@ abstract class Base
 		return $exitCode;
 	}
 
-	protected static function findBinary($name) : ?string
+	protected function binaryInfo(array $arguments) : string
 	{
-		$binary = \function_exists('shell_exec') ? \trim((string) `which $name`) : '';
-		if ($binary && \RainLoop\Utils::inOpenBasedir($binary) && \is_executable($binary)) {
-			return $binary;
+		if (!$this->binary || !\is_callable('proc_open')) {
+			throw new \RuntimeException('GnuPG executable unavailable');
 		}
-		$locations = \array_filter([
-			'/sw/bin/',
-			'/usr/bin/',
-			'/usr/local/bin/',
-			'/opt/local/bin/',
-			'/run/current-system/sw/bin/'
-		], '\RainLoop\Utils::inOpenBasedir');
-		foreach ($locations as $location) {
-			if (\is_executable($location . $name)) {
-				return $location . $name;
+		$null = 'Windows' === PHP_OS_FAMILY ? 'NUL' : '/dev/null';
+		$process = \proc_open(
+			[$this->binary, ...$arguments],
+			[0 => ['file', $null, 'r'], 1 => ['pipe', 'w'], 2 => ['file', $null, 'w']],
+			$pipes
+		);
+		if (!$process) {
+			throw new \RuntimeException('Cannot start GnuPG');
+		}
+		try {
+			$info = \stream_get_contents($pipes[1]);
+		} finally {
+			\fclose($pipes[1]);
+			$status = \proc_close($process);
+		}
+		if ($status || false === $info || '' === \trim($info)) {
+			throw new \RuntimeException('Cannot read GnuPG configuration');
+		}
+		return \preg_replace('/\R +/', ' ', $info);
+	}
+
+	protected static function findBinary(string $name) : ?string
+	{
+		$locations = \explode(PATH_SEPARATOR, (string) \getenv('PATH'));
+		foreach (\array_merge($locations, ['/sw/bin', '/usr/bin', '/usr/local/bin', '/opt/local/bin', '/run/current-system/sw/bin']) as $dir) {
+			if (!\str_starts_with($dir, '/') && !\preg_match('~^[A-Za-z]:[\\\\/]~', $dir)) {
+				continue;
+			}
+			$binary = \rtrim($dir, '/\\') . DIRECTORY_SEPARATOR . $name . ('Windows' === PHP_OS_FAMILY ? '.exe' : '');
+			if (\RainLoop\Utils::inOpenBasedir($binary) && \is_file($binary) && \is_executable($binary)) {
+				return $binary;
 			}
 		}
 		return null;
 	}
-
 }

@@ -239,7 +239,7 @@ export class MailMessageView extends AbstractViewRight {
 					}
 					this.viewHash = message.hash;
 					// TODO: make first param a user setting #683
-					this.viewFromShort(message.from.toString(false, true));
+					this.viewFromShort(message.from.toHTML(true));
 					this.dkimData(message.dkim[0] || ['none', '', '']);
 					this.nowTracking(false);
 				} else {
@@ -711,7 +711,7 @@ export class MailMessageView extends AbstractViewRight {
 			Remote.post('SMimeDecryptMessage', null, params).then(response => {
 				if (response?.Result?.data) {
 					message.smimeDecrypted(true);
-					MimeToMessage(response.Result.data, message);
+					MimeToMessage(atob(response.Result.data), message);
 					message.html() ? message.viewHtml() : message.viewPlain();
 					pass && pass.remember && Passphrases.handle(identity, pass.password);
 					if ('signed' in response.Result) {
@@ -742,7 +742,7 @@ export class MailMessageView extends AbstractViewRight {
 			Remote.post('SMimeVerifyMessage', null, params).then(response => {
 				if (true === response?.Result?.success) {
 					if (response.Result.body) {
-						MimeToMessage(response.Result.body, message);
+						MimeToMessage(atob(response.Result.body), message);
 						message.html() ? message.viewHtml() : message.viewPlain();
 					}
 					message.smimeSigned({ ...data, success: true });

@@ -203,6 +203,11 @@
 	}
 }
 
+#V-MailFolderList .buttonCompose.btn-success,
+#V-MailMessageList .buttonCompose.btn-success {
+	color: #000;
+}
+
 #rl-left .buttonCompose {
 	display: flex;
 	align-items: center;
@@ -240,11 +245,12 @@ html.rl-left-panel-disabled {
 		padding-inline: 0;
 		text-align: center;
 	}
+	/* Full-width in a padded toolbar, so Compose shrinks with the sliding rail instead of jumping. */
+	/* 11px/9px plus .b-folders' 2px end padding centers it in the 60px rail. */
+	#V-MailFolderList .b-folders > .b-toolbar {
+		padding-inline: 11px 9px;
+	}
 	#rl-left .buttonCompose {
-		width: auto;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
 		margin-right: 0;
 	}
 	#V-MailFolderList .buttonCompose [data-ui-icon="send"] {
@@ -252,5 +258,66 @@ html.rl-left-panel-disabled {
 	}
 	#V-MailFolderList .buttonCompose [data-ui-icon="send"]::before {
 		margin-inline-end: 0;
+	}
+}
+
+/* Collapsed desktop rail: system folders as centered icons, everything without an icon is hidden. */
+@media screen and (min-width: @maxMobileWidth + 1px) {
+	html.rl-left-panel-disabled #V-MailFolderList {
+		.b-content {
+			min-width: 0;
+		}
+
+		.b-content > hr,
+		.search-input-wrp,
+		.e-checkbox,
+		.b-folders-user {
+			display: none;
+		}
+
+		/* 3px start border + 19px + half of the 16px icon = center of the 60px rail.
+		   The icon's full-width end margin moves the label out of view; it stays the link's accessible name. */
+		.b-folders-system a {
+			padding-inline: 19px 0;
+			text-overflow: clip;
+		}
+		.b-folders-system a::before {
+			margin-inline-end: 100%;
+		}
+		.b-folders-system .flag-icon {
+			display: none;
+		}
+		/* Compact badge on the icon's end corner; physical sides reset first so the logical one wins. */
+		.b-folders-system a[data-unread]::after {
+			left: auto;
+			right: auto;
+			inset-inline-start: 32px;
+			font-size: 70%;
+			line-height: 1.4em;
+			margin-top: 0;
+			min-width: 1.4em;
+			padding: 0 3px;
+			top: 3px;
+		}
+
+		.b-footer {
+			padding-inline: 9px 0;
+
+			/* Bootstrap's physical group margin would offset the toggle in RTL. */
+			.btn-group {
+				margin: 0;
+			}
+		}
+	}
+}
+
+@media screen and (min-width: @maxMobileWidth + 1px) and (prefers-reduced-motion: no-preference) {
+	html.rl-left-panel-animating #V-MailFolderList {
+		.b-content {
+			min-width: 0;
+		}
+		.b-folders-system a {
+			transition: padding @rlLeftPanelTransition;
+		}
 	}
 }

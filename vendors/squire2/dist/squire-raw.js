@@ -557,17 +557,34 @@
   };
   var fixContainer = (container) => {
     let wrapper = null;
-    [...container.childNodes].forEach((child) => {
+    for (const child of Array.from(container.childNodes)) {
       if (isInline(child)) {
         wrapper || (wrapper = createElement("DIV"));
         wrapper.append(child);
       } else if (wrapper) {
-        (wrapper.children.length || wrapper.textContent.trim().length) && container.insertBefore(wrapper, child);
+        (wrapper.children.length || wrapper.textContent?.trim().length) && container.insertBefore(wrapper, child);
         wrapper = null;
       }
-    });
-    wrapper && container.append(wrapper);
+    }
+    if (wrapper && (wrapper.children.length || wrapper.textContent?.trim().length || !container.firstChild)) {
+      container.appendChild(wrapper);
+    }
     return container;
+  };
+  var fixContainersAround = (node, root, backwards) => {
+    while (node !== root && node.parentNode) {
+      const parent = node.parentNode;
+      fixContainer(parent);
+      let sibling = backwards ? node.previousSibling : node.nextSibling;
+      if (sibling) {
+        while (sibling && isContainer(sibling)) {
+          fixContainer(sibling);
+          sibling = backwards ? sibling.lastChild : sibling.firstChild;
+        }
+        return;
+      }
+      node = parent;
+    }
   };
   var split = (node, offset, stopNode, root) => {
     if (node instanceof Text && node !== stopNode) {
@@ -1431,7 +1448,7 @@
         return;
       }
       let current = startBlock;
-      fixContainer(current.parentNode);
+      fixContainersAround(current, root, true);
       const previous = getPreviousBlock(current, root);
       if (previous) {
         if (!previous.isContentEditable) {
@@ -1498,7 +1515,7 @@
       if (!current) {
         return;
       }
-      fixContainer(current.parentNode);
+      fixContainersAround(current, root, false);
       next = getNextBlock(current, root);
       if (next) {
         if (!next.isContentEditable) {

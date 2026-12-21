@@ -16,14 +16,6 @@ class GD2 implements \SnappyMail\Image
 		$orientation = 0,
 		$type;
 
-	function __destruct()
-	{
-		if ($this->img) {
-			\imagedestroy($this->img);
-			$this->img = null;
-		}
-	}
-
 	function __toString()
 	{
 		return $this->getImageBlob();
@@ -147,10 +139,8 @@ class GD2 implements \SnappyMail\Image
 		$height  = \min($height, \imagesy($this->img) - $y);
 		$tmp_img = $this->create_image($width, $height);
 		if (!\imagecopy($tmp_img, $this->img, 0, 0, $x, $y, $width, $height)) {
-			\imagedestroy($tmp_img);
 			throw new \Exception('Failed image transformation: crop()');
 		}
-		\imagedestroy($this->img);
 		$this->img = $tmp_img;
 		return true;
 	}
@@ -217,7 +207,6 @@ class GD2 implements \SnappyMail\Image
 		if (!\function_exists('imagerotate')) { require __DIR__ . '/gd2/imagerotate.inc'; }
 		$tmp_img = \imagerotate($this->img, $degrees * -1, 0);
 		if (!$tmp_img) { return false; }
-		\imagedestroy($this->img);
 		$this->img = $tmp_img;
 		return true;
 	}
@@ -237,11 +226,9 @@ class GD2 implements \SnappyMail\Image
 		\imagealphablending($tmp_img, false);
 		if (!\imagecopyresampled($tmp_img, $this->img, 0, 0, 0, 0, $width, $height, $x, $y)) {
 			if (!\imagecopyresized($tmp_img, $this->img, 0, 0, 0, 0, $width, $height, $x, $y)) {
-				\imagedestroy($tmp_img);
 				return false;
 			}
 		}
-		\imagedestroy($this->img);
 		$this->img = $tmp_img;
 		return true;
 	}

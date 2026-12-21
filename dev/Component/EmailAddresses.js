@@ -118,6 +118,9 @@ export class EmailAddressesComponent {
 		if (element.placeholder) {
 			input.placeholder = element.placeholder;
 		}
+		if (element.hasAttribute('aria-labelledby')) {
+			input.setAttribute('aria-labelledby', element.getAttribute('aria-labelledby'));
+		}
 
 		self.inputCont = createElement('li',{class:"emailaddresses-input"});
 		self.inputCont.append(input);

@@ -1,5 +1,5 @@
 <div class="btn-toolbar" data-bind="css: {'hasChecked':checkAll}">
-	<button type="button" class="btn btn-thin ui-icon toggleLeft" data-ui-icon="spacer" data-i18n="[title]SETTINGS_LABELS/FOLDERS"></button>
+	<button type="button" class="btn btn-thin ui-icon toggleLeft" data-bind="attr: {'aria-expanded': leftPanelDisabled() ? 'false' : 'true'}" aria-controls="rl-left" data-ui-icon="spacer" data-i18n="[title]SETTINGS_LABELS/FOLDERS"></button>
 	<button type="button" class="btn buttonCompose ui-icon-only onCheckedHide" data-bind="click: composeClick, css: {'btn-warning': composeInEdit, 'btn-success': !composeInEdit()}" data-i18n="[title]FOLDER_LIST/BUTTON_NEW_MESSAGE">
 		<i class="" data-ui-icon="send"></i>
 	</button>
@@ -93,10 +93,10 @@
 				<a href="#" tabindex="-1" data-ui-icon="arrow-up-narrow-wide" data-i18n="MESSAGE_LIST/SORT_DATE_ASC"></a>
 			</li>
 			<li class="dividerbar" role="presentation" data-sort="FROM" data-bind="click: changeSort">
-				<a href="#" tabindex="-1" data-ui-icon="arrow-down-wide-narrow" data-i18n="MESSAGE_LIST/SORT_FROM_ASC"></a>
+				<a href="#" tabindex="-1" data-ui-icon="arrow-up-narrow-wide" data-i18n="MESSAGE_LIST/SORT_FROM_ASC"></a>
 			</li>
 			<li role="presentation" data-sort="REVERSE FROM" data-bind="click: changeSort">
-				<a href="#" tabindex="-1" data-ui-icon="arrow-up-narrow-wide" data-i18n="MESSAGE_LIST/SORT_FROM_DESC"></a>
+				<a href="#" tabindex="-1" data-ui-icon="arrow-down-wide-narrow" data-i18n="MESSAGE_LIST/SORT_FROM_DESC"></a>
 			</li>
 			<li class="dividerbar" role="presentation" data-sort="REVERSE SIZE" data-bind="click: changeSort">
 				<a href="#" tabindex="-1" data-ui-icon="arrow-down-wide-narrow" data-i18n="MESSAGE_LIST/SORT_SIZE_DESC"></a>
@@ -105,10 +105,10 @@
 				<a href="#" tabindex="-1" data-ui-icon="arrow-up-narrow-wide" data-i18n="MESSAGE_LIST/SORT_SIZE_ASC"></a>
 			</li>
 			<li class="dividerbar" role="presentation" data-sort="SUBJECT" data-bind="click: changeSort">
-				<a href="#" tabindex="-1" data-ui-icon="arrow-down-wide-narrow" data-i18n="MESSAGE_LIST/SORT_SUBJECT_ASC"></a>
+				<a href="#" tabindex="-1" data-ui-icon="arrow-up-narrow-wide" data-i18n="MESSAGE_LIST/SORT_SUBJECT_ASC"></a>
 			</li>
 			<li role="presentation" data-sort="REVERSE SUBJECT" data-bind="click: changeSort">
-				<a href="#" tabindex="-1" data-ui-icon="arrow-up-narrow-wide" data-i18n="MESSAGE_LIST/SORT_SUBJECT_DESC"></a>
+				<a href="#" tabindex="-1" data-ui-icon="arrow-down-wide-narrow" data-i18n="MESSAGE_LIST/SORT_SUBJECT_DESC"></a>
 			</li>
 		</menu>
 	</div>
@@ -116,7 +116,7 @@
 
 <div class="messageList g-ui-user-select-none" data-bind="css: {'hideMessageListCheckbox': !useCheckboxesInList() }">
 	<div class="second-toolbar thm-message-list-top-toolbar">
-		<button type="button" class="checkboxCheckAll" data-i18n="[aria-label]MESSAGE_LIST/LABEL_CHECK_ALL" data-bind="attr: {'data-ui-icon': checkAll() ? (isIncompleteChecked() ? 'square-dashed' : 'square-check') : 'square'}"></button>
+		<button type="button" class="checkboxCheckAll" data-i18n="[aria-label]SHORTCUTS_HELP/LABEL_CHECK_ALL" data-bind="attr: {'data-ui-icon': checkAll() ? (isIncompleteChecked() ? 'square-dashed' : 'square-check') : 'square'}"></button>
 		<div class="search-input-wrp">
 			<input type="search" class="inputSearch" placeholder="Search" autocorrect="off" autocapitalize="off" data-i18n="[placeholder]GLOBAL/SEARCH" data-bind="textInput: inputSearch, hasfocus: focusSearch">
 		<button type="button" class="closeSearch ui-icon-only" data-bind="click: cancelSearch, visible: messageListSearchDesc()" data-ui-icon="x" data-i18n="[title]GLOBAL/CLOSE"></button>

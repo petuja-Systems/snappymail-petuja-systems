@@ -37,8 +37,9 @@ class Header implements \JsonSerializable
 
 	private function initInputData(string $sName, string $sValue, string $sEncodedValueForReparse) : void
 	{
-		$this->sName = \trim($sName);
-		$this->sFullValue = \trim($sValue);
+		// SnappyMail b6607bf6e (GHSA-crj4-pmx2-cxqm): no line breaks or NUL inside a header
+		$this->sName = \trim(\preg_replace('/[\r\n\0]+/', ' ', $sName));
+		$this->sFullValue = \trim(\preg_replace('/[\r\n\0]+/', ' ', $sValue));
 		$this->sEncodedValue = '';
 
 		if (\strlen($sEncodedValueForReparse) && ($this->IsEmail() || $this->IsSubject() || $this->IsParameterized())) {

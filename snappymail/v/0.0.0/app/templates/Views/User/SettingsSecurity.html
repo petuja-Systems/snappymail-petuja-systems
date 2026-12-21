@@ -52,11 +52,18 @@
 		</div>
 	</div>
 	<div class="control-group" data-bind="visible: twoFactorCanDisable">
+		<label for="two-factor-current-code" data-i18n="SETTINGS_SECURITY/TFA_CURRENT_CODE_LABEL"></label>
+		<div class="controls">
+			<input id="two-factor-current-code" type="text" inputmode="numeric" pattern="[0-9]{6}([0-9]{3})?" autocomplete="one-time-code" maxlength="9" aria-describedby="two-factor-current-help" data-bind="textInput: twoFactorCurrentCode, disable: twoFactorBusy">
+			<p id="two-factor-current-help" class="muted" data-i18n="SETTINGS_SECURITY/TFA_CURRENT_CODE_HELP"></p>
+		</div>
+	</div>
+	<div class="control-group" data-bind="visible: twoFactorCanDisable">
 		<div class="controls">
 			<button type="button" class="btn" data-bind="click: confirmTwoFactorDisable, disable: twoFactorBusy" data-i18n="SETTINGS_SECURITY/TFA_DISABLE"></button>
 		</div>
 	</div>
-	<div class="control-group" data-bind="visible: (twoFactorEnabled() || twoFactorIncomplete()) && !forcedEnrollment">
+	<div class="control-group" data-bind="visible: twoFactorCanDisable() || (twoFactorIncomplete() && !forcedEnrollment)">
 		<div class="controls">
 			<button type="button" class="btn btn-danger" data-bind="click: confirmTwoFactorClear, disable: twoFactorBusy" data-i18n="SETTINGS_SECURITY/TFA_CLEAR"></button>
 		</div>

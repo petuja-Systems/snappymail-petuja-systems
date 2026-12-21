@@ -4,7 +4,7 @@
 		<div class="playIcon"><div></div></div>
 		<i class="stopIcon ui-icon" data-ui-icon="pause" aria-hidden="true"></i>
 	</button>
-	<fieldset class="appearance-quick-switch" role="radiogroup" data-bind="visible: appearancePreference()" data-i18n="[aria-label]SETTINGS_APPEARANCE/LABEL">
+	<fieldset class="appearance-quick-switch" role="radiogroup" data-bind="visible: appearancePreference() && !compactHeader(), css: {'pointer-focus': appearancePointerFocus}, event: {pointerdown: appearancePointerDown, keydown: appearanceKeyDown, focusout: appearanceFocusOut}" data-i18n="[aria-label]SETTINGS_APPEARANCE/LABEL">
 		<label class="appearance-quick-switch-option" data-appearance-choice="light" data-bind="css: {'is-selected': appearancePreference() === 'light'}" data-i18n="[title]SETTINGS_APPEARANCE/LIGHT">
 			<input type="radio" name="header-appearance" value="light" data-bind="checked: appearancePreference" data-i18n="[aria-label]SETTINGS_APPEARANCE/LIGHT">
 			<span class="appearance-quick-switch-icon" data-ui-icon="sun" aria-hidden="true"></span>
@@ -48,6 +48,14 @@
 			</li>
 			<li role="presentation">
 				<a href="#" tabindex="-1" data-bind="click: settingsHelp" data-ui-icon="info" data-i18n="GLOBAL/HELP"></a>
+			</li>
+			<li role="presentation">
+				<a href="https://petuja.net/impressum/" target="_blank" rel="noopener noreferrer" tabindex="-1" data-ui-icon="external-link" data-i18n="LOGIN/LEGAL_IMPRINT"></a>
+			</li>
+			<li class="dividerbar appearance-menu-switch" role="group" data-bind="visible: compactHeader() && appearancePreference()" data-i18n="[aria-label]SETTINGS_APPEARANCE/LABEL">
+				<a href="#" tabindex="-1" role="menuitemradio" class="appearance-menu-option" data-appearance-choice="light" data-bind="click: selectAppearance, css: {'is-selected': appearancePreference() === 'light'}, attr: {'aria-checked': appearancePreference() === 'light' ? 'true' : 'false'}" data-i18n="[aria-label]SETTINGS_APPEARANCE/LIGHT"><span class="appearance-quick-switch-icon" data-ui-icon="sun" aria-hidden="true"></span></a>
+				<a href="#" tabindex="-1" role="menuitemradio" class="appearance-menu-option" data-appearance-choice="dark" data-bind="click: selectAppearance, css: {'is-selected': appearancePreference() === 'dark'}, attr: {'aria-checked': appearancePreference() === 'dark' ? 'true' : 'false'}" data-i18n="[aria-label]SETTINGS_APPEARANCE/DARK"><span class="appearance-quick-switch-icon" data-ui-icon="moon" aria-hidden="true"></span></a>
+				<a href="#" tabindex="-1" role="menuitemradio" class="appearance-menu-option" data-appearance-choice="system" data-bind="click: selectAppearance, css: {'is-selected': appearancePreference() === 'system'}, attr: {'aria-checked': appearancePreference() === 'system' ? 'true' : 'false'}" data-i18n="[aria-label]SETTINGS_APPEARANCE/SYSTEM"><span class="appearance-quick-switch-icon" data-ui-icon="monitor" aria-hidden="true"></span></a>
 			</li>
 			<li class="dividerbar" role="presentation">
 				<a href="#" tabindex="-1" data-bind="click: logoutClick" data-ui-icon="power" data-i18n="GLOBAL/LOGOUT"></a>

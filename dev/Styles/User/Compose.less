@@ -69,6 +69,10 @@
 		background-color: rgba(0,0,0,0.8);
 		color: #fff;
 
+		.button-send.btn-success {
+			color: #000;
+		}
+
 		.button-save, .button-delete, .saved-text {
 			margin-left: 8px;
 		}
@@ -181,5 +185,22 @@ html[data-appearance-scheme="dark"] #rl-app[data-admin="0"] #V-PopupsCompose > .
 	html[dir="rtl"] #V-PopupsCompose header .pull-right > .btn-group.dropdown > .dropdown-menu {
 		left: 4px;
 		right: auto;
+	}
+
+	#rl-app #V-PopupsCompose .b-header table {
+		table-layout: fixed;
+	}
+
+	#rl-app #V-PopupsCompose .b-header .emailaddresses .emailaddresses-input {
+		margin: 0;
+		width: 100%;
+	}
+
+	#rl-app #V-PopupsCompose .b-header .emailaddresses input[type="text"] {
+		max-width: 100%;
+	}
+
+	#rl-app #V-PopupsCompose .b-header input[type="text"] {
+		min-width: 0;
 	}
 }

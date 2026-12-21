@@ -61,7 +61,7 @@ export const NotificationUserStore = new class {
 		if (DesktopNotifications && NotificationsGranted()) {
 			const options = {
 				body: text,
-				icon: imageSrc || staticLink('images/icon-message-notification.png'),
+				icon: imageSrc || staticLink('android-icon.png'),
 				data: messageData
 			};
 			if (messageData?.uid) {

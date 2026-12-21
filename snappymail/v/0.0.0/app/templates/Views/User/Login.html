@@ -17,7 +17,7 @@
 	<!-- ko text: submitErrorAdditional --><!-- /ko -->
 	</p>
 </div>
-<form action="#/"  spellcheck="false" method="POST"
+<form action="#/" spellcheck="false" method="POST" novalidate=""
 	data-bind="submit: submitCommand, css: {'errorAnimated': formError, 'submitting': submitRequest()}, attr: {'aria-busy': submitRequest() ? 'true' : 'false'}">
 	<!-- ko if: 'primary' === loginStep() -->
 	<div class="controls" data-bind="css: {'error': emailError}, i18nUpdate: loginStep">
@@ -59,25 +59,74 @@
 	</div>
 	<!-- /ko -->
 	<!-- ko if: 'factor' === loginStep() -->
-	<div class="login-factor-step" data-bind="i18nUpdate: loginStep">
-		<h2 id="login-factor-title" data-i18n="LOGIN/TWO_FACTOR_TITLE"></h2>
-		<p id="login-factor-instruction" data-i18n="LOGIN/TWO_FACTOR_INSTRUCTION"></p>
-		<div class="controls login-factor-control">
+	<div class="login-factor-step" data-bind="i18nUpdate: factorMode">
+		<h2 id="login-factor-title" data-bind="visible: 'authenticator' === factorMode()" data-i18n="LOGIN/TWO_FACTOR_TITLE"></h2>
+		<h2 id="login-factor-recovery-title" data-bind="visible: 'recovery' === factorMode()" data-i18n="LOGIN/TWO_FACTOR_RECOVERY_TITLE"></h2>
+		<p id="login-factor-instruction">
+			<span data-bind="visible: 'authenticator' === factorMode()" data-i18n="LOGIN/TWO_FACTOR_AUTHENTICATOR_INSTRUCTION"></span>
+			<span data-bind="visible: 'recovery' === factorMode()" data-i18n="LOGIN/TWO_FACTOR_RECOVERY_INSTRUCTION"></span>
+		</p>
+		<div class="controls login-factor-control" data-bind="if: 'authenticator' === factorMode(), css: {'has-code-error': factorCodeError()}, i18nUpdate: factorMode">
 			<label for="login-factor-code" data-i18n="LOGIN/TWO_FACTOR_CODE"></label>
-			<input id="login-factor-code" name="Code" required="" type="text" class="input-block-level"
-				inputmode="numeric" autocomplete="one-time-code" spellcheck="false"
-				autocorrect="off" autocapitalize="off"
-				aria-describedby="login-factor-instruction"
-				data-bind="textInput: factorCode, disable: submitRequest">
+			<div class="login-factor-totp" dir="ltr">
+				<div class="login-factor-slots" aria-hidden="true">
+					<span class="login-factor-slot" data-bind="css: {'is-active': factorCodeFocused() && factorCodeActiveIndex() === 0, 'is-filled': String(factorCode() || '').length > 0, 'is-selected': factorCodeSelectionStart() <= 0 && 0 < factorCodeSelectionEnd()}">
+						<span class="login-factor-slot-value" data-bind="text: String(factorCode() || '').charAt(0)"></span>
+						<span class="login-factor-slot-caret" data-bind="visible: factorCodeFocused() && factorCodeSelectionStart() === 0 && factorCodeSelectionEnd() === 0"></span>
+					</span>
+					<span class="login-factor-slot" data-bind="css: {'is-active': factorCodeFocused() && factorCodeActiveIndex() === 1, 'is-filled': String(factorCode() || '').length > 1, 'is-selected': factorCodeSelectionStart() <= 1 && 1 < factorCodeSelectionEnd()}">
+						<span class="login-factor-slot-value" data-bind="text: String(factorCode() || '').charAt(1)"></span>
+						<span class="login-factor-slot-caret" data-bind="visible: factorCodeFocused() && factorCodeSelectionStart() === 1 && factorCodeSelectionEnd() === 1"></span>
+					</span>
+					<span class="login-factor-slot" data-bind="css: {'is-active': factorCodeFocused() && factorCodeActiveIndex() === 2, 'is-filled': String(factorCode() || '').length > 2, 'is-selected': factorCodeSelectionStart() <= 2 && 2 < factorCodeSelectionEnd()}">
+						<span class="login-factor-slot-value" data-bind="text: String(factorCode() || '').charAt(2)"></span>
+						<span class="login-factor-slot-caret" data-bind="visible: factorCodeFocused() && factorCodeSelectionStart() === 2 && factorCodeSelectionEnd() === 2"></span>
+					</span>
+					<span class="login-factor-slot" data-bind="css: {'is-active': factorCodeFocused() && factorCodeActiveIndex() === 3, 'is-filled': String(factorCode() || '').length > 3, 'is-selected': factorCodeSelectionStart() <= 3 && 3 < factorCodeSelectionEnd()}">
+						<span class="login-factor-slot-value" data-bind="text: String(factorCode() || '').charAt(3)"></span>
+						<span class="login-factor-slot-caret" data-bind="visible: factorCodeFocused() && factorCodeSelectionStart() === 3 && factorCodeSelectionEnd() === 3"></span>
+					</span>
+					<span class="login-factor-slot" data-bind="css: {'is-active': factorCodeFocused() && factorCodeActiveIndex() === 4, 'is-filled': String(factorCode() || '').length > 4, 'is-selected': factorCodeSelectionStart() <= 4 && 4 < factorCodeSelectionEnd()}">
+						<span class="login-factor-slot-value" data-bind="text: String(factorCode() || '').charAt(4)"></span>
+						<span class="login-factor-slot-caret" data-bind="visible: factorCodeFocused() && factorCodeSelectionStart() === 4 && factorCodeSelectionEnd() === 4"></span>
+					</span>
+					<span class="login-factor-slot" data-bind="css: {'is-active': factorCodeFocused() && factorCodeActiveIndex() === 5, 'is-filled': String(factorCode() || '').length > 5, 'is-selected': factorCodeSelectionStart() <= 5 && 5 < factorCodeSelectionEnd()}">
+						<span class="login-factor-slot-value" data-bind="text: String(factorCode() || '').charAt(5)"></span>
+						<span class="login-factor-slot-caret" data-bind="visible: factorCodeFocused() && factorCodeSelectionStart() === 5 && factorCodeSelectionEnd() === 5"></span>
+					</span>
+					<span class="login-factor-slot-caret-end" data-bind="visible: factorCodeFocused() && factorCodeSelectionStart() === 6 && factorCodeSelectionEnd() === 6"></span>
+				</div>
+				<input id="login-factor-code" name="Code" required="" type="text" pattern="[0-9]{6}" class="input-block-level login-factor-code-input"
+					inputmode="numeric" autocomplete="one-time-code" spellcheck="false"
+					autocorrect="off" autocapitalize="off"
+					aria-describedby="login-factor-instruction login-factor-code-error"
+					data-bind="attr: {'aria-invalid': factorCodeError() ? 'true' : 'false'}, disable: submitRequest, event: {input: updateFactorCode, keydown: submitFactorCodeOnEnter, keyup: syncFactorCodeSelection, click: positionFactorCodeCaret, select: syncFactorCodeSelection, focus: focusFactorCode, blur: blurFactorCode}">
+			</div>
 		</div>
+		<div class="controls login-factor-control" data-bind="if: 'recovery' === factorMode(), css: {'has-code-error': factorCodeError()}, i18nUpdate: factorMode">
+			<label for="login-recovery-code" data-i18n="LOGIN/TWO_FACTOR_RECOVERY_CODE"></label>
+			<input id="login-recovery-code" name="Code" required="" type="text" class="input-block-level"
+				inputmode="numeric" autocomplete="off" spellcheck="false"
+				autocorrect="off" autocapitalize="off"
+				data-i18n="[placeholder]LOGIN/TWO_FACTOR_RECOVERY_CODE"
+				aria-describedby="login-factor-instruction login-factor-code-error"
+				data-bind="attr: {'aria-invalid': factorCodeError() ? 'true' : 'false'}, textInput: factorCode, disable: submitRequest, event: {input: updateRecoveryCode, keydown: submitFactorCodeOnEnter, keyup: syncFactorCodeSelection, select: syncFactorCodeSelection, focus: focusFactorCode, blur: blurFactorCode}">
+		</div>
+		<p id="login-factor-code-error" class="login-factor-code-error" role="status" aria-live="polite" aria-atomic="true"
+			data-bind="visible: factorCodeError(), text: factorCodeError"></p>
 		<div class="login-factor-actions">
 			<button type="submit" class="btn btn-large buttonLogin"
-				data-bind="click: submitCommand, disable: submitRequest"
+				data-bind="click: submitCommand, disable: !factorSubmitEnabled()"
 				data-i18n="LOGIN/BUTTON_VERIFY"></button>
-			<button type="button" class="btn login-back"
-				data-bind="click: backToPrimary, disable: submitRequest"
-				data-i18n="GLOBAL/BACK"></button>
 		</div>
+		<button type="button" class="login-factor-mode-switch"
+			data-bind="click: switchFactorMode, disable: submitRequest, i18nUpdate: factorMode">
+			<span data-bind="visible: 'authenticator' === factorMode()" data-i18n="LOGIN/TWO_FACTOR_USE_RECOVERY"></span>
+			<span data-bind="visible: 'recovery' === factorMode()" data-i18n="LOGIN/TWO_FACTOR_USE_AUTHENTICATOR"></span>
+		</button>
+		<button type="button" class="btn login-back"
+			data-bind="click: backToPrimary, disable: submitRequest"
+			data-i18n="GLOBAL/BACK"></button>
 	</div>
 	<!-- /ko -->
 </form>

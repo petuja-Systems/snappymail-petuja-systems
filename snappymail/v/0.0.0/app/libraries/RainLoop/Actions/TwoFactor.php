@@ -386,12 +386,13 @@ trait TwoFactor
 	{
 		$this->requireTwoFactorPost();
 		$oAccount = $this->getMainAccountFromToken();
-		return $this->withTwoFactorAccountLock($oAccount, function ($oTwoFactor, $aState) : array {
+		return $this->withTwoFactorAccountLock($oAccount, function ($oTwoFactor, $aState) use ($oAccount) : array {
 			if ($this->twoFactorIsRequired()) {
 				throw new ClientException(Notifications::AuthError);
 			}
 
 			if (TwoFactorService::STATE_ENABLED === $aState['Status']) {
+				$aState = $this->confirmActiveTwoFactorWhileLocked($oAccount, $oTwoFactor, $aState);
 				$mRecord = $aState['Record'];
 				$mRecord['Enable'] = false;
 				$mRecord['FactorGeneration'] = TwoFactorService::NewGeneration();
@@ -408,9 +409,12 @@ trait TwoFactor
 	{
 		$this->requireTwoFactorPost();
 		$oAccount = $this->getMainAccountFromToken();
-		return $this->withTwoFactorAccountLock($oAccount, function ($oTwoFactor, $aState) : array {
+		return $this->withTwoFactorAccountLock($oAccount, function ($oTwoFactor, $aState) use ($oAccount) : array {
 			if ($this->twoFactorIsRequired()) {
 				throw new ClientException(Notifications::AuthError);
+			}
+			if (TwoFactorService::STATE_ENABLED === $aState['Status']) {
+				$this->confirmActiveTwoFactorWhileLocked($oAccount, $oTwoFactor, $aState);
 			}
 			if (TwoFactorService::STATE_MISSING !== $aState['Status'] && !$oTwoFactor->Clear()) {
 				throw new ClientException(Notifications::UnknownError);
@@ -465,6 +469,62 @@ trait TwoFactor
 		// The new factor does not promote the pending bearer session. Preserve
 		// the established logout, Remember-Me revocation, and fresh-login boundary.
 		return $this->DoLogout();
+	}
+
+	/**
+	 * GHSA-crj4-pmx2-cxqm #7: a session alone cannot disable, clear or (through
+	 * clearing) replace an active factor. The current authenticator or a recovery
+	 * code is required, charged to the same 'two-factor' abuse budget as login
+	 * and consumed like a login proof. Must run inside withTwoFactorAccountLock().
+	 *
+	 * @return array the reloaded factor state after consumption
+	 */
+	private function confirmActiveTwoFactorWhileLocked(
+		\RainLoop\Model\MainAccount $oAccount,
+		TwoFactorService $oTwoFactor,
+		array $aState
+	) : array
+	{
+		$sCode = $this->twoFactorCode();
+		if ('' === $sCode) {
+			throw new ClientException(Notifications::AuthError);
+		}
+
+		$oFactorLimiter = new \SnappyMail\LoginAbuseLimiter(APP_PRIVATE_DATA . 'login-abuse', APP_SALT);
+		$aFactorTicket = $oFactorLimiter->reserve(
+			'two-factor',
+			$this->Http()->GetClientIp(),
+			[$oAccount->Email()]
+		);
+		if (!$aFactorTicket) {
+			throw new ClientException(Notifications::AuthError);
+		}
+
+		try {
+			$aProof = $oTwoFactor->ClassifyEnabledLoginProof($aState, $sCode);
+		} catch (\Throwable $oException) {
+			throw new ClientException(Notifications::AuthError);
+		}
+		// A rejected proof stays charged; a valid one is refunded before it is consumed.
+		if (!$aProof || !$oFactorLimiter->release($aFactorTicket)) {
+			throw new ClientException(Notifications::AuthError);
+		}
+
+		$bConsumed = 'recovery' === ($aProof['Type'] ?? null)
+			? $oTwoFactor->ConsumeRecoveryCode($sCode)
+			: ('totp' === ($aProof['Type'] ?? null)
+				&& \is_int($aProof['Counter'] ?? null)
+				&& $oTwoFactor->ConsumeClassifiedTotpCounter($aState, $aProof['Counter']));
+		if (!$bConsumed) {
+			throw new ClientException(Notifications::AuthError);
+		}
+
+		$aUpdated = $oTwoFactor->LoadState();
+		$this->assertTwoFactorStateValid($aUpdated);
+		if (TwoFactorService::STATE_ENABLED !== $aUpdated['Status']) {
+			throw new ClientException(Notifications::AuthError);
+		}
+		return $aUpdated;
 	}
 
 	private function twoFactorService(\RainLoop\Model\MainAccount $oAccount) : TwoFactorService

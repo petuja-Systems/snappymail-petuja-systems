@@ -29,9 +29,9 @@ const workspaceBase = 'win32' === process.platform ? homedir() : tmpdir();
 const httpHost = '127.0.0.1';
 const httpPort = Number(process.env.PETUJA_DEMO_HTTP_PORT || 8782);
 const phpBinary = process.env.PHP_BINARY || 'php';
-// SnappyMail's template cache key does not include template source contents.
-// Advance this namespace when local demo templates change.
-const demoCacheIndex = 'petuja-email-local-demo-v3';
+// SnappyMail's template and locale cache keys omit their source contents.
+// Advance this namespace when local demo templates or catalogs change.
+const demoCacheIndex = 'petuja-email-local-demo-v9';
 const requiredAssets = [
 	'snappymail/v/0.0.0/static/css/app.min.css',
 	'snappymail/v/0.0.0/static/js/min/libs.min.js',

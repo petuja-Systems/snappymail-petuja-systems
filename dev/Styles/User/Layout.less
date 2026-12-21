@@ -53,6 +53,45 @@ html:not(.rl-left-panel-disabled) #rl-left {
 	box-shadow: 0 0 1px var(--main-color, #333);
 }
 
+/* Spring menus (account menu, message list More): they open with a short spring from the trigger
+   and close with the spring played backwards. Keep the default display:none when closed so
+   offscreen menus cannot widen the page. Engines without discrete transitions close instantly. */
+@springMenuClosed: translateY(-6px) scale(0.95, 0.8);
+
+@keyframes spring-menu-open {
+	from {
+		opacity: 0;
+		transform: @springMenuClosed;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	#V-SystemDropDown .dropdown > .dropdown-menu,
+	#more-list-dropdown-id + .dropdown-menu {
+		opacity: 0;
+		pointer-events: none;
+		transform: @springMenuClosed;
+		/* Reversed spring: a brief swell, then it folds back into the trigger while fading. */
+		transition: opacity 0.2s ease-in 0.06s, transform 0.26s cubic-bezier(0.36, 0, 0.66, -0.56), display 0.26s allow-discrete;
+		transition: opacity 0.2s ease-in 0.06s,
+			transform 0.26s linear(0, -0.13 16%, -0.15 24%, -0.08 34%, 0.25 56%, 0.68 80%, 1),
+			display 0.26s allow-discrete;
+
+		&.show {
+			animation: spring-menu-open 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+			animation: spring-menu-open 0.42s linear(0, 0.38 9%, 0.82 20%, 1.05 31%, 1.09 38%, 1.06 47%, 0.99 62%, 1 78%, 1);
+			opacity: 1;
+			pointer-events: auto;
+			transform: none;
+			transition: none;
+		}
+	}
+
+	#more-list-dropdown-id + .dropdown-menu {
+		transform-origin: var(--left, left) top;
+	}
+}
+
 .btn.btn-transparent {
 	background: none !important;
 	border-color: transparent !important;
@@ -111,10 +150,6 @@ html.rl-left-panel-disabled {
 
 		.show-on-panel-disabled {
 			display: block;
-		}
-
-		.b-content {
-			opacity: 0.3;
 		}
 
 		.hide-on-panel-disabled {
@@ -220,6 +255,17 @@ html.rl-left-panel-disabled {
 		display: block;
 		left: 0;
 		height: 5px;
+	}
+}
+
+/* Folder rail slide; .rl-left-panel-animating is set only while toggling. */
+@media screen and (min-width: @maxMobileWidth + 1px) and (prefers-reduced-motion: no-preference) {
+	html.rl-left-panel-animating #rl-left {
+		min-width: 0;
+		transition: width @rlLeftPanelTransition;
+	}
+	html.rl-left-panel-animating:not(.rl-left-panel-disabled) #rl-left {
+		overflow: hidden;
 	}
 }
 

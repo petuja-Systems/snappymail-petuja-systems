@@ -20,6 +20,10 @@
 //define('APP_DATA_FOLDER_PATH', dirname(__DIR__) . '/snappymail-data/');
 //define('APP_DATA_FOLDER_PATH', '/var/external-snappymail-data-folder/');
 
+// For a fresh Linux installation, see docs/FRESH_INSTALLATION.md before setting
+// this flag. The private data directory must already exist outside the webroot.
+//define('PETUJA_NATIVE_STORAGE_ONLY', true);
+
 /**
  * Additional configuration file name
  */

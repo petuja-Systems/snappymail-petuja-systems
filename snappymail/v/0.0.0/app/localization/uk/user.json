@@ -54,8 +54,14 @@
 		"LEGAL_PRIVACY": "Конфіденційність",
 		"LEGAL_SOURCE": "Вихідний код",
 		"TWO_FACTOR_TITLE": "Двоетапна перевірка",
+		"TWO_FACTOR_RECOVERY_TITLE": "Використати код відновлення",
 		"TWO_FACTOR_INSTRUCTION": "Введіть код із програми автентифікації або код відновлення.",
+		"TWO_FACTOR_AUTHENTICATOR_INSTRUCTION": "Введіть 6-значний код із програми автентифікації.",
 		"TWO_FACTOR_CODE": "Код перевірки",
+		"TWO_FACTOR_USE_RECOVERY": "Натомість використати код відновлення",
+		"TWO_FACTOR_USE_AUTHENTICATOR": "Натомість використати код із програми автентифікації",
+		"TWO_FACTOR_RECOVERY_INSTRUCTION": "Щоб увійти, введіть один зі своїх кодів відновлення. Кожен код можна використати лише один раз.",
+		"TWO_FACTOR_RECOVERY_CODE": "Код відновлення",
 		"BUTTON_VERIFY": "Перевірити й увійти"
 	},
 	"TOP_TOOLBAR": {
@@ -243,7 +249,13 @@
 		"ADD_MENU_TAGS": "Теги",
 		"BUTTON_SHARE_ALL": "Всім",
 		"BUTTON_SYNC": "Синхронизація (CardDAV)",
-		"SEND_TO_ALL_CONTACT_EMAILS": "Send to all contact emails"
+		"SEND_TO_ALL_CONTACT_EMAILS": "Send to all contact emails",
+		"SYNC_KEPT_BOTH": "At least one contact was changed differently here and on the server. Both versions were kept. Please check your address book.",
+		"SYNC_BLOCKED": "CardDAV paused. Check the URL and username in Settings → Contacts. To link the address book shown below, start sync manually in Contacts.",
+		"SYNC_REBIND": "CardDAV paused because the address book could not be verified. Link the following address book? All current contacts and edits will remain local only. Pending deletions will not be sent. Future syncs will import separate copies and may create duplicates. Cancel to check Settings → Contacts.",
+		"SYNC_REBOUND": "Address book linked. No contacts were transferred. Start sync again or wait for the next automatic sync. The copies imported then are linked to the server: deleting one also deletes it there. To remove duplicates safely, first set synchronization to “Read only” in Settings → Contacts, and start sync once before switching back.",
+		"SYNC_EMPTY": "The server address book is empty, so your local changes were not transferred. They remain here. Check the URL in Settings → Contacts. If the address book is meant to be empty, add one contact to it on the server, then start sync manually in Contacts and confirm the link. Earlier contacts then stay local only.",
+		"SYNC_DELETE_SKIPPED": "At least one deletion was not carried out because the server has a different version of the contact. That version was restored in your address book."
 	},
 	"COMPOSE": {
 		"LINK_SHOW_INPUTS": "Показати всі поля",
@@ -483,6 +495,8 @@
 		"TFA_QR_INSTRUCTIONS": "Scan this code with an authenticator app, or enter the setup key manually.",
 		"TFA_RECOVERY_CODES": "Recovery codes",
 		"TFA_RECOVERY_CODES_WARNING": "Save these codes somewhere secure. Each code can be used once. They are shown only while completing setup.",
+		"TFA_CURRENT_CODE_LABEL": "Current code",
+		"TFA_CURRENT_CODE_HELP": "To disable or remove two-factor authentication, enter a new 6-digit authenticator code or an unused 9-digit recovery code.",
 		"TFA_CODE_LABEL": "Authenticator code",
 		"TFA_ENABLE": "Verify and enable",
 		"TFA_CODE_REJECTED": "That code was not accepted. Check the code and try again.",

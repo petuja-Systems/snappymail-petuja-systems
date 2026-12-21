@@ -32,4 +32,10 @@ class NegativeResponseException extends ResponseException
 
 		return $sResult;
 	}
+
+	public function isTemporaryLoginFailure() : bool
+	{
+		$code = $this->GetLastResponse()?->OptionalResponse[0] ?? '';
+		return \is_string($code) && \in_array(\strtoupper($code), ['UNAVAILABLE', 'INUSE', 'SERVERBUG'], true);
+	}
 }
