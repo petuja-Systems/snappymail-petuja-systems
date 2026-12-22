@@ -6,9 +6,21 @@ own product versioning independently from the underlying SnappyMail engine.
 The historical SnappyMail changelog is retained below for upstream provenance
 and technical context.
 
+## petuja.email 1.4.1 — 2026-12-22
+
+Based on SnappyMail 2.38.2.
+
+### Fixed
+
+- The two-factor code field offers the paste menu on iPhone and iPad again, and
+  tapping the field no longer closes that menu on mobile browsers.
+- Digits of the two-factor code drop in smoothly instead of flashing before
+  their animation starts.
+- The language icon on the login page is centered in its hover area.
+
 ## petuja.email 1.4.0 — 2026-12-21
 
-Based on SnappyMail 2.38.2. This candidate has not been published.
+Based on SnappyMail 2.38.2.
 
 ### Changed
 

@@ -158,6 +158,67 @@ test('authenticator digits render immediately and replace the selected range at 
 	await expect(login.page.locator('.login-factor-slot').nth(4)).toHaveClass(/is-active/);
 });
 
+test('new authenticator digits start hidden instead of flashing before their entry animation', async ({ login }) => {
+	await login.open({ step: 'factor' });
+	const startOpacities = (before, after) => login.page.locator('#login-factor-code').evaluate((input, [from, to]) => {
+		const values = [...document.querySelectorAll('.login-factor-slot-value')], type = value => {
+			input.value = value;
+			input.setSelectionRange(value.length, value.length);
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+		};
+		type(from);
+		values.flatMap(value => value.getAnimations()).forEach(animation => animation.finish());
+		type(to);
+		return values.slice(from.length, to.length).map(value => Number(getComputedStyle(value).opacity));
+	}, [before, after]);
+	for (const [before, after] of [['', '1'], ['123', '1234'], ['12345', '123456'], ['', '123456']]) {
+		const opacities = await startOpacities(before, after);
+		expect(opacities).toHaveLength(after.length - before.length);
+		for (const opacity of opacities) expect(opacity).toBeLessThan(0.05);
+	}
+	await expect.poll(() => login.page.locator('.login-factor-slot-value')
+		.evaluateAll(values => values.every(value => '1' === getComputedStyle(value).opacity))).toBe(true);
+});
+
+test('authenticator input keeps the native mobile paste menu available', async ({ login }) => {
+	await login.open({ step: 'factor' });
+	const input = login.page.locator('#login-factor-code');
+	await expect(input).toBeFocused();
+	// WebKit on iOS suppresses the edit menu below an opacity of 0.01, compared after float rounding.
+	expect(await input.evaluate(element => Math.fround(Number(getComputedStyle(element).opacity)))).toBeGreaterThanOrEqual(0.01);
+	await input.evaluate(element => {
+		const native = element.setSelectionRange;
+		window.__selectionChanges = 0;
+		element.setSelectionRange = function (...range) {
+			window.__selectionChanges++;
+			return native.apply(this, range);
+		};
+	});
+	// Changing the selection after a tap would close the menu that the tap opened.
+	const box = await input.boundingBox();
+	await login.page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+	await login.page.waitForTimeout(100);
+	expect(await login.page.evaluate(() => window.__selectionChanges)).toBe(0);
+	await expect(input).toBeFocused();
+});
+
+test('language icon is centered in its hover area', async ({ login }) => {
+	for (const language of ['en', 'ar']) {
+		await login.open({ language });
+		const offset = await login.page.locator('.language-button').evaluate(button => {
+			const icon = button.querySelector('[data-ui-icon]'), outer = button.getBoundingClientRect(),
+				inner = icon.getBoundingClientRect(), glyph = getComputedStyle(icon, '::before');
+			return {
+				x: Math.abs(outer.left + outer.width / 2 - inner.left - inner.width / 2),
+				y: Math.abs(outer.top + outer.height / 2 - inner.top - inner.height / 2),
+				unusedWidth: Math.abs(inner.width - Number.parseFloat(glyph.width)),
+				unusedHeight: Math.abs(inner.height - Number.parseFloat(glyph.height))
+			};
+		});
+		for (const value of Object.values(offset)) expect(value).toBeLessThanOrEqual(0.5);
+	}
+});
+
 test('authenticator caret centers in its slot and recovery switch matches the mockup', async ({ login }) => {
 	await login.open({ language: 'de', step: 'factor' });
 	const input = login.page.locator('#login-factor-code'),

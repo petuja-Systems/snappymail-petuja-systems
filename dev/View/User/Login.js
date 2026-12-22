@@ -223,6 +223,7 @@ export class LoginUserView extends AbstractViewLogin {
 			return;
 		}
 
+		let order = 0;
 		for (let index = 0; index < 6; index++) {
 			if (!code.charAt(index) || code.charAt(index) === previous.charAt(index)) {
 				continue;
@@ -235,12 +236,14 @@ export class LoginUserView extends AbstractViewLogin {
 
 			value.getAnimations?.().forEach(animation => animation.cancel());
 			value.animate([
-				{opacity: 0, transform: 'translateY(-0.3em) scale(0.88)'},
-				{opacity: 1, transform: 'translateY(0) scale(1)'}
+				{opacity: 0, transform: 'translateY(-0.45em)'},
+				{opacity: 1, transform: 'translateY(0)'}
 			], {
-				duration: 260,
-				delay: 28 * index,
-				easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)'
+				duration: 300,
+				// Stagger pasted digits only, and keep each one hidden until its turn.
+				delay: 28 * order++,
+				fill: 'backwards',
+				easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
 			});
 		}
 	}
@@ -304,7 +307,11 @@ export class LoginUserView extends AbstractViewLogin {
 		setTimeout(() => {
 			if (input.isConnected && document.activeElement === input
 				&& LoginStep.Factor === this.loginStep() && 'authenticator' === this.factorMode()) {
-				input.setSelectionRange(position, position);
+				const caret = Math.min(position, input.value.length);
+				// Mobile browsers close their paste menu whenever the selection is set again.
+				if (caret !== input.selectionStart || caret !== input.selectionEnd) {
+					input.setSelectionRange(caret, caret);
+				}
 				this.syncFactorCodeSelection(this, {target: input});
 			}
 		}, 0);

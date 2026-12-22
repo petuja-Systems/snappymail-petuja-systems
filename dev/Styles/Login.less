@@ -469,6 +469,12 @@ html.rl-started-trigger .LoginView {
 			padding: 8px;
 			text-decoration: none;
 
+			// The shared icon reserves space for a text label that this button does not have.
+			> [data-ui-icon]::before {
+				display: block;
+				margin-inline-end: 0;
+			}
+
 			&:hover {
 				background: rgba(255, 255, 255, 0.06);
 			}
@@ -554,6 +560,10 @@ html.rl-started-trigger .LoginView {
 			}
 		}
 
+		.login-factor-slot-value {
+			will-change: opacity, transform;
+		}
+
 		.login-factor-slot-caret,
 		.login-factor-slot-caret-end {
 			animation: login-factor-caret-blink 1s step-end infinite;
@@ -601,7 +611,8 @@ html.rl-started-trigger .LoginView {
 			color: transparent;
 			height: 100%;
 			left: 0;
-			opacity: 0.01;
+			// iOS hides the paste menu for inputs below 0.01, and 0.01 itself rounds to less.
+			opacity: 0.02;
 			outline: none;
 			padding: 0;
 			position: absolute;
