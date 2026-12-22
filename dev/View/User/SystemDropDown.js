@@ -81,7 +81,11 @@ export class SystemDropDownUserView extends AbstractViewRight {
 	}
 
 	appearanceFocusOut(view, event) {
-		event.currentTarget.contains(event.relatedTarget) || this.appearancePointerFocus(false);
+		// Closing the account menu moves focus to its button and straight back; only a lasting exit counts.
+		const element = event.currentTarget;
+		element.contains(event.relatedTarget) || queueMicrotask(() =>
+			element.contains(document.activeElement) || this.appearancePointerFocus(false)
+		);
 		return true;
 	}
 

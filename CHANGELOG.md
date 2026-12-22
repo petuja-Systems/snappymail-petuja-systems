@@ -6,6 +6,15 @@ own product versioning independently from the underlying SnappyMail engine.
 The historical SnappyMail changelog is retained below for upstream provenance
 and technical context.
 
+## petuja.email 1.4.3 — 2026-12-22
+
+Based on SnappyMail 2.38.2.
+
+### Fixed
+
+- Clicking the Light, Dark or System switch in the header while the account
+  menu is open no longer leaves a keyboard focus ring behind.
+
 ## petuja.email 1.4.2 — 2026-12-22
 
 Based on SnappyMail 2.38.2.

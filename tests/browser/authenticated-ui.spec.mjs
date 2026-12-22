@@ -841,6 +841,42 @@ test('Appearance header switch supports native radio keyboard focus and yields a
 	await expect(page.locator('#V-SystemDropDown .appearance-menu-switch')).toBeHidden();
 });
 
+test('Appearance header switch shows no focus ring for clicks, also while the account menu is open', async ({ authenticated }) => {
+	const { page } = authenticated;
+	await authenticated.open({ appearance: 'light' });
+	await page.setViewportSize({ width: 1280, height: 800 });
+	const switcher = page.locator('#V-SystemDropDown .appearance-quick-switch'),
+		option = choice => switcher.locator(`label[data-appearance-choice="${choice}"]`),
+		icon = choice => option(choice).locator('.appearance-quick-switch-icon'),
+		radio = name => switcher.getByRole('radio', { name }),
+		accountButton = page.locator('#top-system-dropdown-id');
+
+	await option('dark').click();
+	await expect(radio('Dark')).toBeChecked();
+	await expect(icon('dark')).toHaveCSS('outline-style', 'none');
+
+	// Closing the menu moves focus to its button and back to the clicked radio.
+	for (const [choice, name] of [['light', 'Light'], ['system', 'System'], ['system', 'System']]) {
+		await accountButton.click();
+		await expect(accountButton).toHaveAttribute('aria-expanded', 'true');
+		await option(choice).click();
+		await expect(accountButton).toHaveAttribute('aria-expanded', 'false');
+		await expect(radio(name)).toBeChecked();
+		await expect(icon(choice)).toHaveCSS('outline-style', 'none');
+	}
+
+	// Keyboard use brings the ring back, also after focus left the switch.
+	await radio('System').focus();
+	await page.keyboard.press('ArrowLeft');
+	await expect(radio('Dark')).toBeFocused();
+	await expect(icon('dark')).toHaveCSS('outline-style', 'solid');
+	await option('light').click();
+	await expect(icon('light')).toHaveCSS('outline-style', 'none');
+	await accountButton.focus();
+	await radio('Light').focus();
+	await expect(icon('light')).toHaveCSS('outline-style', 'solid');
+});
+
 test('narrow top bars offer Appearance as menu radios in the account menu', async ({ authenticated }) => {
 	const { page, appearanceUpdates } = authenticated;
 	await authenticated.open({ appearance: 'light' });
