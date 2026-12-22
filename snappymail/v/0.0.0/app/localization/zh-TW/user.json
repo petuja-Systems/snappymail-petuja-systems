@@ -95,6 +95,7 @@
 		"KEYWORD": "標記"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "僅顯示有未讀郵件的資料夾",
 		"BUTTON_COMPOSE": "撰寫",
 		"BUTTON_NEW_MESSAGE": "新郵件",
 		"INBOX_NAME": "收件匣",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "下載全部附件",
 		"EMPTY_LIST": "空的清單。",
 		"EMPTY_SEARCH_LIST": "沒有郵件符合您的搜尋。",
+		"EMPTY_UNSEEN_LIST": "沒有未讀郵件。",
 		"SEARCH_RESULT_FOR": "搜尋「%SEARCH%」的結果",
 		"BACK_TO_MESSAGE_LIST": "返回郵件清單",
 		"PUT_MESSAGE_HERE": "將郵件放置在這裡以在清單中檢視",

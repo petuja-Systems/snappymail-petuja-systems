@@ -95,6 +95,7 @@
 		"KEYWORD": "Tag"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "Solo carpetas con no leídos",
 		"BUTTON_COMPOSE": "Redactar",
 		"BUTTON_NEW_MESSAGE": "Nuevo mensaje",
 		"INBOX_NAME": "Bandeja de Entrada",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "Descargar todos los adjuntos",
 		"EMPTY_LIST": "No hay mensajes.",
 		"EMPTY_SEARCH_LIST": "La búsqueda no ha producido resultados.",
+		"EMPTY_UNSEEN_LIST": "No hay mensajes no leídos.",
 		"SEARCH_RESULT_FOR": "Resultados de búsqueda para \"%SEARCH%\"",
 		"BACK_TO_MESSAGE_LIST": "volver a la lista de mensajes",
 		"PUT_MESSAGE_HERE": "Arrastre su mensaje aquí para verlo en la lista",

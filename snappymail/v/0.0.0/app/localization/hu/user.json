@@ -95,6 +95,7 @@
 		"KEYWORD": "Tag"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "Csak olvasatlant tartalmazó mappák",
 		"BUTTON_COMPOSE": "Levélírás",
 		"BUTTON_NEW_MESSAGE": "Új üzenet",
 		"INBOX_NAME": "Beérkező levelek",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "Download all attachments",
 		"EMPTY_LIST": "Lista üres.",
 		"EMPTY_SEARCH_LIST": "Nincs a keresésnek megfelelő levél.",
+		"EMPTY_UNSEEN_LIST": "Nincs olvasatlan üzenet.",
 		"SEARCH_RESULT_FOR": "Keresési eredmények ehhez: \"%SEARCH%\"",
 		"BACK_TO_MESSAGE_LIST": "vissza az üzenetlistához",
 		"PUT_MESSAGE_HERE": "Húzz ide egy üzenetet, hogy megjelenjen a listában",

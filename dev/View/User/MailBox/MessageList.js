@@ -131,7 +131,7 @@ export class MailMessageList extends AbstractViewRight {
 			sortSupported: () => FolderUserStore.hasCapability('SORT') && !MessagelistUserStore.threadUid(),
 
 			messageListSearchDesc: () => {
-				const value = MessagelistUserStore().search;
+				const value = MessagelistUserStore().search && MessagelistUserStore.searchText();
 				return value ? i18n('MESSAGE_LIST/SEARCH_RESULT_FOR', { SEARCH: value }) : ''
 			},
 
@@ -146,7 +146,7 @@ export class MailMessageList extends AbstractViewRight {
 			},
 
 			inputSearch: {
-				read: MessagelistUserStore.mainSearch,
+				read: MessagelistUserStore.searchText,
 				write: value => sLastSearchValue = value
 			},
 
@@ -357,7 +357,8 @@ export class MailMessageList extends AbstractViewRight {
 
 	clearListIsVisible() {
 		return (
-			!this.messageListSearchDesc()
+			!MessagelistUserStore.listSearch()
+		 && !MessagelistUserStore().search
 		 && !MessagelistUserStore.error()
 		 && !MessagelistUserStore.endThreadUid()
 		 && MessagelistUserStore().length
@@ -481,8 +482,14 @@ export class MailMessageList extends AbstractViewRight {
 		showMessageComposer();
 	}
 
+	toggleUnseen() {
+		MessagelistUserStore.searchFor(MessagelistUserStore.searchText(), !MessagelistUserStore.unseenOnly());
+	}
+
+	// Leaves the unread filter as it is
 	cancelSearch() {
-		MessagelistUserStore.mainSearch('');
+		sLastSearchValue = '';
+		MessagelistUserStore.searchFor('', MessagelistUserStore.unseenOnly());
 		this.focusSearch(false);
 	}
 
@@ -600,7 +607,8 @@ export class MailMessageList extends AbstractViewRight {
 		 && !MessagelistUserStore().length
 		 && !MessagelistUserStore.isLoading()
 		 && !MessagelistUserStore.error()) {
-			 return i18n('MESSAGE_LIST/EMPTY_' + (MessagelistUserStore.listSearch() ? 'SEARCH_' : '') + 'LIST');
+			return i18n('MESSAGE_LIST/EMPTY_' + (MessagelistUserStore.searchText() ? 'SEARCH_'
+				: MessagelistUserStore.unseenOnly() ? 'UNSEEN_' : '') + 'LIST');
 		}
 		return '';
 	}
@@ -709,7 +717,7 @@ export class MailMessageList extends AbstractViewRight {
 
 		addShortcut('enter,open', '', ScopeMessageList, () => {
 			if (doc.activeElement?.matches('.inputSearch')) {
-				MessagelistUserStore.mainSearch(sLastSearchValue);
+				MessagelistUserStore.searchFor(sLastSearchValue, MessagelistUserStore.unseenOnly());
 				return false;
 			}
 			if (formFieldFocused()) {
@@ -816,6 +824,9 @@ export class MailMessageList extends AbstractViewRight {
 			} else if (MessagelistUserStore.endThreadUid()) {
 				this.cancelThreadUid();
 				return false;
+			} else if (MessagelistUserStore.unseenOnly()) {
+				this.toggleUnseen();
+				return false;
 			}
 		});
 
@@ -848,7 +859,7 @@ export class MailMessageList extends AbstractViewRight {
 	}
 
 	groupSearch(group) {
-		group.search && MessagelistUserStore.mainSearch(group.search);
+		group.search && MessagelistUserStore.searchFor(group.search, MessagelistUserStore.unseenOnly());
 	}
 
 	groupCheck(group) {

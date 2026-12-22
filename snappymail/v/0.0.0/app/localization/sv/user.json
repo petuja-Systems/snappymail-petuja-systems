@@ -95,6 +95,7 @@
 		"KEYWORD": "Tag"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "Endast mappar med olästa",
 		"BUTTON_COMPOSE": "Skriv nytt",
 		"BUTTON_NEW_MESSAGE": "Nytt meddelande",
 		"INBOX_NAME": "Inkorg",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "Download all attachments",
 		"EMPTY_LIST": "Tom lista",
 		"EMPTY_SEARCH_LIST": "Inga meddelanden matchar din sökning.",
+		"EMPTY_UNSEEN_LIST": "Inga olästa meddelanden",
 		"SEARCH_RESULT_FOR": "Sök resultat för \"%SEARCH%\"",
 		"BACK_TO_MESSAGE_LIST": "Tillbaka till meddelanden",
 		"PUT_MESSAGE_HERE": "Släpp meddelandet för att se det i listan",

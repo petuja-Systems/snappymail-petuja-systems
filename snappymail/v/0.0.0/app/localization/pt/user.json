@@ -95,6 +95,7 @@
 		"KEYWORD": "Marcador"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "Só pastas com não lidas",
 		"BUTTON_COMPOSE": "Escrever",
 		"BUTTON_NEW_MESSAGE": "Nova mensagem",
 		"INBOX_NAME": "Caixa de entrada",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "Descarregar todos os anexos",
 		"EMPTY_LIST": "Lista vazia.",
 		"EMPTY_SEARCH_LIST": "Nenhuma mensagem corresponde à sua pesquisa.",
+		"EMPTY_UNSEEN_LIST": "Nenhuma mensagem não lida.",
 		"SEARCH_RESULT_FOR": "Resultados da pesquisa para \"%SEARCH%\"",
 		"BACK_TO_MESSAGE_LIST": "voltar à lista de mensagens",
 		"PUT_MESSAGE_HERE": "Coloque a mensagem aqui para vê-la na lista",

@@ -95,6 +95,51 @@
 		padding-right: 8px;
 	}
 
+	.btn.buttonUnseen {
+		margin-inline-start: 6px;
+
+		// No ring after a click: the button keeps the focus and shows its state itself
+		&:focus:not(:focus-visible) {
+			outline: 0;
+		}
+
+		&.is-active {
+			background: var(--appearance-link, var(--link-color, #369));
+			border-color: var(--appearance-link, var(--link-color, #369));
+			color: var(--appearance-surface, #fff);
+			text-shadow: none;
+		}
+
+		// Open envelope: all messages. Closed envelope: only unread ones.
+		position: relative;
+
+		.envelope-open,
+		.envelope-closed {
+			display: inline-flex;
+			transform-origin: 50% 80%;
+		}
+
+		.envelope-closed {
+			inset: 0;
+			align-items: center;
+			justify-content: center;
+			position: absolute;
+		}
+
+		&:not(.is-active) .envelope-closed,
+		&.is-active .envelope-open {
+			opacity: 0;
+			transform: scaleY(0.6);
+		}
+
+		@media (prefers-reduced-motion: no-preference) {
+			.envelope-open,
+			.envelope-closed {
+				transition: opacity 0.18s ease-out, transform 0.18s ease-out;
+			}
+		}
+	}
+
 	.second-toolbar {
 		display: flex;
 		flex-shrink: 0;

@@ -95,6 +95,7 @@
 		"KEYWORD": "Tag"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "Only folders with unread",
 		"BUTTON_COMPOSE": "Compose",
 		"BUTTON_NEW_MESSAGE": "New message",
 		"INBOX_NAME": "Inbox",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "Download all attachments",
 		"EMPTY_LIST": "Empty list.",
 		"EMPTY_SEARCH_LIST": "No messages matched your search.",
+		"EMPTY_UNSEEN_LIST": "No unread messages.",
 		"SEARCH_RESULT_FOR": "Search results for \"%SEARCH%\"",
 		"BACK_TO_MESSAGE_LIST": "back to message list",
 		"PUT_MESSAGE_HERE": "Drop message here to view it in the list",

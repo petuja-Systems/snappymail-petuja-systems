@@ -95,6 +95,7 @@
 		"KEYWORD": "Ключавое слова"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "Толькі каталогі з непрачытанымі",
 		"BUTTON_COMPOSE": "Напісаць",
 		"BUTTON_NEW_MESSAGE": "Новае паведамленне",
 		"INBOX_NAME": "Уваходзячыя",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "Спампаваць усе ўкладанні",
 		"EMPTY_LIST": "У каталогу няма лістоў.",
 		"EMPTY_SEARCH_LIST": "Лісты ня знойдзены.",
+		"EMPTY_UNSEEN_LIST": "Няма непрачытаных лістоў.",
 		"SEARCH_RESULT_FOR": "Вынік пошука \"%SEARCH%\"",
 		"BACK_TO_MESSAGE_LIST": "Вярнуцца да спісу лістоў",
 		"PUT_MESSAGE_HERE": "Кіньце паведамленне сюды, каб праглядзець яго ў спісе",

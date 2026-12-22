@@ -95,6 +95,7 @@
 		"KEYWORD": "Tag"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "Samo mape z neprebranimi",
 		"BUTTON_COMPOSE": "Sestavi",
 		"BUTTON_NEW_MESSAGE": "Novo sporočilo",
 		"INBOX_NAME": "Prejeto",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "Download all attachments",
 		"EMPTY_LIST": "Prazen seznam.",
 		"EMPTY_SEARCH_LIST": "Brez ujemanj.",
+		"EMPTY_UNSEEN_LIST": "Ni neprebranih sporočil.",
 		"SEARCH_RESULT_FOR": "Ujemanja za \"%SEARCH%\"",
 		"BACK_TO_MESSAGE_LIST": "nazaj na seznam sporočil",
 		"PUT_MESSAGE_HERE": "Spustite sporočilo tu za ogled na seznamu",

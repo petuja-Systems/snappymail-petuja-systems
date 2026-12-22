@@ -95,6 +95,7 @@
 		"KEYWORD": "Tag"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "فقط پوشه‌های دارای نخوانده",
 		"BUTTON_COMPOSE": "ایجاد",
 		"BUTTON_NEW_MESSAGE": "پیام جدید",
 		"INBOX_NAME": "صندوق ورودی",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "Download all attachments",
 		"EMPTY_LIST": "فهرست خالی",
 		"EMPTY_SEARCH_LIST": "پیامی مطابق جستجوی شما پیدا نشد",
+		"EMPTY_UNSEEN_LIST": "پیام نخوانده‌ای وجود ندارد",
 		"SEARCH_RESULT_FOR": "نتایج جستجو مطابق \"%SEARCH%\"",
 		"BACK_TO_MESSAGE_LIST": "برگشت به لیست پیام‌ها",
 		"PUT_MESSAGE_HERE": "برای دیدن پیام در این لیست آن را به اینجا بکشید",

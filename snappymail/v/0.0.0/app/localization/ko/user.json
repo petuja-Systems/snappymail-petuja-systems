@@ -95,6 +95,7 @@
 		"KEYWORD": "Tag"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "읽지 않은 메시지가 있는 폴더만",
 		"BUTTON_COMPOSE": "메일 쓰기",
 		"BUTTON_NEW_MESSAGE": "새 메시지",
 		"INBOX_NAME": "받은 편지함",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "Download all attachments",
 		"EMPTY_LIST": "목록이 비어있습니다.",
 		"EMPTY_SEARCH_LIST": "검색 조건에 맞는 결과가 없습니다..",
+		"EMPTY_UNSEEN_LIST": "읽지 않은 메시지가 없습니다.",
 		"SEARCH_RESULT_FOR": "\"%SEARCH%\"에 대한 검색 결과",
 		"BACK_TO_MESSAGE_LIST": "메시지 목록으로 돌아가기",
 		"PUT_MESSAGE_HERE": "목록에 표시할 메시지를 여기로 끌어다 놓으세요.",

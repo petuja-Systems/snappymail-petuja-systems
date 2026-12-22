@@ -95,6 +95,7 @@
 		"KEYWORD": "Tag"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "Solo cartelle con non letti",
 		"BUTTON_COMPOSE": "Scrivi messaggio",
 		"BUTTON_NEW_MESSAGE": "Nuovo messaggio",
 		"INBOX_NAME": "Posta in arrivo",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "Scarica tutti allegati",
 		"EMPTY_LIST": "Lista vuota",
 		"EMPTY_SEARCH_LIST": "Nessun messaggio corrisponde alla tua ricerca",
+		"EMPTY_UNSEEN_LIST": "Nessun messaggio non letto",
 		"SEARCH_RESULT_FOR": "Risultati di ricerca per \"%SEARCH%\"",
 		"BACK_TO_MESSAGE_LIST": "ritorna alla lista dei messaggi",
 		"PUT_MESSAGE_HERE": "Trascina il messaggio qui per vederlo nella lista",

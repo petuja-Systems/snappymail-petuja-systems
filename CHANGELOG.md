@@ -6,6 +6,21 @@ own product versioning independently from the underlying SnappyMail engine.
 The historical SnappyMail changelog is retained below for upstream provenance
 and technical context.
 
+## petuja.email 1.5.0 — 2026-12-22
+
+Based on SnappyMail 2.38.2.
+
+### Added
+
+- An envelope button next to the search shows only unread messages with one
+  click. It can be combined with a search; clearing the search text keeps the
+  filter on.
+
+### Changed
+
+- The checkbox below the folder list now says that it shows only folders with
+  unread messages.
+
 ## petuja.email 1.4.3 — 2026-12-22
 
 Based on SnappyMail 2.38.2.

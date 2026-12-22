@@ -95,6 +95,7 @@
 		"KEYWORD": "Tag"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "Aðeins möppur með ólesnu",
 		"BUTTON_COMPOSE": "Semja",
 		"BUTTON_NEW_MESSAGE": "Ný skilaboð",
 		"INBOX_NAME": "Innhólf",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "Download all attachments",
 		"EMPTY_LIST": "Tómur listi.",
 		"EMPTY_SEARCH_LIST": "Engin skilaboð stemmdu við leitina þína.",
+		"EMPTY_UNSEEN_LIST": "Engin ólesin skilaboð.",
 		"SEARCH_RESULT_FOR": "Leitarniðurstöður fyrir \"%SEARCH%\"",
 		"BACK_TO_MESSAGE_LIST": "til baka í skilaboðalista",
 		"PUT_MESSAGE_HERE": "Slepptu skilaboðum hér til að skoða það í listanum",

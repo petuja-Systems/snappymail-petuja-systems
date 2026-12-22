@@ -461,6 +461,56 @@ test('message list read-state menu icons stay local and actions remain keyboard 
 	await expect(trigger).toBeFocused();
 });
 
+test('unread filter toggles with one click, keeps the search text and leaves no focus ring', async ({ authenticated }) => {
+	const { page, searches } = authenticated;
+	await authenticated.open({ language: 'de' });
+	const list = page.locator('#V-MailMessageList'),
+		filter = list.getByRole('button', { name: 'Ungelesen', exact: true }),
+		search = list.locator('.inputSearch'),
+		empty = list.locator('.listEmptyMessage'),
+		expectSearch = async value => {
+			await expect.poll(() => searches.at(-1)).toBe(value);
+			await expect(list.locator('.listEmptyMessage')).toBeVisible();
+		};
+	await expect(filter).toHaveAttribute('aria-pressed', 'false');
+	await expect(filter.locator('.envelope-open')).toHaveCSS('opacity', '1');
+	await expect(filter.locator('.envelope-closed')).toHaveCSS('opacity', '0');
+	await expect(empty).toHaveText('Liste ist leer');
+
+	await filter.click();
+	await expect(filter.locator('.envelope-open')).toHaveCSS('opacity', '0');
+	await expect(filter.locator('.envelope-closed')).toHaveCSS('opacity', '1');
+	await expectSearch('unseen');
+	await expect(filter).toHaveAttribute('aria-pressed', 'true');
+	await expect(empty).toHaveText('Keine ungelesenen Nachrichten');
+	await expect(search).toHaveValue('');
+	await expect(list.locator('.listSearchDesc')).toBeHidden();
+	await expect(filter).toHaveCSS('outline-style', 'none');
+	expect(await minimumTextContrast(filter)).toBeGreaterThanOrEqual(4.5);
+
+	await search.fill('A&B Rechnung');
+	await search.press('Enter');
+	await expectSearch('A&B Rechnung&unseen');
+	await expect(search).toHaveValue('A&B Rechnung');
+	await expect(list.locator('.listSearchDesc')).toHaveText('Suchergebnisse für "A&B Rechnung"');
+	await expect(empty).toHaveText('Keine Treffer für Ihre Suche');
+
+	await filter.click();
+	await expectSearch('A&B Rechnung');
+	await expect(filter).toHaveAttribute('aria-pressed', 'false');
+	await filter.click();
+	await expectSearch('A&B Rechnung&unseen');
+	await list.locator('.closeSearch').click();
+	await expectSearch('unseen');
+	await expect(filter).toHaveAttribute('aria-pressed', 'true');
+
+	await filter.focus();
+	await page.keyboard.press('Space');
+	await expectSearch('');
+	await expect(filter).toHaveAttribute('aria-pressed', 'false');
+	await expect(empty).toHaveText('Liste ist leer');
+});
+
 test('contacts create, display, and delete using only the synthetic in-memory service', async ({ authenticated }) => {
 	const { page, actions } = authenticated;
 	await authenticated.open();

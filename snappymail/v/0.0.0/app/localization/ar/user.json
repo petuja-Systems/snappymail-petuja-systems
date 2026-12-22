@@ -95,6 +95,7 @@
 		"KEYWORD": "Tag"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "المجلدات التي بها رسائل غير مقروءة فقط",
 		"BUTTON_COMPOSE": "إنشاء",
 		"BUTTON_NEW_MESSAGE": "New message",
 		"INBOX_NAME": "البريد الوارد",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "Download all attachments",
 		"EMPTY_LIST": "إفراغ القائمة",
 		"EMPTY_SEARCH_LIST": "ليست هناك أية رسائل تطابق بحثك.",
+		"EMPTY_UNSEEN_LIST": "لا توجد رسائل غير مقروءة",
 		"SEARCH_RESULT_FOR": "نتيجة البحث لـ \"%SEARCH%\"",
 		"BACK_TO_MESSAGE_LIST": "العودة الى قائمة الرسائل",
 		"PUT_MESSAGE_HERE": "حرك الرسالة الى هنا.. لكي تراها في قائمة الرسائل",

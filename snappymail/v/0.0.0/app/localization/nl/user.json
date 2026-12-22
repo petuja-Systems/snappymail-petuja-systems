@@ -95,6 +95,7 @@
 		"KEYWORD": "Label"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "Alleen mappen met ongelezen",
 		"BUTTON_COMPOSE": "Nieuw bericht",
 		"BUTTON_NEW_MESSAGE": "Nieuw bericht",
 		"INBOX_NAME": "Postvak IN",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "Download alle bijlagen",
 		"EMPTY_LIST": "Geen berichten",
 		"EMPTY_SEARCH_LIST": "Geen items gevonden",
+		"EMPTY_UNSEEN_LIST": "Geen ongelezen berichten",
 		"SEARCH_RESULT_FOR": "Zoekresultaten voor \"%SEARCH%\"",
 		"BACK_TO_MESSAGE_LIST": "terug naar berichtenlijst",
 		"PUT_MESSAGE_HERE": "Sleep bericht hier om ze te bekijken in de lijst",

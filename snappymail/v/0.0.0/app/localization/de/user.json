@@ -95,6 +95,7 @@
 		"KEYWORD": "Schlagwort"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "Nur Ordner mit Ungelesenen",
 		"BUTTON_COMPOSE": "Erstellen",
 		"BUTTON_NEW_MESSAGE": "Neue Nachricht",
 		"INBOX_NAME": "Posteingang",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "Alle Anhänge herunterladen",
 		"EMPTY_LIST": "Liste ist leer",
 		"EMPTY_SEARCH_LIST": "Keine Treffer für Ihre Suche",
+		"EMPTY_UNSEEN_LIST": "Keine ungelesenen Nachrichten",
 		"SEARCH_RESULT_FOR": "Suchergebnisse für \"%SEARCH%\"",
 		"BACK_TO_MESSAGE_LIST": "Zurück zur Nachrichtenliste",
 		"PUT_MESSAGE_HERE": "Ziehen Sie die Nachricht hierhin, um sie in der Liste anzuzeigen.",

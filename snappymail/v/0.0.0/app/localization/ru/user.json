@@ -95,6 +95,7 @@
 		"KEYWORD": "Ключевое слово"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "Только папки с непрочитанными",
 		"BUTTON_COMPOSE": "Написать",
 		"BUTTON_NEW_MESSAGE": "Новое сообщение",
 		"INBOX_NAME": "Входящие",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "Скачать все вложения",
 		"EMPTY_LIST": "В папке нет писем.",
 		"EMPTY_SEARCH_LIST": "Письма не найдены.",
+		"EMPTY_UNSEEN_LIST": "Нет непрочитанных писем.",
 		"SEARCH_RESULT_FOR": "Результат поиска \"%SEARCH%\"",
 		"BACK_TO_MESSAGE_LIST": "Вернуться к списку писем",
 		"PUT_MESSAGE_HERE": "Киньте сообщение сюда, чтобы посмотреть его в списке",

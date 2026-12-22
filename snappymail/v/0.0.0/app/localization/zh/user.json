@@ -95,6 +95,7 @@
 		"KEYWORD": "标签"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "仅显示有未读邮件的文件夹",
 		"BUTTON_COMPOSE": "写邮件",
 		"BUTTON_NEW_MESSAGE": "新邮件",
 		"INBOX_NAME": "收件箱",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "下载所有附件",
 		"EMPTY_LIST": "空列表。",
 		"EMPTY_SEARCH_LIST": "未找到您搜索的消息。",
+		"EMPTY_UNSEEN_LIST": "没有未读邮件。",
 		"SEARCH_RESULT_FOR": "搜索 \"%SEARCH%\" 的结果",
 		"BACK_TO_MESSAGE_LIST": "回到信息列表",
 		"PUT_MESSAGE_HERE": "在这里查看邮件",

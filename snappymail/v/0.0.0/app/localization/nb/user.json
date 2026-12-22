@@ -95,6 +95,7 @@
 		"KEYWORD": "Tag"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "Bare mapper med uleste",
 		"BUTTON_COMPOSE": "Skriv",
 		"BUTTON_NEW_MESSAGE": "Ny melding",
 		"INBOX_NAME": "Innboks",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "Download all attachments",
 		"EMPTY_LIST": "Tom liste",
 		"EMPTY_SEARCH_LIST": "Søket ga ingen treff.",
+		"EMPTY_UNSEEN_LIST": "Ingen uleste meldinger",
 		"SEARCH_RESULT_FOR": "Søketreff for «%SEARCH%»",
 		"BACK_TO_MESSAGE_LIST": "tilbake til meldingsliste",
 		"PUT_MESSAGE_HERE": "Dra en melding hit for å vise den i lista",

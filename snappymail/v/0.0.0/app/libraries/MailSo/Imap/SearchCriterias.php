@@ -154,6 +154,14 @@ class SearchCriterias
 		$aCriteriasResult = array();
 
 		$sSearch = \trim($sSearch);
+
+		// The unread filter can follow any search, also plain text: 'invoice&unseen'
+		$bUnseen = \str_ends_with(\strtolower($sSearch), '&unseen');
+		if ($bUnseen) {
+			$sSearch = \rtrim(\substr($sSearch, 0, -7));
+			$bUseCache = false;
+		}
+
 		if (\strlen($sSearch)) {
 			$aLines = \preg_match('/^('.static::RegEx.'):/i', $sSearch)
 				? static::parseSearchString($sSearch)
@@ -346,6 +354,10 @@ class SearchCriterias
 					}
 				}
 			}
+		}
+
+		if ($bUnseen && !\in_array('UNSEEN', $aCriteriasResult)) {
+			$aCriteriasResult[] = 'UNSEEN';
 		}
 
 		if (0 < $iTimeFilter) {

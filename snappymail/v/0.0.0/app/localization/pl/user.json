@@ -95,6 +95,7 @@
 		"KEYWORD": "Tag"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "Tylko foldery z nieprzeczytanymi",
 		"BUTTON_COMPOSE": "Utwórz",
 		"BUTTON_NEW_MESSAGE": "Nowa wiadomość",
 		"INBOX_NAME": "Odebrane",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "Pobierz wszystkie załączniki",
 		"EMPTY_LIST": "Brak wiadomości.",
 		"EMPTY_SEARCH_LIST": "Brak wiadomości spełniających kryteria wyszukiwania.",
+		"EMPTY_UNSEEN_LIST": "Brak nieprzeczytanych wiadomości.",
 		"SEARCH_RESULT_FOR": "Wyniki wyszukiwania dla \"%SEARCH%\"",
 		"BACK_TO_MESSAGE_LIST": "powrót do listy wiadomości",
 		"PUT_MESSAGE_HERE": "Upuść wiadomość tutaj, aby zobaczyć ją na liście",

@@ -95,6 +95,7 @@
 		"KEYWORD": "Étiquette"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "Dossiers avec non lus uniquement",
 		"BUTTON_COMPOSE": "Nouveau message",
 		"BUTTON_NEW_MESSAGE": "Nouveau message",
 		"INBOX_NAME": "Boîte de réception",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "Télécharger tous les fichiers",
 		"EMPTY_LIST": "Liste vide.",
 		"EMPTY_SEARCH_LIST": "Aucun message ne correspond à votre recherche.",
+		"EMPTY_UNSEEN_LIST": "Aucun message non lu.",
 		"SEARCH_RESULT_FOR": "Résultats de recherche pour \"%SEARCH%\"",
 		"BACK_TO_MESSAGE_LIST": "Retour à la liste des messages",
 		"PUT_MESSAGE_HERE": "Glisser un message ici pour l'afficher dans la liste",

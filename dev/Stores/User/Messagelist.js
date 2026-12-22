@@ -42,6 +42,8 @@ const
 		hasher.replaceHash(hash);
 		rl.route.on();
 	},
+	// The unread filter is part of the search string, on its own or next to other criteria.
+	unseenFilter = /^unseen(?:&|$)|&unseen(?=&|$)/i,
 	disableAutoSelect = ko.observable(false).extend({ falseTimeout: 500 });
 
 export const MessagelistUserStore = ko.observableArray().extend({ debounce: 0 });
@@ -105,6 +107,11 @@ addComputablesTo(MessagelistUserStore, {
 		)
 	},
 
+	unseenOnly: () => unseenFilter.test(MessagelistUserStore.listSearch()),
+
+	// What the user searches for, without the unread filter
+	searchText: () => MessagelistUserStore.listSearch().replace(unseenFilter, ''),
+
 	listCheckedOrSelected: () => {
 		const
 			selectedMessage = MessagelistUserStore.selectedMessage(),
@@ -124,6 +131,15 @@ addComputablesTo(MessagelistUserStore, {
 		return result;
 	}
 });
+
+/**
+ * @param {string} text
+ * @param {boolean} unseenOnly
+ */
+MessagelistUserStore.searchFor = (text, unseenOnly) => {
+	text = text.trim().replace(unseenFilter, '');
+	MessagelistUserStore.mainSearch(unseenOnly ? (text ? text + '&' : '') + 'unseen' : text);
+};
 
 MessagelistUserStore.listChecked = koComputable(
 	() => MessagelistUserStore.filter(isChecked)

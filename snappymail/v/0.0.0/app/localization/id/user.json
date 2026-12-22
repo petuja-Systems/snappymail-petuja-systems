@@ -95,6 +95,7 @@
 		"KEYWORD": "Tag"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "Hanya folder dengan pesan belum dibaca",
 		"BUTTON_COMPOSE": "Tulis baru",
 		"BUTTON_NEW_MESSAGE": "Pesan Baru",
 		"INBOX_NAME": "Kotak Masuk",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "Download all attachments",
 		"EMPTY_LIST": "Daftar kosong",
 		"EMPTY_SEARCH_LIST": "Tidak ada pesan yang sesuai dengan pencarian",
+		"EMPTY_UNSEEN_LIST": "Tidak ada pesan yang belum dibaca",
 		"SEARCH_RESULT_FOR": "Hasil pencarian untuk \"%SEARCH%\"",
 		"BACK_TO_MESSAGE_LIST": "Kembali ke daftar pesan",
 		"PUT_MESSAGE_HERE": "Taruh pesan di sini untuk melihatnya dalam daftar",

@@ -95,6 +95,7 @@
 		"KEYWORD": "Tag"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "Tik katalogai su neskaitytais",
 		"BUTTON_COMPOSE": "Sukurti",
 		"BUTTON_NEW_MESSAGE": "Rašyti naują",
 		"INBOX_NAME": "Gautieji",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "Download all attachments",
 		"EMPTY_LIST": "Tuščias sąrašas.",
 		"EMPTY_SEARCH_LIST": "Nėra pranešimų, atitinkančių jūsų paiešką.",
+		"EMPTY_UNSEEN_LIST": "Neskaitytų laiškų nėra.",
 		"SEARCH_RESULT_FOR": "Ieškoti \"%SEARCH%\" rezultatuose",
 		"BACK_TO_MESSAGE_LIST": "grįžti į sąrašą",
 		"PUT_MESSAGE_HERE": "Įkelkite žinutę čia, kad matytumėte ją sąraše",

@@ -77,7 +77,7 @@ function firefoxNavigationErrorDelta(error, browserName) {
 
 export const test = base.extend({
 	authenticated: async ({ page, browserName }, use, testInfo) => {
-		const consoleErrors = [], unexpectedRequests = [], unexpectedActions = [], actions = [], settingUpdates = [], appearanceUpdates = [];
+		const consoleErrors = [], unexpectedRequests = [], unexpectedActions = [], actions = [], searches = [], settingUpdates = [], appearanceUpdates = [];
 		const mainFrameNavigations = [];
 		let appData, contacts, identities, failNextContacts = false, twoFactorState = 'missing';
 		page.on('framenavigated', frame => {
@@ -114,6 +114,7 @@ export const test = base.extend({
 		const fixture = {
 			page,
 			actions,
+			searches,
 			settingUpdates,
 			appearanceUpdates,
 			async open({ forcedTwoFactor = false, initialContacts = [], additionalIdentities = [], language = 'en', checkMailInterval = 60, minRefreshInterval = 5, appearance = 'light', contactsAllowed = true, capabilities = {}, title = 'petuja.email' } = {}) {
@@ -134,8 +135,14 @@ export const test = base.extend({
 						return route.fulfill({ json: appData });
 					}
 					if ('/' === url.pathname && url.search.startsWith('?/Json')) {
-						const data = request.postDataJSON(), action = data.Action;
+						// Message lists with a known ETag are requested by GET with encoded parameters
+						const listQuery = /^\?\/Json\/.*\/MessageList\/.*\/([\w-]+)$/.exec(decodeURIComponent(url.search)),
+							data = listQuery
+								? { Action: 'MessageList', ...JSON.parse(Buffer.from(listQuery[1], 'base64url').toString()) }
+								: request.postDataJSON(),
+							action = data.Action;
 						actions.push(action);
+						if ('MessageList' === action) searches.push(data.search);
 						if ('SettingsUpdate' === action && Object.hasOwn(data, 'CheckMailInterval')) {
 							settingUpdates.push(data.CheckMailInterval);
 							appData.CheckMailInterval = data.CheckMailInterval;
@@ -162,7 +169,7 @@ export const test = base.extend({
 							case 'MessageList': result = {
 								'@Object': 'Collection/MessageCollection', '@Collection': [], totalEmails: 0,
 								totalThreads: null, threadUid: 0, newMessages: [], offset: 0,
-								limit: 25, search: '', sort: '', limited: false,
+								limit: 25, search: data.search || '', sort: '', limited: false,
 								folder: { name: 'INBOX', uidNext: 1, etag: 'synthetic-inbox' }
 							}; break;
 							case 'SMimeGetCertificates': result = []; break;

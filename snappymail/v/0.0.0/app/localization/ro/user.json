@@ -95,6 +95,7 @@
 		"KEYWORD": "Tag"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "Doar dosare cu mesaje necitite",
 		"BUTTON_COMPOSE": "Compune",
 		"BUTTON_NEW_MESSAGE": "Mesaj nou",
 		"INBOX_NAME": "Intrări",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "Download all attachments",
 		"EMPTY_LIST": "Nimic aici, deocamdată",
 		"EMPTY_SEARCH_LIST": "Nu am găsit nimic.",
+		"EMPTY_UNSEEN_LIST": "Niciun mesaj necitit",
 		"SEARCH_RESULT_FOR": "Rezultat căutare \"%SEARCH%\"",
 		"BACK_TO_MESSAGE_LIST": "înapoi la lista de mesaje",
 		"PUT_MESSAGE_HERE": "EROARE! CONTACTAȚI ADIMISTRATORUL! (trimiteți un prt.scr)",

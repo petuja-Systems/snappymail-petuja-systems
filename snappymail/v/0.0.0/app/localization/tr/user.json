@@ -95,6 +95,7 @@
 		"KEYWORD": "Tag"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "Yalnızca okunmamış içeren klasörler",
 		"BUTTON_COMPOSE": "Yaz",
 		"BUTTON_NEW_MESSAGE": "Yeni Mesaj",
 		"INBOX_NAME": "Gelen Kutusu",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "Download all attachments",
 		"EMPTY_LIST": "Herhangi Bir Sonuç Bulunamadı.",
 		"EMPTY_SEARCH_LIST": "Arama sonuçlarına uyan herhangi bir mesaj bulunamadı.",
+		"EMPTY_UNSEEN_LIST": "Okunmamış mesaj yok.",
 		"SEARCH_RESULT_FOR": "\"%SEARCH%\" için arama sonuçları",
 		"BACK_TO_MESSAGE_LIST": "mesaj listesine geri dön",
 		"PUT_MESSAGE_HERE": "Listede görüntülemek istediğiniz mesajı buraya sürükleyin.",

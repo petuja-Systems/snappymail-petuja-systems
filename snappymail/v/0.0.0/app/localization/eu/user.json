@@ -95,6 +95,7 @@
 		"KEYWORD": "Etiketa"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "Irakurri gabeak dituzten karpetak soilik",
 		"BUTTON_COMPOSE": "Idatzi",
 		"BUTTON_NEW_MESSAGE": "Mezu berria",
 		"INBOX_NAME": "Sarrera-ontzia",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "Deskargatu eranskin guztiak",
 		"EMPTY_LIST": "Hustu zerrenda.",
 		"EMPTY_SEARCH_LIST": "Zure bilaketarekin bat datorren mezurik ez.",
+		"EMPTY_UNSEEN_LIST": "Ez dago irakurri gabeko mezurik.",
 		"SEARCH_RESULT_FOR": "\"%SEARCH%\"-erako bilaketa emaitzak",
 		"BACK_TO_MESSAGE_LIST": "itzuli mezuen zerrendara",
 		"PUT_MESSAGE_HERE": "Bota mezua hemen zerrendan ikusteko",

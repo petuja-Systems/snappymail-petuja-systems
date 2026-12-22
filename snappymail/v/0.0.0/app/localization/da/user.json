@@ -95,6 +95,7 @@
 		"KEYWORD": "Tag"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "Kun mapper med ulæste",
 		"BUTTON_COMPOSE": "Forfat",
 		"BUTTON_NEW_MESSAGE": "Ny meddelelse",
 		"INBOX_NAME": "Indbakke",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "Download all attachments",
 		"EMPTY_LIST": "Ingen meddelelser.",
 		"EMPTY_SEARCH_LIST": "Ingen meddelelser passede på søgningen.",
+		"EMPTY_UNSEEN_LIST": "Ingen ulæste meddelelser.",
 		"SEARCH_RESULT_FOR": "Resultat for søgningen på \"%SEARCH%\"",
 		"BACK_TO_MESSAGE_LIST": "Tilbage til meddelelsesoversigt",
 		"PUT_MESSAGE_HERE": "Slip meddelelse her for visning i oversigten",

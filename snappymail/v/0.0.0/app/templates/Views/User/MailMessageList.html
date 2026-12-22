@@ -122,6 +122,10 @@
 		<button type="button" class="closeSearch ui-icon-only" data-bind="click: cancelSearch, visible: messageListSearchDesc()" data-ui-icon="x" data-i18n="[title]GLOBAL/CLOSE"></button>
 		</div>
 		<button type="button" class="btn buttonMoreSearch ui-icon-only" data-bind="click: advancedSearchClick" data-ui-icon="chevron-down" data-i18n="[title]SEARCH/TITLE_ADV"></button>
+		<button type="button" class="btn buttonUnseen ui-icon-only" data-bind="click: toggleUnseen, visible: !messageList.threadUid(), css: {'is-active': messageList.unseenOnly}, attr: {'aria-pressed': messageList.unseenOnly() ? 'true' : 'false'}" data-i18n="[title]MESSAGE_LIST/MENU_SELECT_UNSEEN">
+			<i class="envelope-open" data-ui-icon="mail-open" aria-hidden="true"></i>
+			<i class="envelope-closed" data-ui-icon="mail" aria-hidden="true"></i>
+		</button>
 	</div>
 	<div class="b-content" tabindex="0">
 		<button type="button" class="listThreadUidDesc" data-bind="visible: messageList.threadUid(), click: cancelThreadUid"

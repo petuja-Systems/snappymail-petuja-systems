@@ -95,6 +95,7 @@
 		"KEYWORD": "Tag"
 	},
 	"FOLDER_LIST": {
+		"UNSEEN_ONLY": "Jen složky s nepřečtenými",
 		"BUTTON_COMPOSE": "Vytvořit",
 		"BUTTON_NEW_MESSAGE": "Nová zpráva",
 		"INBOX_NAME": "Přijaté",
@@ -136,6 +137,7 @@
 		"DOWNLOAD_ALL_ATTACHMENTS": "Download all attachments",
 		"EMPTY_LIST": "Seznam je prázdný",
 		"EMPTY_SEARCH_LIST": "Vašemu vyhledávání neodpovídají žádné zprávy.",
+		"EMPTY_UNSEEN_LIST": "Žádné nepřečtené zprávy",
 		"SEARCH_RESULT_FOR": "Výsledky vyhledávání pro \"%SEARCH%\"",
 		"BACK_TO_MESSAGE_LIST": "Zpět na seznam zpráv",
 		"PUT_MESSAGE_HERE": "Přesuňte zprávu sem pro její zobrazení v seznamu",
