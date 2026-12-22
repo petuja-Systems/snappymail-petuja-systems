@@ -1022,6 +1022,42 @@ test('a supplied synthetic contacts record renders in the contacts dialog', asyn
 });
 
 for (const appearance of ['light', 'dark']) {
+	test(`dialog tabs stay readable in ${appearance} appearance`, async ({ authenticated }) => {
+		const { page } = authenticated;
+		await authenticated.open({ appearance, capabilities: { AdditionalAccounts: true, Identities: true } });
+		await expect(page.locator('html')).toHaveAttribute('data-appearance-scheme', appearance);
+
+		const checkTabs = async dialog => {
+			await expect(dialog).toBeVisible();
+			const labels = dialog.locator('.tabs > label:visible');
+			expect(await labels.count()).toBeGreaterThan(1);
+			for (const label of await labels.all()) {
+				await label.click();
+				await expect(label).toHaveCSS('opacity', '1');
+				expect(await minimumTextContrast(label)).toBeGreaterThanOrEqual(4.5);
+				// The active tab continues the dialog surface instead of using its own color.
+				await expect(label).toHaveCSS('background-color',
+					await dialog.evaluate(element => getComputedStyle(element).backgroundColor));
+			}
+		};
+
+		await page.locator('#top-system-dropdown-id').click();
+		await page.locator('#V-SystemDropDown a[data-bind*="settingsHelp"]').click();
+		const shortcuts = page.locator('#V-PopupsKeyboardShortcutsHelp');
+		await checkTabs(shortcuts);
+		await shortcuts.locator('.close').click();
+		await expect(shortcuts).toBeHidden();
+
+		await page.locator('#top-system-dropdown-id').click();
+		await page.locator('#V-SystemDropDown a[data-bind*="settingsClick"]').click();
+		await expect(page.locator('#V-Settings-General')).toBeVisible();
+		await page.evaluate(() => { location.hash = '#/settings/accounts'; });
+		await page.locator('button[data-bind*="addNewIdentity"]').click();
+		await checkTabs(page.locator('#V-PopupsIdentity'));
+	});
+}
+
+for (const appearance of ['light', 'dark']) {
 	test(`Compose tabs and window buttons stay consistent in ${appearance} appearance`, async ({ authenticated }) => {
 		const { page, actions } = authenticated;
 		await authenticated.open({ appearance });

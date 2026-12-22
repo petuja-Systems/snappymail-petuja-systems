@@ -6,6 +6,15 @@ own product versioning independently from the underlying SnappyMail engine.
 The historical SnappyMail changelog is retained below for upstream provenance
 and technical context.
 
+## petuja.email 1.4.2 — 2026-12-22
+
+Based on SnappyMail 2.38.2.
+
+### Fixed
+
+- The active tab in the identity and keyboard shortcut dialogs is readable in
+  dark appearance.
+
 ## petuja.email 1.4.1 — 2026-12-22
 
 Based on SnappyMail 2.38.2.
