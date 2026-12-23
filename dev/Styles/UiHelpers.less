@@ -65,6 +65,11 @@ button.ui-text-action {
 	vertical-align: middle;
 }
 
+// Close buttons never carry a text label.
+.close[data-ui-icon]::before {
+	margin-inline-end: 0;
+}
+
 .btn.ui-icon > .sort-field-icon::before {
 	margin-inline-end: 0.125em;
 }

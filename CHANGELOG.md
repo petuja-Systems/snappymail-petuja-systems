@@ -6,6 +6,15 @@ own product versioning independently from the underlying SnappyMail engine.
 The historical SnappyMail changelog is retained below for upstream provenance
 and technical context.
 
+## petuja.email 1.5.1 — 2026-12-23
+
+Based on SnappyMail 2.38.2.
+
+### Fixed
+
+- The close icon is centered in its button in all dialogs and alerts, and has
+  the same size and click area in every dialog.
+
 ## petuja.email 1.5.0 — 2026-12-22
 
 Based on SnappyMail 2.38.2.

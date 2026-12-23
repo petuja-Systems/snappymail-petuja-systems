@@ -202,6 +202,45 @@ test('authenticator input keeps the native mobile paste menu available', async (
 	await expect(input).toBeFocused();
 });
 
+// The icon is a pseudo element, so a real element of the same size takes its place for the measurement.
+const closeIconGeometry = button => button.evaluate(element => {
+	const icon = getComputedStyle(element, '::before'), probe = document.createElement('i'), name = element.dataset.uiIcon;
+	for (const property of ['display', 'width', 'height', 'margin', 'vertical-align']) {
+		probe.style.setProperty(property, icon.getPropertyValue(property));
+	}
+	delete element.dataset.uiIcon;
+	element.append(probe);
+	const outer = element.getBoundingClientRect(), inner = probe.getBoundingClientRect();
+	probe.remove();
+	element.dataset.uiIcon = name;
+	return {
+		x: Math.abs(outer.left + outer.width / 2 - inner.left - inner.width / 2),
+		y: Math.abs(outer.top + outer.height / 2 - inner.top - inner.height / 2),
+		width: outer.width, height: outer.height, icon: inner.width
+	};
+});
+
+test('close icons are centered in the language dialog and the login error', async ({ login }) => {
+	for (const language of ['de', 'ar']) {
+		await login.open({ language });
+		await login.page.locator('.language-button').click();
+		const close = login.page.locator('#V-PopupsLanguages > header .close');
+		await expect(close).toBeVisible();
+		await login.settle();
+		const dialog = await closeIconGeometry(close);
+		expect(dialog.x).toBeLessThanOrEqual(0.5);
+		expect(dialog.y).toBeLessThanOrEqual(0.5);
+		expect(dialog).toMatchObject({ width: 30, height: 30, icon: 16 });
+		await close.click();
+		await expect(close).toBeHidden();
+
+		await login.fail('primary');
+		const alert = await closeIconGeometry(login.page.locator('#V-Login > .alert .close'));
+		expect(alert.x).toBeLessThanOrEqual(0.5);
+		expect(alert.y).toBeLessThanOrEqual(0.5);
+	}
+});
+
 test('language icon is centered in its hover area', async ({ login }) => {
 	for (const language of ['en', 'ar']) {
 		await login.open({ language });

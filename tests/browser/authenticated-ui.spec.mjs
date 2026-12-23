@@ -1107,6 +1107,24 @@ test('a supplied synthetic contacts record renders in the contacts dialog', asyn
 	await expect(contacts.locator('.listEmptyList')).toBeHidden();
 });
 
+// The icon is a pseudo element, so a real element of the same size takes its place for the measurement.
+const closeIconGeometry = button => button.evaluate(element => {
+	const icon = getComputedStyle(element, '::before'), probe = document.createElement('i'), name = element.dataset.uiIcon;
+	for (const property of ['display', 'width', 'height', 'margin', 'vertical-align']) {
+		probe.style.setProperty(property, icon.getPropertyValue(property));
+	}
+	delete element.dataset.uiIcon;
+	element.append(probe);
+	const outer = element.getBoundingClientRect(), inner = probe.getBoundingClientRect();
+	probe.remove();
+	element.dataset.uiIcon = name;
+	return {
+		x: Math.abs(outer.left + outer.width / 2 - inner.left - inner.width / 2),
+		y: Math.abs(outer.top + outer.height / 2 - inner.top - inner.height / 2),
+		width: outer.width, height: outer.height, icon: inner.width
+	};
+});
+
 for (const appearance of ['light', 'dark']) {
 	test(`dialog tabs stay readable in ${appearance} appearance`, async ({ authenticated }) => {
 		const { page } = authenticated;
@@ -1115,6 +1133,13 @@ for (const appearance of ['light', 'dark']) {
 
 		const checkTabs = async dialog => {
 			await expect(dialog).toBeVisible();
+			// Links and buttons as close control look the same.
+			const close = await closeIconGeometry(dialog.locator('> header .close'));
+			expect(close.x).toBeLessThanOrEqual(0.5);
+			expect(close.y).toBeLessThanOrEqual(0.5);
+			expect(close.width).toBeCloseTo(30, 0);
+			expect(close.height).toBeCloseTo(30, 0);
+			expect(close.icon).toBeCloseTo(16, 0);
 			const labels = dialog.locator('.tabs > label:visible');
 			expect(await labels.count()).toBeGreaterThan(1);
 			for (const label of await labels.all()) {
