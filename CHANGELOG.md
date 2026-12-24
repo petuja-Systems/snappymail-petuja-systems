@@ -6,6 +6,37 @@ own product versioning independently from the underlying SnappyMail engine.
 The historical SnappyMail changelog is retained below for upstream provenance
 and technical context.
 
+## petuja.email 1.6.0 — 2026-12-24
+
+Based on SnappyMail 2.38.2.
+
+### Added
+
+- Email links (mailto:) on other websites open a new message with recipients,
+  CC, BCC, subject and text filled in, also if you have to sign in first.
+  Nothing is sent until you send it. If you registered petuja.email for email
+  links before, register it again in the general settings; then the content of
+  a link no longer passes through the web server.
+
+### Fixed
+
+- Opening an email link on another website no longer signs you out.
+- Subject and text of an email link keep their upper and lower case, and long
+  links are no longer cut off.
+- A message that is already open or minimized is only replaced by an email link
+  after you confirm it.
+- If sending or saving fails after you closed the message, petuja.email tells
+  you.
+- On servers whose web PHP has the pcntl extension, a connection closed by the
+  browser no longer ends the PHP process, and PHP can be stopped during a
+  request.
+
+### Security
+
+- The container image and the installation guide block direct access to all files
+  of the engine directory except static ones. Existing Nginx installations need
+  the updated rule from the installation guide.
+
 ## petuja.email 1.5.1 — 2026-12-23
 
 Based on SnappyMail 2.38.2.

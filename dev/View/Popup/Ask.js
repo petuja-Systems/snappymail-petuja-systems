@@ -54,6 +54,11 @@ export class AskPopupView extends AbstractViewPopup {
 		this.remember(true);
 		this.yesButton(i18n(btnText || 'GLOBAL/YES'));
 		this.noButton(i18n(ask ? 'GLOBAL/CANCEL' : 'GLOBAL/NO'));
+		// showModal() would focus the yes button, and a key the user is typing in another view would press it.
+		// All other dialogs need that focus at once, afterShow() is too late for keys that are typed immediately.
+		const body = this.querySelector('.modal-body');
+		body.toggleAttribute('autofocus', !focusOnShow);
+		focusOnShow ? body.removeAttribute('tabindex') : body.setAttribute('tabindex', '-1');
 		this.fYesAction = fYesFunc;
 		this.fNoAction = fNoFunc;
 		this.focusOnShow = focusOnShow

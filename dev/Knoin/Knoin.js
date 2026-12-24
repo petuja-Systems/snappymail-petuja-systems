@@ -81,7 +81,7 @@ const
 							if (vmDom.classList.contains('animate')) {
 								vm.afterShow?.();
 								fireEvent('rl-vm-visible', vm);
-							} else {
+							} else if (!vm.modalVisible()) { // Not opened again meanwhile
 								vmDom.close();
 								vm.afterHide?.();
 //								fireEvent('rl-vm-hidden', vm);
@@ -94,7 +94,7 @@ const
 							i18nToNodes(vmDom);
 							visiblePopups.add(vm);
 							vmDom.style.zIndex = 3001 + (visiblePopups.size * 2);
-							vmDom.showModal();
+							vmDom.open || vmDom.showModal();
 							if (vmDom.backdrop) {
 								vmDom.backdrop.style.zIndex = 3000 + (visiblePopups.size * 2);
 							}

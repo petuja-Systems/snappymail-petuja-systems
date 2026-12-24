@@ -1,6 +1,6 @@
 {
   "product": "petuja.email",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "snappymailVersion": "2.38.2",
   "minimumPhpVersion": "8.5.14"
 }

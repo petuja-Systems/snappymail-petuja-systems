@@ -554,7 +554,7 @@
 		"IMAGES_OPTION_ALWAYS": "Mostrar siempre",
 		"IMAGES_WHITELIST": "Lista blanca de imágenes",
 		"MESSAGE_POPUP_WINDOW": "Popup en nueva ventana en lugar de pestaña",
-		"MAILTO": "Register as 'mailto:' links handler",
+		"MAILTO": "Registrar para abrir enlaces mailto:",
 		"HTML_TO_MD": "Convert HTML to Markdown instead of plain text"
 	},
 	"SETTINGS_CONTACTS": {

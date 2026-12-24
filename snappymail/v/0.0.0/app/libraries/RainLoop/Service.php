@@ -70,6 +70,10 @@ abstract class Service
 			$sQuery = \substr($sQuery, 0, $iPos);
 		}
 		$sQuery = \trim(\trim($sQuery), ' /');
+		if ('mailto' === $sQuery) {
+			// Protocol handler of older versions: the start page, dev/boot.js takes the link from the URL
+			$sQuery = '';
+		}
 		$aSubQuery = $_GET['q'] ?? null;
 		if (\is_array($aSubQuery)) {
 			$aSubQuery = \array_map(function ($sS) {
@@ -144,7 +148,7 @@ abstract class Service
 		$sMethodName = '';
 		$sMethodExtra = '';
 		if (\count($aPaths) && !empty($aPaths[0]) && 'index' !== \strtolower($aPaths[0])) {
-			if ('mailto' !== \strtolower($aPaths[0]) && !\SnappyMail\HTTP\SecFetch::matchAnyRule($oConfig->Get('security', 'secfetch_allow', ''))) {
+			if (!\SnappyMail\HTTP\SecFetch::matchAnyRule($oConfig->Get('security', 'secfetch_allow', ''))) {
 				\MailSo\Base\Http::StatusHeader(403);
 				echo $oServiceActions->ErrorTemplates('Access Denied.',
 					"Disallowed Sec-Fetch
@@ -181,7 +185,8 @@ abstract class Service
 			if (!$bAdmin) {
 				$login = $oConfig->Get('labs', 'custom_login_link', '');
 				if ($login && !$oActions->getAccountFromToken(false)) {
-					\MailSo\Base\Http::Location($login);
+					// An own fragment, even an empty one, keeps the browser from passing on '#mailto=...'
+					\MailSo\Base\Http::Location(\str_contains($login, '#') ? $login : $login . '#');
 					return true;
 				}
 			}

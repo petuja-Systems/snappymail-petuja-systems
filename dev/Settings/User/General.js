@@ -32,7 +32,7 @@ export class UserSettingsGeneral extends AbstractViewSettings {
 	constructor() {
 		super();
 
-		this.mailto = ko.observable(!!navigator.registerProtocolHandler);
+		this.mailto = !!navigator.registerProtocolHandler;
 		this.appearance = AppearanceStore.preference;
 		this.appearanceTrigger = AppearanceStore.saveStatus;
 
@@ -212,13 +212,10 @@ export class UserSettingsGeneral extends AbstractViewSettings {
 	}
 
 	registerMailto() {
-		console.log(`mailto = ${location.protocol}//${location.host}${location.pathname}?mailto`);
 		navigator.registerProtocolHandler(
 			'mailto',
-			`${location.protocol}//${location.host}${location.pathname}?mailto&to=%s`,
+			`${location.protocol}//${location.host}${location.pathname}#mailto=%s`,
 			(SettingsGet('title') || 'SnappyMail')
 		);
-		alert(i18n('GLOBAL/DONE'));
-		this.mailto(0);
 	}
 }

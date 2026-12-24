@@ -1,7 +1,7 @@
 import { Notifications } from 'Common/Enums';
 import { MessageSetAction, ComposeType/*, FolderType*/ } from 'Common/EnumsUser';
 import { doc, createElement, elementById, dropdowns, dropdownVisibility, SettingsGet, leftPanelDisabled } from 'Common/Globals';
-import { plainToHtml } from 'Common/Html';
+import { parseMailto, safeRecipients } from 'Common/Mailto.mjs';
 import { getNotification } from 'Common/Translator';
 import { EmailCollectionModel } from 'Model/EmailCollection';
 import { MessageUserStore } from 'Stores/User/Message';
@@ -33,7 +33,7 @@ dropdownsDetectVisibility = (() =>
 
 editIdentity = Identity => showScreenPopup(IdentityPopupView, [Identity]),
 
-loadAccountsAndIdentities = () => {
+loadAccountsAndIdentities = fCallback => {
 	AccountUserStore.loading(true);
 	IdentityUserStore.loading(true);
 
@@ -59,6 +59,8 @@ loadAccountsAndIdentities = () => {
 			// https://github.com/the-djmaze/snappymail/issues/1689
 			const main = IdentityUserStore.main();
 			main && !main.exists() && setTimeout(()=>editIdentity(main), 1000);
+
+			fCallback?.();
 		}
 	});
 },
@@ -192,32 +194,20 @@ computedPaginatorHelper = (koCurrentPage, koPageCount) => {
 
 /**
  * @param {string} mailToUrl
+ * @param {boolean=} external = false The link comes from outside the application
  * @returns {boolean}
  */
-mailToHelper = mailToUrl => {
-	if ('mailto:' === mailToUrl?.slice(0, 7).toLowerCase()) {
-		mailToUrl = mailToUrl.slice(7).split('?');
-
-		const
-			email = decodeURIComponent(mailToUrl[0]),
-			params = new URLSearchParams(mailToUrl[1]),
-			to = params.get('to'),
-			toEmailModel = value => EmailCollectionModel.fromString(value);
-
-		showMessageComposer([
-			ComposeType.Empty,
-			null,
-			toEmailModel(to ? email + ',' + to : email),
-			toEmailModel(params.get('cc')),
-			toEmailModel(params.get('bcc')),
-			params.get('subject'),
-			plainToHtml(params.get('body') || '')
-		]);
-
-		return true;
-	}
-
-	return false;
+mailToHelper = (mailToUrl, external) => {
+	const mail = parseMailto(mailToUrl);
+	mail && showMessageComposer([
+		ComposeType.Empty,
+		null,
+		...[mail.to, mail.cc, mail.bcc].map(value => safeRecipients(EmailCollectionModel.fromString(value), external)),
+		// null adds the addresses to a minimized draft, only plain address links inside a message do that
+		external || mail.cc || mail.bcc || mail.subject || mail.body ? mail.subject : null,
+		mail.body
+	]);
+	return !!mail;
 },
 
 showMessageComposer = (params = []) =>

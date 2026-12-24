@@ -5,13 +5,15 @@ import { fixtureStaticBase, fixtureStaticFile, indexFixture } from './login-fixt
 
 const origin = 'http://127.0.0.1:8791';
 
+const emptyFolder = (name, role) => ({
+	'@Object': 'Object/Folder', name, fullName: name, delimiter: '',
+	attributes: ['\\subscribed'], metadata: {}, uidNext: 1, totalEmails: 0,
+	unreadEmails: 0, id: '', size: 0, role, etag: 'synthetic-' + role
+});
+
 const emptyFolders = {
 	'@Object': 'Collection/FolderCollection',
-	'@Collection': [{
-		'@Object': 'Object/Folder', name: 'INBOX', fullName: 'INBOX', delimiter: '',
-		attributes: ['\\subscribed'], metadata: {}, uidNext: 1, totalEmails: 0,
-		unreadEmails: 0, id: '', size: 0, role: 'inbox', etag: 'synthetic-inbox'
-	}],
+	'@Collection': [emptyFolder('INBOX', 'inbox')],
 	quotaUsage: null, quotaLimit: null, namespace: '', namespaces: null, capabilities: []
 };
 
@@ -37,6 +39,8 @@ const defaultAppData = ({ forcedTwoFactor = false, language = 'en', checkMailInt
 	AutoLogout: 30,
 	keyPassForget: 15,
 	AllowDraftAutosave: false,
+	pgpSign: false,
+	pgpEncrypt: false,
 	ContactsAutosave: false,
 	CheckMailInterval: checkMailInterval,
 	minRefreshInterval,
@@ -117,8 +121,10 @@ export const test = base.extend({
 			searches,
 			settingUpdates,
 			appearanceUpdates,
-			async open({ forcedTwoFactor = false, initialContacts = [], additionalIdentities = [], language = 'en', checkMailInterval = 60, minRefreshInterval = 5, appearance = 'light', contactsAllowed = true, capabilities = {}, title = 'petuja.email' } = {}) {
+			async open({ forcedTwoFactor = false, initialContacts = [], additionalIdentities = [], language = 'en', checkMailInterval = 60, minRefreshInterval = 5, appearance = 'light', contactsAllowed = true, capabilities = {}, title = 'petuja.email', url: startUrl = '/', signedIn = true, editorDefaultType, identitiesDelay = 0, systemFolders = {} } = {}) {
 				appData = defaultAppData({ forcedTwoFactor, language, checkMailInterval, minRefreshInterval, appearance, contactsAllowed, capabilities, title });
+				appData.Auth = signedIn;
+				appData.EditorDefaultType = editorDefaultType;
 				contacts = structuredClone(initialContacts);
 				identities = structuredClone(additionalIdentities);
 				twoFactorState = forcedTwoFactor ? 'disabled' : 'missing';
@@ -128,7 +134,7 @@ export const test = base.extend({
 						unexpectedRequests.push(url.origin);
 						return route.abort();
 					}
-					if ('/' === url.pathname && !url.search) {
+					if ('/' === url.pathname && (!url.search || /^\?mailto(&|$)/.test(url.search))) {
 						return route.fulfill({ contentType: 'text/html', body: await indexFixture(language, false) });
 					}
 					if ('/' === url.pathname && /^\?\/AppData\//.test(url.search)) {
@@ -157,8 +163,11 @@ export const test = base.extend({
 						}
 						let result;
 						switch (action) {
-							case 'Folders': result = emptyFolders; break;
-							case 'AccountsAndIdentities': result = {
+							case 'TwoFactorLoginBegin': appData.Auth = true; result = appData; break;
+							case 'Logout': appData.Auth = false; result = true; break;
+							case 'Folders': result = { ...emptyFolders, '@Collection': [...emptyFolders['@Collection'],
+								...Object.entries(systemFolders).map(([role, name]) => emptyFolder(name, role))] }; break;
+							case 'AccountsAndIdentities': await new Promise(resolve => setTimeout(resolve, identitiesDelay)); result = {
 								Accounts: [], Identities: [{
 									'@Object': 'Object/Identity', id: '', label: '', email: 'demo@example.test',
 									name: 'Demo User', replyTo: '', bcc: '', signature: '',
@@ -216,8 +225,10 @@ export const test = base.extend({
 					unexpectedRequests.push(url.pathname);
 					return route.fulfill({ status: 404, body: 'Fixture resource missing' });
 				});
-				await page.goto(origin + '/');
-				if (forcedTwoFactor) {
+				await page.goto(origin + startUrl);
+				if (!signedIn) {
+					await expect(page.locator('#login-email')).toBeVisible();
+				} else if (forcedTwoFactor) {
 					await expect(page.locator('#V-Settings-Security')).toBeVisible();
 				} else {
 					await expect(page.locator('#V-MailFolderList')).toBeHidden();

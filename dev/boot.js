@@ -41,6 +41,48 @@ try {
 
 let RL_APP_DATA = {};
 
+const
+	mailtoKey = 'mailto',
+	mailtoMaxAge = 1800000, // 30 minutes
+
+	/**
+	 * Moves a mailto: link from the URL to the storage of this tab, where it waits for the composer.
+	 * The settings register '#mailto=%s', older versions registered '?mailto&to=%s'.
+	 * This has to happen before libs.js runs, because its router throws on malformed encoding.
+	 * No optional chaining here: old browsers must still reach the "BadBrowser" message.
+	 */
+	catchMailto = hash => {
+		const url = location.href,
+			match = /^([^?#]*)\?mailto(?:&to=([^&#]*))?(?:[&#]|$)/.exec(url) || /^([^#]*)#mailto=(.*)$/.exec(url);
+		if (match) {
+			let link = match[2] || '';
+			try {
+				link = decodeURIComponent(link);
+			} catch (e) {
+				// Not encoded by a browser, the parser copes with it
+			}
+			try {
+				history.replaceState(null, '', match[1] + (hash || ''));
+				sessionStorage.setItem(mailtoKey, JSON.stringify([Date.now(), link]));
+			} catch (e) {
+				console.error(e);
+			}
+		}
+		return match;
+	};
+
+if (!admin) {
+	catchMailto();
+	// The link arrives while the application is open. Runs before the listener of the router.
+	addEventListener('hashchange', event => {
+		const hash = /^[^#]*(#(?!mailto=).*)$/.exec(event.oldURL);
+		if (catchMailto(hash && hash[1])) {
+			event.stopImmediatePropagation();
+			rl.app && rl.app.openMailto();
+		}
+	});
+}
+
 window.rl = {
 	adminArea: () => admin,
 
@@ -59,6 +101,19 @@ window.rl = {
 	},
 
 	loadScript: loadScript,
+
+	// Returns the waiting mailto: link once
+	takeMailto: () => {
+		try {
+			const item = sessionStorage.getItem(mailtoKey);
+			sessionStorage.removeItem(mailtoKey);
+			const [time, link] = JSON.parse(item) || [];
+			return Date.now() - time < mailtoMaxAge ? link : '';
+		} catch (e) {
+			console.error(e);
+		}
+		return '';
+	},
 
 	fetch: (resource, init, postData) => {
 		init = Object.assign({

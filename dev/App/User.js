@@ -31,6 +31,7 @@ import { i18n, reloadTime, getErrorMessage } from 'Common/Translator';
 import { SettingsUserStore } from 'Stores/User/Settings';
 import { NotificationUserStore } from 'Stores/User/Notification';
 import { AccountUserStore } from 'Stores/User/Account';
+import { IdentityUserStore } from 'Stores/User/Identity';
 import { ContactUserStore } from 'Stores/User/Contact';
 import { FolderUserStore } from 'Stores/User/Folder';
 import { PgpUserStore } from 'Stores/User/Pgp';
@@ -149,7 +150,25 @@ export class AppUser extends AbstractApp {
 		folderInformation(folder, list);
 	}
 
+	/**
+	 * Opens the composer for a link that dev/boot.js took from the URL.
+	 * The composer needs an identity, so until they are loaded the link keeps waiting.
+	 * It also waits while a message is being sent, because the answer closes the composer.
+	 */
+	openMailto() {
+		if (IdentityUserStore().length && !ComposePopupView.__vm?.sending()) {
+			const link = rl.takeMailto();
+			try {
+				// Another question must not be replaced
+				AskPopupView.hidden() && mailToHelper(link, true);
+			} catch (e) {
+				console.error(e);
+			}
+		}
+	}
+
 	logout() {
+		rl.takeMailto();
 		Remote.request('Logout', (iError, data) =>
 			iError ? alert('Logout error: ' + getErrorMessage(iError, data))
 				: rl.logoutReload(Settings.app('customLogoutLink'))
@@ -216,7 +235,7 @@ export class AppUser extends AbstractApp {
 
 						setRefreshFoldersInterval(SettingsGet('CheckMailInterval'));
 
-						loadAccountsAndIdentities();
+						loadAccountsAndIdentities(() => this.openMailto());
 
 						setTimeout(() => {
 							const cF = FolderUserStore.currentFolderFullName();
@@ -246,8 +265,6 @@ export class AppUser extends AbstractApp {
 
 						PgpUserStore.init();
 						SMimeUserStore.loadCertificates();
-
-						setTimeout(() => mailToHelper(SettingsGet('mailToEmail')), 500);
 					} else {
 						this.logout();
 						alert('Folders error: ' + getErrorMessage(0, error))

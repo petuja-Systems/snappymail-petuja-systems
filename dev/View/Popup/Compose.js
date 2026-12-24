@@ -112,6 +112,9 @@ const
 
 	isPlainEditor = () => 'Plain' === SettingsUserStore.editorDefaultType(),
 
+	// For a message that is no longer open, so its buttons cannot show the error
+	alertError = (params, error) => alert((params.subject + '\n\n' + error).trim()),
+
 	/**
 	 * @param {string} prefix
 	 * @param {string} subject
@@ -355,6 +358,9 @@ export class ComposePopupView extends AbstractViewPopup {
 
 			savedError: value => !value && this.savedErrorDesc(''),
 
+			// A mailto: link that arrived meanwhile, after the answer closed this message or kept it open
+			sending: value => value || setTimeout(() => rl.app.openMailto()),
+
 			sendSuccessButSaveError: value => !value && this.savedErrorDesc(''),
 
 			currentIdentity: value => {
@@ -511,9 +517,20 @@ export class ComposePopupView extends AbstractViewPopup {
 					this.sendError(false);
 					this.sending(true);
 
+					const message = this.oMessageKey;
 					const sendMessage = params => {
 						Remote.request('SendMessage',
 							(iError, data) => {
+								if (message !== this.oMessageKey) {
+									// Another message can be open now, it must not be closed
+									iError && alertError(params, Notifications.CantSaveMessage === iError
+										? i18n('COMPOSE/SAVED_ERROR_ON_SEND')
+										: getNotification(Notifications.CantSendMessage)
+									);
+									setFolderETag(params.saveFolder, '');
+									reloadDraftFolder();
+									return;
+								}
 								this.sending(false);
 								if (iError) {
 /*
@@ -591,9 +608,17 @@ export class ComposePopupView extends AbstractViewPopup {
 				this.savedError(false);
 				this.saving(true);
 				this.autosaveStart();
+				const message = this.oMessageKey;
 				this.getMessageRequestParams(FolderUserStore.draftsFolder(), 1).then(params => {
 					Remote.request('SaveMessage',
 						(iError, oData) => {
+							if (message !== this.oMessageKey) {
+								// Another message can be open now, it must not take over and later delete this draft
+								iError && alertError(params, getNotification(Notifications.CantSaveMessage));
+								reloadDraftFolder();
+								return;
+							}
+
 							let result = false;
 
 							this.saving(false);
@@ -852,7 +877,7 @@ export class ComposePopupView extends AbstractViewPopup {
 		}
 
 		if (ComposePopupView.inEdit()) {
-			if (ComposeType.Empty !== options.mode) {
+			if (ComposeType.Empty !== options.mode || null != sCustomSubject) {
 				showScreenPopup(AskPopupView, [
 					i18n('COMPOSE/DISCARD_UNSAVED_DATA'),
 					() => this.initOnShow(options),
@@ -863,10 +888,6 @@ export class ComposePopupView extends AbstractViewPopup {
 				addEmailsTo(this.to, aToEmails);
 				addEmailsTo(this.cc, aCcEmails);
 				addEmailsTo(this.bcc, aBccEmails);
-
-				if (sCustomSubject && !this.subject()) {
-					this.subject(sCustomSubject);
-				}
 			}
 		} else {
 			this.initOnShow(options);
@@ -876,6 +897,11 @@ export class ComposePopupView extends AbstractViewPopup {
 		// Chrome bug #298
 //		alreadyFullscreen = isFullscreen();
 //		alreadyFullscreen || (ThemeStore.isMobile() && toggleFullscreen());
+	}
+
+	// A message that is still open counts as unsaved, so onShow() asks before replacing it
+	beforeShow() {
+		this.modalVisible() && ComposePopupView.inEdit(true);
 	}
 
 	/**
@@ -1055,8 +1081,10 @@ export class ComposePopupView extends AbstractViewPopup {
 		} else if (ComposeType.Empty === options.mode) {
 			this.subject(null != options.subject ? '' + options.subject : '');
 			this.editor(editor => {
-				editor.setHtml(options.text ? '' + options.text : '');
-				isPlainEditor() && editor.modePlain();
+				const text = options.text || '';
+				isPlainEditor() ? editor.setPlain(text) : editor.setHtml(
+					encodeHtml(text).replace(/^ | (?= )/gm, '&nbsp;').replace(/\n/g, '<br>')
+				);
 				this.setSignature(identity);
 				this.setFocusInPopup();
 			});
@@ -1367,6 +1395,9 @@ export class ComposePopupView extends AbstractViewPopup {
 	}
 
 	reset() {
+		// Identifies the message for answers of the server that arrive late
+		this.oMessageKey = {};
+
 		this.to('');
 		this.cc('');
 		this.bcc('');

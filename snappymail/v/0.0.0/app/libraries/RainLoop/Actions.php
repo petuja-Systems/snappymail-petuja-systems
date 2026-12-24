@@ -16,8 +16,6 @@ class Actions
 
 	use \MailSo\Log\Inherit;
 
-	const AUTH_MAILTO_TOKEN_KEY = 'smmailtoauth';
-
 	/**
 	 * This 30 days cookie contains decrypt data,
 	 * to decrypt a \RainLoop\Model\Account which is stored at
@@ -694,16 +692,6 @@ class Actions
 					$aData['Interval'] = \max(20, \min(320, (int) $oConfig->Get('contacts', 'sync_interval', 20)));
 					unset($aData['PasswordHMAC']);
 					$aResult['ContactsSync'] = $aData;
-				}
-
-				$sToken = \SnappyMail\Cookies::get(self::AUTH_MAILTO_TOKEN_KEY);
-				if (null !== $sToken) {
-					\SnappyMail\Cookies::clear(self::AUTH_MAILTO_TOKEN_KEY);
-
-					$mMailToData = Utils::DecodeKeyValuesQ($sToken);
-					if (!empty($mMailToData['MailTo']) && 'MailTo' === $mMailToData['MailTo'] && !empty($mMailToData['To'])) {
-						$aResult['mailToEmail'] = \SnappyMail\IDN::emailToUtf8($mMailToData['To']);
-					}
 				}
 
 				// MainAccount

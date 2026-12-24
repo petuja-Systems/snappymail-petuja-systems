@@ -72,7 +72,9 @@ class Logger extends \SplFixedArray
 			\set_exception_handler([$this, '__phpExceptionHandler']);
 			\register_shutdown_function([$this, '__loggerShutDown']);
 
-			if (\is_callable('pcntl_signal')) {
+			// A web server process handles its own signals. PHP resets ours after the request, then a
+			// closed connection (SIGPIPE) ends the process, and SIGTERM would only end the request.
+			if ('cli' === PHP_SAPI && \is_callable('pcntl_signal')) {
 				\pcntl_async_signals(true);
 				foreach (static::$SIGNALS as $SIGNAL) {
 					\defined($SIGNAL) && \pcntl_signal(\constant($SIGNAL), [$this, 'signalHandler']);

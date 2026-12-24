@@ -1,4 +1,4 @@
-# Fresh Linux installation: petuja.email 1.5.1
+# Fresh Linux installation: petuja.email 1.6.0
 
 This procedure is for a **new, isolated installation with an empty data
 directory**. It does not migrate an existing installation or authorize a
@@ -62,9 +62,10 @@ are not required merely to serve an already built archive.
 
 ### Nginx: keep application internals private
 
-The release ships Apache deny rules that Nginx ignores. Deny the versioned
-`app/` directory explicitly; PHP reads it from the filesystem and no browser
-request needs it. This is the rule used and tested in
+The release ships Apache deny rules that Nginx ignores. In the versioned engine
+directory only `static/` is meant for browsers. Deny everything else, including
+`app/` and the PHP files next to it; PHP reads them from the filesystem. This is
+the rule used and tested in
 `.docker/release/files/etc/nginx/nginx.conf`:
 
 ```nginx
@@ -72,7 +73,7 @@ location ^~ /data {
     deny all;
 }
 
-location ~* ^/snappymail/v/[^/]+/app(?:/|$) {
+location ~* ^/snappymail/v/[^/]+/(?!static/) {
     deny all;
 }
 ```
@@ -89,6 +90,8 @@ public origin with the actual version directory:
 - `/snappymail/v/<version>/app/`, `.../app/petuja-product.json` and
   `.../app/domains/default.json` answer 403 or 404, and both files exist in the
   release directory;
+- `include.php`, `setup.php`, `imapsync.php` and `index.php` directly below
+  `/snappymail/v/<version>/` answer 403 or 404;
 - the login page, a login, `/?/AppData`, scripts, styles, a language change and
   the Service Worker still work.
 
@@ -108,7 +111,7 @@ production-acceptance evidence.
 
 1. Keep external admission closed. Request the application through the actual
    web server and PHP-FPM pool so the normal product bootstrap initializes the
-   empty directory. Confirm the login page and `petuja.email 1.5.1` together
+   empty directory. Confirm the login page and `petuja.email 1.6.0` together
    with the separate SnappyMail engine version. Verify that the private path
    and its files cannot be fetched through the web server.
 2. Restrict access to the admin interface (`/?admin`). On its first use the

@@ -445,24 +445,6 @@ class ServiceActions
 		return $this->localAppData(true);
 	}
 
-	public function ServiceMailto() : string
-	{
-		$this->oHttp->ServerNoCache();
-		$sTo = \trim($_GET['to'] ?? '');
-		if (\preg_match('/^mailto:/i', $sTo)) {
-			\SnappyMail\Cookies::set(
-				Actions::AUTH_MAILTO_TOKEN_KEY,
-				Utils::EncodeKeyValuesQ(array(
-					'Time' => \microtime(true),
-					'MailTo' => 'MailTo',
-					'To' => $sTo
-				))
-			);
-		}
-		\MailSo\Base\Http::Location('./');
-		return '';
-	}
-
 	public function ServicePing() : string
 	{
 		$this->oHttp->ServerNoCache();

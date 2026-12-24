@@ -554,7 +554,7 @@
 		"IMAGES_OPTION_ALWAYS": "Показваць заўсёды",
 		"IMAGES_WHITELIST": "Фарматы з белага спісу",
 		"MESSAGE_POPUP_WINDOW": "Усплываючае вакно ў новым вакне замест карткі",
-		"MAILTO": "Register as 'mailto:' links handler",
+		"MAILTO": "Зарэгістраваць як апрацоўшчык спасылак mailto:",
 		"HTML_TO_MD": "Convert HTML to Markdown instead of plain text"
 	},
 	"SETTINGS_CONTACTS": {

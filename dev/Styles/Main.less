@@ -148,6 +148,9 @@ dialog .modal-body {
 	margin: 0;
 	padding: 15px;
 	position: relative;
+	&[autofocus] {
+		outline: 0; // The question itself has the focus, not a control
+	}
 }
 
 // Footer (for actions)
