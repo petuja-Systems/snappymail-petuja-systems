@@ -20,9 +20,14 @@ export const
 	// https://datatracker.ietf.org/doc/html/rfc2047#section-4.2
 	// encoded-word = "=?" charset "?" encoding "?" encoded-text "?="
 	decodeEncodedWords = data =>
-		data.replace(/=\?([^?]+)\?(B|Q)\?(.+?)\?=/g, (m, charset, encoding, text) =>
-			decodeText(charset, 'B' == encoding ? BDecode(text) : QPDecode(text))
-		)
+		data.replace(/=\?([^?]+)\?(B|Q)\?(.+?)\?=/g, (m, charset, encoding, text) => {
+			try {
+				return decodeText(charset, 'B' == encoding ? BDecode(text) : QPDecode(text)) ?? m;
+			} catch (e) {
+				// Invalid base64
+				return m;
+			}
+		})
 	,
 
 	decodeText = (charset, data) => {

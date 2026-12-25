@@ -6,6 +6,27 @@ own product versioning independently from the underlying SnappyMail engine.
 The historical SnappyMail changelog is retained below for upstream provenance
 and technical context.
 
+## petuja.email 1.6.1 — 2026-12-25
+
+Based on SnappyMail 2.38.2.
+
+### Fixed
+
+- Recipients are no longer left out when an address contains an apostrophe, such
+  as pat.o'brien@example.com, or when a name contains a single bracket.
+- Names with quotes, backslashes or encoded commas are shown and sent completely.
+- You can reply to senders whose name is encoded incorrectly.
+- Messages can be encrypted for recipients whose name contains a comma.
+- The text of buttons no longer has a gray shadow that made it look blurred.
+
+### Security
+
+- The name of a sender can no longer add a recipient to your reply or to a message
+  you start by clicking the sender.
+- An encoded sender name or a comment can no longer make petuja.email show another
+  address than the one the message was sent from.
+- A crafted sender address can no longer add recipients when you click it.
+
 ## petuja.email 1.6.0 — 2026-12-24
 
 Based on SnappyMail 2.38.2.

@@ -82,8 +82,12 @@ export function addressparser(str) {
 				}
 			}
 		} else {
-			node.value += chr;
-			escaped = !escaped && '\\' === chr;
+			// Not in an address, the server reads it the same way
+			escaped = !escaped && '\\' === chr && '>' !== endOperator;
+			// A quoted name loses its escape characters
+			if (!escaped || '"' !== endOperator) {
+				node.value += chr;
+			}
 		}
 	});
 	pushToken(node);
@@ -175,7 +179,8 @@ function _handleAddress(tokens) {
 
 		address = {
 			// Join values with spaces
-			email: decodeEncodedWords(data.email.join(' ').trim()),
+			// Encoded words are not allowed in an address, decoding could add another one
+			email: data.email.join(' ').trim(),
 			name: decodeEncodedWords(data.text.join(' ').trim())
 //			,comment: data.comment.join(' ').trim()
 		};

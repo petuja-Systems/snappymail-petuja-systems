@@ -73,79 +73,17 @@ class EmailCollection extends \MailSo\Base\Collection
 		}
 
 		$iEmailStartPos = 0;
-		$iEmailEndPos = 0;
+		$bFirst = true;
+		$aCache = array();
 
-		$bIsInQuotes = false;
-		$sChQuote = '"';
-		$bIsInAngleBrackets = false;
-		$bIsInBrackets = false;
-
-		$iCurrentPos = 0;
-
-		while ($iCurrentPos < $sWorkingRecipientsLen) {
-			switch ($sRawEmails[$iCurrentPos])
-			{
-				case '\'':
-				case '"':
-					if (!$bIsInQuotes) {
-						$sChQuote = $sRawEmails[$iCurrentPos];
-						$bIsInQuotes = true;
-					} else if ($sChQuote == $sRawEmails[$iCurrentPos]) {
-						$bIsInQuotes = false;
-					}
-					break;
-
-				case '<':
-					if (!$bIsInAngleBrackets) {
-						$bIsInAngleBrackets = true;
-						if ($bIsInQuotes) {
-							$bIsInQuotes = false;
-						}
-					}
-					break;
-
-				case '>':
-					if ($bIsInAngleBrackets) {
-						$bIsInAngleBrackets = false;
-					}
-					break;
-
-				case '(':
-					if (!$bIsInBrackets) {
-						$bIsInBrackets = true;
-					}
-					break;
-
-				case ')':
-					if ($bIsInBrackets) {
-						$bIsInBrackets = false;
-					}
-					break;
-
-				case ',':
-				case ';':
-					if (!$bIsInAngleBrackets && !$bIsInBrackets && !$bIsInQuotes) {
-						$iEmailEndPos = $iCurrentPos;
-
-						try
-						{
-							$this->append(
-								Email::Parse(\substr($sRawEmails, $iEmailStartPos, $iEmailEndPos - $iEmailStartPos))
-							);
-
-							$iEmailStartPos = $iCurrentPos + 1;
-						}
-						catch (\Throwable $oException)
-						{
-						}
-					}
-					break;
+		for ($iCurrentPos = 0; $iCurrentPos <= $sWorkingRecipientsLen; ++$iCurrentPos) {
+			if ($iCurrentPos < $sWorkingRecipientsLen && !\in_array($sRawEmails[$iCurrentPos], [',', ';'])) {
+				$bSpace = \ctype_space($sRawEmails[$iCurrentPos]);
+				$iCurrentPos = Email::tokenEnd($sRawEmails, $iCurrentPos, $bFirst, $aCache) ?? $iCurrentPos;
+				$bFirst = $bFirst && $bSpace;
+				continue;
 			}
 
-			++$iCurrentPos;
-		}
-
-		if ($iEmailStartPos < $iCurrentPos) {
 			try
 			{
 				$this->append(
@@ -153,6 +91,9 @@ class EmailCollection extends \MailSo\Base\Collection
 				);
 			}
 			catch (\Throwable $oException) {}
+
+			$iEmailStartPos = $iCurrentPos + 1;
+			$bFirst = true;
 		}
 	}
 

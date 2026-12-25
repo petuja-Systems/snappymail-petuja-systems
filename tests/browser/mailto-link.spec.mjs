@@ -330,8 +330,7 @@ test('the application starts normally with unusable mailto links', async ({ auth
 		'/#mailto=', '/?mailto', '/?mailto&to=%', '/#mailto=%E0%A4%A', currentUrl('javascript:alert(1)'),
 		currentUrl('mailto:a@example.com?body=' + 'x'.repeat(33000)),
 		currentUrl('mailto:' + 'a@example.com,'.repeat(501)),
-		currentUrl('mailto:' + ':'.repeat(20000)),
-		currentUrl('mailto:%22%3D%3Futf-8%3FB%3F!%3F%3D%22%20%3Ca@example.com%3E')
+		currentUrl('mailto:' + ':'.repeat(20000))
 	]) {
 		await page.goto('about:blank');
 		await page.goto(origin + url);
@@ -342,6 +341,10 @@ test('the application starts normally with unusable mailto links', async ({ auth
 	await page.goto('about:blank');
 	await page.goto(origin + '/#mailto=mailto:a@example.com?subject=100%');
 	await expectMessage(page, { to: ['a@example.com'], subject: '100%' });
+	// Invalid base64 in the name
+	await page.goto('about:blank');
+	await page.goto(origin + currentUrl('mailto:%22%3D%3Futf-8%3FB%3F!%3F%3D%22%20%3Ca@example.com%3E'));
+	await expectMessage(page, { to: ['a@example.com'] });
 });
 
 test('forced 2FA enrollment keeps a mailto link waiting', async ({ authenticated }) => {

@@ -425,3 +425,47 @@ test('message-view toolbar actions follow the selected message without shifting 
 	expect(state.unexpectedActions).toEqual([]);
 	expect(state.unexpectedExternalRequests).toEqual([]);
 });
+
+test('a reply to a sender whose name contains an address reaches the sender only', async ({ authenticated }) => {
+	const { page } = authenticated,
+		name = 'Support" <hidden@evil.example>, "x',
+		requests = [],
+		state = {
+			actions: [], unexpectedActions: [],
+			externalImagePaths: [], unexpectedExternalRequests: [], rawDownloads: 0,
+			messages: [{ ...receivedMessage, from: [{ ...receivedMessage.from[0], name }] }]
+		};
+	state.messageList = { ...messageList, '@Collection': state.messages };
+	await authenticated.open({ systemFolders: { drafts: 'Drafts', sent: 'Sent' } });
+	await installMessageRoutes(page, state);
+	await page.route(url => url.search.startsWith('?/Json'), route => {
+		const data = 'POST' === route.request().method() ? route.request().postDataJSON() : {};
+		if ('SendMessage' !== data.Action) {
+			return route.fallback();
+		}
+		requests.push(data);
+		return route.fulfill({ json: apiResponse(data.Action, true) });
+	});
+	await page.reload();
+	await page.locator('.messageListItem').click();
+	await expect(page.locator('#rl-msg-' + messageHash)).toBeVisible();
+
+	const composer = page.locator('#V-PopupsCompose'),
+		recipients = composer.locator('.emailaddresses:has(input[aria-labelledby="compose-to-label"]) li[title]');
+	// The address link in the header of the message
+	await page.locator('#V-MailMessageView .messageItemHeader .from a').first().click();
+	await expect(recipients).toHaveCount(1);
+	await expect(recipients).toHaveAttribute('title', 'rae@example.test');
+	await composer.getByRole('button', { name: 'Cancel', exact: true }).click();
+	await page.locator('#V-PopupsAsk .buttonYes').click();
+	await expect(composer).toBeHidden();
+
+	// In the menu, the toolbar button depends on the settings
+	await page.locator('#V-MailMessageView a[data-ui-icon="reply"]').dispatchEvent('click');
+	await expect(recipients).toHaveCount(1);
+	await expect(recipients).toHaveText(name);
+	await expect(recipients).toHaveAttribute('title', '"Support\\" <hidden@evil.example>, \\"x" <rae@example.test>');
+	await composer.getByRole('button', { name: 'Send', exact: true }).click();
+	await expect.poll(() => requests.map(({ to, cc, bcc }) => [to, cc, bcc]))
+		.toEqual([['"Support\\" <hidden@evil.example>, \\"x" <rae@example.test>', '', '']]);
+});

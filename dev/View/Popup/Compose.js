@@ -1461,7 +1461,7 @@ export class ComposePopupView extends AbstractViewPopup {
 				this.to(),
 				this.cc(),
 				this.bcc()
-			].join(',').split(',').map(value => getEmail(value.trim())).validUnique();
+			].flatMap(value => addressparser(value)).map(({ email }) => email).validUnique();
 	}
 
 	/**

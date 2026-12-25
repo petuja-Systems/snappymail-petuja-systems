@@ -4,6 +4,14 @@ import { AbstractModel } from 'Knoin/AbstractModel';
 
 'use strict';
 
+const
+	// Any other address could be read as something else without brackets
+	plain = /^[^\s,;:()<>"\\?@]+@[^\s,;:()<>"\\?@]+$/,
+
+	// A quote or bracket must not end a name or address, what follows would become another recipient
+	brackets = email => '<' + email.replace(/[<>]/g, '') + '>',
+	mailbox = (name, email) => '"' + name.replace(/["\\]/g, '\\$&') + '" ' + brackets(email);
+
 export class EmailModel extends AbstractModel {
 	/**
 	 * @param {string=} email = ''
@@ -54,7 +62,9 @@ export class EmailModel extends AbstractModel {
 		const name = this.name,
 			email = this.email;
 		return email
-			? (name ? (friendlyView ? name : '"' + name + '" <' + email + '>') : email)
+			? (name
+				? (friendlyView ? name : mailbox(name, email))
+				: (friendlyView || plain.test(email) ? email : brackets(email)))
 			: name;
 	}
 
@@ -71,8 +81,9 @@ export class EmailModel extends AbstractModel {
 			nameHtml = encodeHtml(name),
 			emailHtml = encodeHtml(email),
 			toLink = html =>
-				'<a href="mailto:' + emailHtml
-				+ (name ? '?to=' + encodeURIComponent('"' + name + '" <' + email + '>') : '')
+				// An address with a question mark or comma must not add fields or recipients
+				'<a href="mailto:' + encodeURIComponent(plain.test(email) ? email : brackets(email)).replace(/%40/g, '@')
+				+ (name ? '?to=' + encodeURIComponent(mailbox(name, email)) : '')
 				+ '" target="_blank" tabindex="-1">'
 				+ (html || emailHtml)
 				+ '</a>';

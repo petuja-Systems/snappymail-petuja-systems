@@ -1,7 +1,7 @@
 # petuja.email
 
 petuja.email is a webmail product from petuja Systems. This source targets
-**petuja.email 1.6.0**, based on **SnappyMail 2.38.2**,
+**petuja.email 1.6.1**, based on **SnappyMail 2.38.2**,
 which is derived from RainLoop Webmail Community Edition. Product and engine versions are maintained
 separately in `snappymail/v/0.0.0/app/petuja-product.json` and `package.json`.
 

@@ -52,9 +52,8 @@ export function parseMailto(uri) {
 }
 
 /**
- * The composer shows the name of a recipient instead of the address, and the server takes an
- * address inside a name for another recipient. RFC 6068 knows addresses only, so a link from
- * outside loses all names, a link in a message loses those with address syntax.
+ * The composer shows the name of a recipient instead of the address. RFC 6068 knows addresses
+ * only, so a link from outside loses all names, a link in a message loses those with address syntax.
  *
  * @param {Array<{email: string, name: string}>} recipients
  * @param {boolean=} external = false

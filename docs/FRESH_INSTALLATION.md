@@ -1,4 +1,4 @@
-# Fresh Linux installation: petuja.email 1.6.0
+# Fresh Linux installation: petuja.email 1.6.1
 
 This procedure is for a **new, isolated installation with an empty data
 directory**. It does not migrate an existing installation or authorize a
@@ -111,7 +111,7 @@ production-acceptance evidence.
 
 1. Keep external admission closed. Request the application through the actual
    web server and PHP-FPM pool so the normal product bootstrap initializes the
-   empty directory. Confirm the login page and `petuja.email 1.6.0` together
+   empty directory. Confirm the login page and `petuja.email 1.6.1` together
    with the separate SnappyMail engine version. Verify that the private path
    and its files cannot be fetched through the web server.
 2. Restrict access to the admin interface (`/?admin`). On its first use the
