@@ -13,7 +13,7 @@ const messageViewCsp = [
 	"img-src 'self' data: https: http:",
 	"media-src 'self' data:",
 	"style-src 'self' 'unsafe-inline'",
-	"connect-src 'self' data: keys.openpgp.org"
+	"connect-src 'self' data:"
 ].join('; ');
 const imagePath = '/synthetic/remote-image.png';
 const messageHash = 'synthetic-message-42';
@@ -329,6 +329,57 @@ test('received message view sanitizes HTML, gates external images, and parses ne
 	expect(state.actions).toEqual(['MessageList', 'Message']);
 	expect(state.unexpectedActions).toEqual([]);
 	expect(authenticated.actions.every(action => allowedActions.has(action))).toBe(true);
+});
+
+test('a message can not cover the application, load CSS images or replace document functions', async ({ authenticated }) => {
+	const { page } = authenticated,
+		overlay = 'position:fixed;inset:0;z-index:99999;display:block;color:navy',
+		dataImage = 'data:image/png;base64,' + pixel.toString('base64'),
+		proxyPath = '?/ProxyExternal/public-v1/c3ludGhldGlj',
+		proxyRequests = [],
+		state = {
+			actions: [], unexpectedActions: [],
+			externalImagePaths: [], unexpectedExternalRequests: [], rawDownloads: 0,
+			messages: [{
+				...receivedMessage,
+				attachments: [],
+				html: [
+					'<p>Safe text</p>',
+					'<a href="https://evil.example.test/login" style="' + overlay + '"><img alt="Overlay" src="' + dataImage + '"></a>',
+					'<a href="https://evil.example.test/css" style="background:url(\'' + proxyPath + '\')" bgcolor="#ffffff"><img alt="Tracker" src="cid:none"></a>',
+					'<img alt="Named" name="querySelector" src="' + dataImage + '">',
+					'<img name="createElement" src="cid:none"><img name="getElementById" src="cid:none">',
+					'<p><a name="chapter">Chapter</a></p>'
+				].join('')
+			}]
+		};
+	state.messageList = { ...messageList, '@Collection': state.messages };
+	await authenticated.open();
+	await installMessageRoutes(page, state);
+	await page.route(url => url.search.includes('ProxyExternal'), route => {
+		proxyRequests.push(route.request().url());
+		return route.fulfill({ contentType: 'image/png', body: pixel });
+	});
+	await page.reload();
+	await page.locator('.messageListItem').click();
+
+	const messageBody = page.locator('#rl-msg-' + messageHash),
+		link = alt => messageBody.locator('a:has(img[alt="' + alt + '"])');
+	await expect(messageBody).toBeVisible();
+	// The image link stays, with its harmless style only
+	await expect(link('Overlay')).toHaveAttribute('href', 'https://evil.example.test/login');
+	await expect(link('Overlay')).toHaveAttribute('style', 'display: block; color: navy;');
+	await expect(link('Overlay')).toHaveCSS('position', 'static');
+	await expect(link('Tracker')).toHaveCSS('background-image', 'none');
+	await expect(link('Tracker')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+	await expect(messageBody.locator('img[name]')).toHaveCount(0);
+	await expect(messageBody.locator('a[name="chapter"]')).toHaveText('Chapter');
+	expect(await page.evaluate(() => ['querySelector', 'createElement', 'getElementById']
+		.map(name => typeof document[name]))).toEqual(['function', 'function', 'function']);
+	await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+	expect(proxyRequests).toEqual([]);
+	expect(state.externalImagePaths).toEqual([]);
+	expect(state.unexpectedExternalRequests).toEqual([]);
 });
 
 test('message-view toolbar actions follow the selected message without shifting the pane', async ({ authenticated }) => {

@@ -3,6 +3,7 @@ import { doc, createElement, Settings } from 'Common/Globals';
 import { pString, pInt } from 'Common/Utils';
 import { moveAction } from 'Common/UtilsUser';
 import { getFolderFromHashMap, getFolderInboxName } from 'Common/Cache';
+import { mailBox } from 'Common/Links';
 import { i18n, initOnStartOrLangChange } from 'Common/Translator';
 
 import { AppUserStore } from 'Stores/User/App';
@@ -75,7 +76,7 @@ export class MailBoxUserScreen extends AbstractScreen {
 			MessagelistUserStore.listSearch(search);
 			if (messageUid) {
 				let message = new MessageModel;
-				message.folder = folderHash;
+				message.folder = folder.fullName;
 				message.uid = messageUid;
 				populateMessageBody(message);
 			} else {
@@ -83,6 +84,9 @@ export class MailBoxUserScreen extends AbstractScreen {
 				MessagelistUserStore.threadUid((folderHash === threadUid) ? 0 : pInt(threadUid));
 			}
 			MessagelistUserStore.reload();
+		} else if (FolderUserStore.currentFolder()) {
+			// Unknown or deleted, the address must belong to the folder that is shown
+			hasher.replaceHash(mailBox(FolderUserStore.currentFolder().fullNameHash));
 		}
 	}
 

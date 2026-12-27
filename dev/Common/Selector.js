@@ -86,12 +86,14 @@ export class Selector {
 		 */
 
 		let aCheckedCache = [],
+			rowHasFocus = false,
 			mFocused = null,
 			mSelected = null;
 
 		// Before removing old list
 		koList.subscribe(
 			items => {
+				rowHasFocus = !!document.activeElement?.matches(sItemSelector);
 				if (isArray(items)) {
 					items.forEach(item => {
 						const uid = this.getItemUid(item);
@@ -166,6 +168,11 @@ export class Selector {
 			mFocused = null;
 			mSelected = null;
 			selectedItemUseCallback = true;
+			// The new rows replace the one that had the focus
+			rowHasFocus && setTimeout(() => {
+				document.activeElement === document.body
+					&& (this.focusedItem() ? this.focusRow() : this.oContentScrollable?.focus());
+			}, 0);
 		});
 	}
 
@@ -193,7 +200,8 @@ export class Selector {
 					if (item) {
 						if (event.shiftKey) {
 							this.actionClick(item, event);
-						} else {
+						} else if (!el || !(event.ctrlKey || event.metaKey)) {
+							// Else the row did it already
 							this.focusedItem(item);
 							item.checked(!item.checked());
 						}
@@ -301,12 +309,14 @@ export class Selector {
 				}
 			} else if (
 				'Home' == sEventKey ||
-				'PageUp' == sEventKey
+				'PageUp' == sEventKey ||
+				'ArrowDown' == sEventKey
 			) {
 				result = list[0];
 			} else if (
 				'End' === sEventKey ||
-				'PageDown' === sEventKey
+				'PageDown' === sEventKey ||
+				up
 			) {
 				result = list[list.length - 1];
 			}
@@ -315,8 +325,18 @@ export class Selector {
 				this.focusedItem(result);
 				!this.list.hasChecked() && this.autoSelect(bForceSelect);
 				this.scrollToFocused();
+				// Not while a message beside the list is read
+				(document.activeElement === document.body || this.oContentScrollable?.contains(document.activeElement))
+					&& this.focusRow();
 			}
 		}
+	}
+
+	/**
+	 * A screen reader reads the row that has the focus
+	 */
+	focusRow() {
+		this.oContentScrollable?.querySelector(this.sItemFocusedSelector)?.focus({preventScroll: true});
 	}
 
 	/**

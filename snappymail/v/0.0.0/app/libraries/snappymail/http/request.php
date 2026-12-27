@@ -7,6 +7,8 @@ abstract class Request
 	// Includes status lines, interim responses, chunk metadata and trailers.
 	const MAX_RESPONSE_HEADERS = 65536;
 	const DEFAULT_MAX_RESPONSE_KB = 1024;
+	// Code of the exception
+	const RESPONSE_TOO_LARGE = 413;
 
 	const
 		/**
@@ -22,6 +24,7 @@ abstract class Request
 		$max_response_kb = self::DEFAULT_MAX_RESPONSE_KB,
 		$user_agent,
 		$max_redirects = 0,
+		$keep_connection = false, // for several requests to the same server
 		$verify_peer = true,
 		$proxy = null,
 		$proxy_auth = null;
@@ -229,7 +232,7 @@ abstract class Request
 	protected function checkResponseSize(int $length) : void
 	{
 		if ($this->response_limit && $length > $this->response_limit - $this->response_bytes) {
-			throw new \RuntimeException('HTTP response exceeds configured limit');
+			throw new \RuntimeException('HTTP response exceeds configured limit', self::RESPONSE_TOO_LARGE);
 		}
 	}
 

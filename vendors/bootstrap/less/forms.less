@@ -62,7 +62,8 @@ input {
   }
 }
 
-//input:invalid,
+// Only such a value is not saved
+input[type="number"]:invalid,
 input:user-invalid {
   background-color: var(--error-bg-clr, #f2dede);
   border-color: var(--error-border-clr, #eed3d7);

@@ -4,14 +4,16 @@ require_once __DIR__ . '/app/libraries/snappymail/integrity.php';
 
 $result = \SnappyMail\Integrity::phpVersion();
 if ($result) {
+	http_response_code(503);
 	echo '<p style="color: red">[301] ' . $result . '</p>';
 	exit(301);
 }
 
 $result = \SnappyMail\Integrity::phpExtensions();
 if ($result) {
+	http_response_code(503);
 	echo '<p>[302] The following PHP extensions are not available in your PHP configuration!</p>';
-	echo '<ul><li>' . \implode('</li>li><li>', $result) . '</li></ul>';
+	echo '<ul><li>' . \implode('</li><li>', $result) . '</li></ul>';
 	exit(302);
 }
 
@@ -65,6 +67,7 @@ if (defined('APP_VERSION')) {
 	}
 
 	if (!empty($sTest)) {
+		http_response_code(503);
 		echo "[202] {$sTest}() failed";
 		exit(202);
 	}

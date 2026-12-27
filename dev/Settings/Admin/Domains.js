@@ -1,5 +1,7 @@
 import ko from 'ko';
 
+import { Notifications } from 'Common/Enums';
+import { getErrorMessage, getNotification } from 'Common/Translator';
 import { showScreenPopup } from 'Knoin/Knoin';
 
 import { DomainAdminStore } from 'Stores/Admin/Domain';
@@ -18,10 +20,14 @@ export class AdminSettingsDomains /*extends AbstractViewSettings*/ {
 	testUsername() {
 		Remote.request('AdminDomainMatch',
 			(iError, oData) => {
-				if (oData?.Result?.domain) {
-					alert(`${oData.Result.email} matched domain: ${oData.Result.domain.name}`);
+				const match = oData?.Result;
+				if (iError) {
+					alert(getErrorMessage(iError, oData));
+				} else if (match.domain) {
+					alert(`${match.email} matched domain: ${match.domain}`
+						+ (match.whitelist ? '' : '\n' + getNotification(Notifications.AccountNotAllowed)));
 				} else {
-					alert('No domain match');
+					alert(getNotification(Notifications.DomainNotAllowed));
 				}
 			},
 			{

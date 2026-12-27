@@ -50,6 +50,18 @@ class AddressBook extends AbstractProvider
 		return $this->IsActive() ? $this->oDriver->ContactSave($oContact) : false;
 	}
 
+	/** Counts are kept when the source ends with an error. A null is a contact that can't be read. */
+	public function ImportContacts(iterable $aContacts, int &$iCount, int &$iFailed) : void
+	{
+		if ($this->IsActive()) {
+			if ($this->oDriver instanceof AddressBook\PdoAddressBook) {
+				$this->oDriver->ImportContacts($aContacts, $iCount, $iFailed);
+			} else foreach ($aContacts as $oContact) {
+				$oContact && $this->oDriver->ContactSave($oContact) ? ++$iCount : ++$iFailed;
+			}
+		}
+	}
+
 	public function DeleteContacts(array $aContactIds) : bool
 	{
 		return $this->IsActive() ? $this->oDriver->DeleteContacts($aContactIds) : false;

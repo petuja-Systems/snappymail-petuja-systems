@@ -25,7 +25,18 @@ const contentType = 'snappymail/emailaddress',
 			result.push(address ? address.toLine() : item.name);
 		});
 		return exists ? result : null;
-	};
+	},
+
+	/**
+	 * Typed or pasted addresses are often separated by white space only, like "a@example.com b@example.com".
+	 * Quoted names stay as they are, and so does an address used as the name in "a@example.com <a@example.com>".
+	 */
+	separateAddresses = value => value.replace(
+		value.includes('<')
+			? /"(?:\\.|[^"\\])*"|(<[^<>\s]+@[^<>\s]+>)\s+(?=[^,;]*@)/g
+			: /"(?:\\.|[^"\\])*"|([^\s,;"()]+@[^\s,;"()]+)\s+(?=[^,;]*@)/g,
+		(match, address) => address ? address + ', ' : match
+	);
 
 let dragAddress, datalist;
 
@@ -111,6 +122,18 @@ export class EmailAddressesComponent {
 			input: () => {
 				self._parseInput();
 				self._updateDatalist();
+			},
+			paste: e => {
+				// An input drops line breaks, but they separate the addresses of a list
+				const text = e.clipboardData?.getData('text/plain').trim();
+				if (text?.includes('@') && /[\r\n]/.test(text)) {
+					e.preventDefault();
+					input.setRangeText(
+						text.replace(/(@[^\r\n]*?)[,;\s]*[\r\n]\s*/g, '$1, ').replace(/\s+/g, ' '),
+						input.selectionStart, input.selectionEnd, 'end'
+					);
+					self._parseInput(true);
+				}
 			}
 		});
 
@@ -172,7 +195,7 @@ export class EmailAddressesComponent {
 		let val = this.input.value;
 		if ((force || val.includes(',') || val.includes(';')
 				|| (val.charAt(val.length-1)===' ' && this._simpleEmailMatch(val)))
-			&& this._parseValue(val)) {
+			&& this._parseValue(separateAddresses(val))) {
 			this.input.value = '';
 		}
 		this._resizeInput();
@@ -307,6 +330,10 @@ export class EmailAddressesComponent {
 				let li = createElement('li',{title:v.obj.toLine(),draggable:'true'}),
 					el = createElement('span');
 				el.append(v.obj.toLine(true));
+				if (!v.obj.canReceive()) {
+					li.dataset.invalid = '';
+					li.title = i18n('COMPOSE/INVALID_ADDRESS', { ADDRESS: v.obj.toLine() });
+				}
 				li.append(el);
 
 				el = createElement('a',{href:'#', class:'ficon'});

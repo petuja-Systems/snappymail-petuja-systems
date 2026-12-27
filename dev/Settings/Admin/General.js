@@ -4,9 +4,9 @@ import { addObservablesTo, addSubscribablesTo, addComputablesTo } from 'External
 
 import { SaveSettingStatus } from 'Common/Enums';
 import { SettingsAdmin, SettingsGet, SettingsCapa } from 'Common/Globals';
-import { translatorReload, convertLangName } from 'Common/Translator';
+import { translatorReload, convertLangName, getErrorMessage } from 'Common/Translator';
 
-import { AbstractViewSettings } from 'Knoin/AbstractViews';
+import { AbstractViewSettings, saveOnChange } from 'Knoin/AbstractViews';
 import { showScreenPopup } from 'Knoin/Knoin';
 
 import Remote from 'Remote/Admin/Fetch';
@@ -66,23 +66,20 @@ export class AdminSettingsGeneral extends AbstractViewSettings {
 		const fReloadLanguageHelper = (saveSettingsStep) => () => {
 				this.languageAdminTrigger(saveSettingsStep);
 				setTimeout(() => this.languageAdminTrigger(SaveSettingStatus.Idle), 1000);
-			},
-			fSaveHelper = key => value => Remote.saveSetting(key, value);
+			};
 
 		addSubscribablesTo(this, {
 			languageAdmin: value => {
 				this.languageAdminTrigger(SaveSettingStatus.Saving);
 				translatorReload(value, 1)
 					.then(fReloadLanguageHelper(SaveSettingStatus.Success), fReloadLanguageHelper(SaveSettingStatus.Failed))
-					.then(() => Remote.saveSetting('languageAdmin', value));
-			},
-
-			capaAdditionalAccounts: fSaveHelper('CapaAdditionalAccounts'),
-
-			capaIdentities: fSaveHelper('CapaIdentities'),
-
-			capaAttachmentThumbnails: fSaveHelper('CapaAttachmentThumbnails')
+					.then(() => Remote.saveSetting('languageAdmin', value,
+						(iError, data) => iError && alert(getErrorMessage(iError, data))));
+			}
 		});
+
+		['capaAdditionalAccounts', 'capaIdentities', 'capaAttachmentThumbnails'].forEach(name =>
+			saveOnChange(this[name], name[0].toUpperCase() + name.slice(1)));
 	}
 
 	selectLanguage() {

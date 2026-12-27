@@ -27,14 +27,20 @@ class FileStorage implements \RainLoop\Providers\Files\IFiles
 
 	public function PutFile(\RainLoop\Model\Account $oAccount, string $sKey, /*resource*/ $rSource) : bool
 	{
-		return (new \SnappyMail\Storage\AccountPath($this->sDataPath))->Atomic(function () use ($oAccount, $sKey, $rSource) {
+		if (!$rSource) {
+			return false;
+		}
+		// The source can be a slow mail server. All accounts wait for the lock, so receive everything before.
+		$rCopy = \tmpfile();
+		if (!$rCopy || 0 > \MailSo\Base\Utils::WriteStream($rSource, $rCopy) || !\rewind($rCopy)) {
+			return false;
+		}
+		return (new \SnappyMail\Storage\AccountPath($this->sDataPath))->Atomic(function () use ($oAccount, $sKey, $rCopy) {
 			$bResult = false;
-			if ($rSource) {
-				$rOpenOutput = \fopen($this->generateFullFileName($oAccount, $sKey, true), 'w+b');
-				if ($rOpenOutput) {
-					$bResult = (false !== \MailSo\Base\Utils::WriteStream($rSource, $rOpenOutput));
-					\fclose($rOpenOutput);
-				}
+			$rOpenOutput = \fopen($this->generateFullFileName($oAccount, $sKey, true), 'w+b');
+			if ($rOpenOutput) {
+				$bResult = 0 <= \MailSo\Base\Utils::WriteStream($rCopy, $rOpenOutput);
+				\fclose($rOpenOutput);
 			}
 			return $bResult;
 		});

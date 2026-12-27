@@ -20,6 +20,7 @@ class PdoAddressBook
 
 	private static $aSearchInFields = [
 		PropertyType::EMAIl,
+		PropertyType::FULLNAME,
 		PropertyType::FIRST_NAME,
 		PropertyType::LAST_NAME,
 		PropertyType::NICK_NAME
@@ -183,6 +184,7 @@ class PdoAddressBook
 	public function Sync(?callable $reload = null, string $confirmation = '') : bool
 	{
 		$aNotice = ['keptBoth' => false, 'deletionSkipped' => false];
+		$this->sDavProblem = '';
 		try {
 			return $this->withSyncLock(function () use ($reload, $confirmation, &$aNotice) {
 				if ($reload) {
@@ -191,7 +193,7 @@ class PdoAddressBook
 				return $this->synchronize($aNotice, $confirmation);
 			});
 		} finally {
-			if (\in_array(true, $aNotice, true)) {
+			if (\array_filter($aNotice)) {
 				\SnappyMail\HTTP\Stream::JSON(['ContactsSyncNotice' => $aNotice]);
 			}
 		}
@@ -223,10 +225,11 @@ class PdoAddressBook
 			$oClient = $this->getDavClient();
 		} catch (\SnappyMail\DAV\UriException $e) {
 			$this->logException($e);
-			return false;
+			$oClient = null;
 		}
 		if (!$oClient) {
 			\SnappyMail\Log::warning('PdoAddressBook', 'Sync() invalid DavClient');
+			$aNotice['error'] = $this->sDavProblem ?: 'address';
 			return false;
 		}
 
@@ -236,6 +239,7 @@ class PdoAddressBook
 		$aRemoteSyncData = $this->prepareDavSyncData($oClient, $sPath);
 		if (false === $aRemoteSyncData) {
 			\SnappyMail\Log::info('PdoAddressBook', 'Sync() no data to sync');
+			$aNotice['error'] = $this->sDavProblem;
 			return false;
 		}
 		$time = \microtime(true) - $time;
@@ -250,7 +254,8 @@ class PdoAddressBook
 		$oClient->pinCollection = true;
 		$binding = new DavBinding($this->syncPath() . '.json');
 		$rows = $this->syncRows();
-		if (!$binding->check($sPath, $this->aDAVConfig['User'], $rows, $aRemoteSyncData, $confirmation, $aNotice)) {
+		if (!$binding->check($sPath, $this->aDAVConfig['User'], $rows, $aRemoteSyncData, $confirmation, $aNotice,
+			DavBinding::isAddress($sPath, $this->aDAVConfig['Url']))) {
 			return !empty($aNotice['rebound']);
 		}
 		if (!$aRemoteSyncData && $binding->hasHistory($rows)) {
@@ -296,6 +301,16 @@ class PdoAddressBook
 			\SnappyMail\Log::info('PdoAddressBook', 'Sync() is import and export');
 		} else {
 			\SnappyMail\Log::info('PdoAddressBook', 'Sync() is import only');
+		}
+
+		// Earlier versions decoded the names of the files twice
+		foreach (\array_diff_key($aRemoteSyncData, $aLocalSyncData) as $sKey => $aRemote) {
+			$sOldKey = \urldecode($sKey);
+			$aData = $aLocalSyncData[$sOldKey] ?? null;
+			if ($aData && !isset($aRemoteSyncData[$sOldKey]) && ($aData['deleted'] || '' !== $aData['etag'])) {
+				$aLocalSyncData[$sKey] = $aData;
+				unset($aLocalSyncData[$sOldKey]);
+			}
 		}
 
 		// Deletions made here. A tombstone is only removed once its outcome is known.
@@ -392,6 +407,19 @@ class PdoAddressBook
 					\SnappyMail\Log::warning('PdoAddressBook', "Local contact {$sKey} not found");
 					continue;
 				}
+				// Not every UID can be the name of a file. Stored first, so that the next sync
+				// recognizes the contact when the answer gets lost.
+				if ($bNew && !\preg_match('/^[A-Za-z0-9._~@:-]{1,200}$/D', $oContact->IdContactStr)) {
+					$oContact->IdContactStr = \SnappyMail\UUID::generate();
+					$this->prepareAndExecute('UPDATE rainloop_ab_contacts SET id_contact_str = :id_contact_str
+						WHERE id_user = :id_user AND id_contact = :id_contact',
+						array(
+							':id_user' => array($this->iUserID, \PDO::PARAM_INT),
+							':id_contact' => array($mID, \PDO::PARAM_INT),
+							':id_contact_str' => array($oContact->IdContactStr, \PDO::PARAM_STR)
+						)
+					);
+				}
 				// Never replace a server version that we have not seen
 				$aHeaders = array($bNew ? 'If-None-Match: *' : 'If-Match: "' . $aRemote['etag'] . '"');
 				\SnappyMail\Log::info('PdoAddressBook', "Update contact {$sKey} in DAV");
@@ -403,6 +431,15 @@ class PdoAddressBook
 				}
 				$oResponse = $this->davClientRequest($oClient, 'PUT', $href,
 					$oContact->vCard->serialize() . "\r\n\r\n", $aHeaders, $iStatus);
+				if (!$bNew && \in_array($iStatus, [400, 403, 409], true)) {
+					// Earlier versions replaced the UID of a card by the name of its file, which a server can refuse
+					$oRemoteVCard = $this->fetchDavVCard($oClient, $href);
+					if ($oRemoteVCard && (string) $oRemoteVCard->UID !== (string) $oContact->vCard->UID) {
+						$oContact->vCard->UID = (string) $oRemoteVCard->UID;
+						$oResponse = $this->davClientRequest($oClient, 'PUT', $href,
+							$oContact->vCard->serialize() . "\r\n\r\n", $aHeaders, $iStatus);
+					}
+				}
 				// 202 only promises the write, so the edit stays pending
 				if (!$oResponse || !\in_array($iStatus, [200, 201, 204], true)) {
 					\SnappyMail\Log::warning('PdoAddressBook', "Update/create remote failed");
@@ -440,9 +477,9 @@ class PdoAddressBook
 				\SnappyMail\Log::error('PdoAddressBook', "Import remote contact {$sKey} failed");
 				// An edit waiting for this version could not be handled
 				$bFailed = $bFailed || !empty($aLocal['pending']);
+				$aNotice['skipped'] = 1 + ($aNotice['skipped'] ?? 0);
 				continue;
 			}
-			$oVCard->UID = $aData['uid'];
 
 			$sPending = '';
 			$oLocalVCard = null;
@@ -464,6 +501,7 @@ class PdoAddressBook
 				$oContact = new Contact();
 			}
 
+			$oContact->IdContactStr = $aData['uid'];
 			$oContact->setVCard($oVCard);
 			$bConflict = $oLocalVCard && static::vCardContent($oLocalVCard) !== static::vCardContent($oContact->vCard);
 
@@ -514,7 +552,8 @@ class PdoAddressBook
 
 			if (!empty($sBody)) {
 				try {
-					$oVCard = \Sabre\VObject\Reader::read($sBody);
+					$oVCard = \Sabre\VObject\Reader::read($sBody,
+						\Sabre\VObject\Reader::OPTION_FORGIVING | \Sabre\VObject\Reader::OPTION_IGNORE_INVALID_LINES);
 					return $oVCard instanceof VCard ? $oVCard : null;
 				} catch (\Throwable $oExc) {
 					$this->logException($oExc);
@@ -532,7 +571,6 @@ class PdoAddressBook
 		if (!$oVCard) {
 			return false;
 		}
-		$oVCard->UID = $aRemote['uid'];
 		// All or nothing: a tombstone that stays keeps its old ETag and can never delete the newer version
 		return true === $this->inTransaction(function () use ($oVCard, $aRemote, $iIdContact) : bool {
 			if (!$this->lockContact($iIdContact, true)) {
@@ -540,6 +578,7 @@ class PdoAddressBook
 			}
 			$oContact = new Contact();
 			$oContact->id = (string) $iIdContact;
+			$oContact->IdContactStr = $aRemote['uid'];
 			$oContact->setVCard($oVCard);
 			$oContact->Etag = $aRemote['etag'];
 			if (!$this->saveContact($oContact, false)) {
@@ -629,6 +668,8 @@ class PdoAddressBook
 		// Both sides through the stored jCard form
 		foreach (\Sabre\VObject\Reader::readJson(\json_encode($oVCard))->children() as $oProperty) {
 			if (!\in_array($oProperty->name, ['VERSION', 'PRODID', 'REV', 'UID'])) {
+				// Servers may sort the parameters
+				\ksort($oProperty->parameters);
 				$aLines[] = $oProperty->serialize();
 			}
 		}
@@ -725,6 +766,54 @@ class PdoAddressBook
 	}
 
 	/**
+	 * Stores many contacts with few transactions, each one is slow.
+	 * One contact that can't be stored must not stop the others.
+	 */
+	public function ImportContacts(iterable $aContacts, int &$iCount, int &$iFailed) : void
+	{
+		$iOpen = 0;
+		$cCommit = function () use (&$iOpen, &$iCount, &$iFailed) {
+			try {
+				$this->getPDO()->inTransaction() && $this->commit() ? $iCount += $iOpen : $iFailed += $iOpen;
+			} catch (\Throwable $oException) {
+				$this->logException($oException);
+				$this->getPDO()->inTransaction() && $this->rollBack();
+				$iFailed += $iOpen;
+			}
+			$iOpen = 0;
+		};
+		try {
+			foreach ($aContacts as $oContact) {
+				$bSaved = false;
+				if ($oContact) {
+					try {
+						$this->getPDO()->inTransaction() || $this->beginTransaction();
+						$this->getPDO()->exec('SAVEPOINT import_contact');
+						$bSaved = $this->saveContact($oContact, true);
+						$this->getPDO()->exec('RELEASE SAVEPOINT import_contact');
+					} catch (\Throwable $oException) {
+						$bSaved = false;
+						$this->logException($oException);
+						try {
+							$this->getPDO()->exec('ROLLBACK TO SAVEPOINT import_contact');
+						} catch (\Throwable $oException) {
+							// The database gave up the whole transaction
+							$this->logException($oException);
+							$this->getPDO()->inTransaction() && $this->rollBack();
+							$iFailed += $iOpen;
+							$iOpen = 0;
+						}
+					}
+				}
+				$bSaved ? ++$iOpen : ++$iFailed;
+				100 > $iOpen || $cCommit();
+			}
+		} finally {
+			$cCommit();
+		}
+	}
+
+	/**
 	 * @param bool $bPending false only when the data comes from the CardDAV server
 	 */
 	private function saveContact(Contact $oContact, bool $bPending) : bool
@@ -743,7 +832,8 @@ class PdoAddressBook
 //		$oContact->REV = \time();
 
 		try {
-			$sFullName = (string) $oContact->vCard->FN;
+			// The size of the column, the card itself keeps the complete name
+			$sFullName = \mb_substr((string) $oContact->vCard->FN, 0, 255, 'UTF-8');
 
 			$aFreq = array();
 			if ($bUpdate) {
@@ -1049,7 +1139,7 @@ class PdoAddressBook
 			$sSql = 'SELECT DISTINCT id_contact FROM rainloop_ab_properties '.
 				'WHERE (id_user = :id_user) AND prop_type IN ('.$sSearchTypes.') AND ('.
 				'prop_value LIKE :search ESCAPE \'=\''.
-(\strlen($sLowerSearch) ? ' OR (prop_value_lower <> \'\' AND prop_value_lower LIKE :search_lower ESCAPE \'=\')' : '').
+(\strlen($sLowerSearch) ? ' OR (prop_value_lower <> \'\' AND ' . $this->foldColumn('prop_value_lower') . ' LIKE :search_lower ESCAPE \'=\')' : '').
 				')';
 
 			$aParams = array(
@@ -1089,12 +1179,12 @@ class PdoAddressBook
 				c.etag,
 				p.prop_value as jcard
 			FROM rainloop_ab_contacts AS c
-			LEFT JOIN rainloop_ab_properties AS p ON (p.id_contact = c.id_contact AND p.prop_type = :prop_type)
+			LEFT JOIN rainloop_ab_properties AS p ON (p.id_contact = c.id_contact AND p.id_user = c.id_user AND p.prop_type = :prop_type)
 			WHERE c.deleted = 0 AND c.id_user = :id_user';
 			if (\count($aSearchIds)) {
 				$sSql .= ' AND c.id_contact IN ('.\implode(',', $aSearchIds).')';
 			}
-			$sSql .= ' ORDER BY display ASC LIMIT :limit OFFSET :offset';
+			$sSql .= ' ORDER BY ' . $this->foldColumn('display') . ' ASC, display ASC LIMIT :limit OFFSET :offset';
 
 			$aParams = array(
 				':id_user' => array($this->iUserID, \PDO::PARAM_INT),
@@ -1125,7 +1215,7 @@ class PdoAddressBook
 		 AND prop_type = '.PropertyType::JCARD.'
 		 AND ('.
 			'prop_value LIKE :search ESCAPE \'=\''
-				. (\strlen($sLowerSearch) ? ' OR (prop_value_lower <> \'\' AND prop_value_lower LIKE :search_lower ESCAPE \'=\')' : '').
+				. (\strlen($sLowerSearch) ? ' OR (prop_value_lower <> \'\' AND ' . $this->foldColumn('prop_value_lower') . ' LIKE :search_lower ESCAPE \'=\')' : '').
 			')';
 		$aParams = array(
 			':id_user' => array($this->iUserID, \PDO::PARAM_INT),
@@ -1160,7 +1250,7 @@ class PdoAddressBook
 			c.etag,
 			p.prop_value as jcard
 		FROM rainloop_ab_contacts AS c
-		LEFT JOIN rainloop_ab_properties AS p ON (p.id_contact = c.id_contact AND p.prop_type = :prop_type)
+		LEFT JOIN rainloop_ab_properties AS p ON (p.id_contact = c.id_contact AND p.id_user = c.id_user AND p.prop_type = :prop_type)
 		WHERE c.id_user = :id_user AND c.deleted = 0';
 
 		$aParams = array(
@@ -1209,7 +1299,7 @@ class PdoAddressBook
 		$sSql = 'SELECT id_contact, id_prop, prop_type, prop_value FROM rainloop_ab_properties '.
 			'WHERE (id_user = :id_user) AND prop_type IN ('.$sTypes.') AND ('.
 			'prop_value LIKE :search ESCAPE \'=\''.
-(\strlen($sLowerSearch) ? ' OR (prop_value_lower <> \'\' AND prop_value_lower LIKE :search_lower ESCAPE \'=\')' : '').
+(\strlen($sLowerSearch) ? ' OR (prop_value_lower <> \'\' AND ' . $this->foldColumn('prop_value_lower') . ' LIKE :search_lower ESCAPE \'=\')' : '').
 			')'
 		;
 
@@ -1245,7 +1335,7 @@ class PdoAddressBook
 						$aIdContacts[$iIdContact] = $iIdContact;
 						$aIdProps[$iIdProp] = $iIdProp;
 
-						if (\in_array($iType, array(PropertyType::LAST_NAME, PropertyType::FIRST_NAME, PropertyType::NICK_NAME))) {
+						if (\in_array($iType, array(PropertyType::FULLNAME, PropertyType::LAST_NAME, PropertyType::FIRST_NAME, PropertyType::NICK_NAME))) {
 							if (!isset($aContactAllAccess[$iIdContact])) {
 								$aContactAllAccess[$iIdContact] = array();
 							}
@@ -1272,6 +1362,7 @@ class PdoAddressBook
 					$aFetch = $oStmt->fetchAll(\PDO::FETCH_ASSOC);
 					if (\is_array($aFetch) && \count($aFetch)) {
 						$aNames = array();
+						$aFullNames = array();
 						$aEmails = array();
 
 						foreach ($aFetch as $aItem) {
@@ -1282,6 +1373,9 @@ class PdoAddressBook
 
 								if (PropertyType::NICK_NAME === $iType) {
 									$aNicks[$iIdContact] = $aItem['prop_value'];
+								}
+								else if (PropertyType::FULLNAME === $iType) {
+									$aFullNames[$iIdContact] = $aItem['prop_value'];
 								}
 								else if (\in_array($iType, array(PropertyType::LAST_NAME, PropertyType::FIRST_NAME))) {
 									if (!isset($aNames[$iIdContact])) {
@@ -1303,11 +1397,11 @@ class PdoAddressBook
 
 						foreach ($aEmails as $iId => $aItems) {
 							if (isset($aContactAllAccess[$iId])) {
-								$bName = \in_array(PropertyType::FIRST_NAME, $aContactAllAccess[$iId]) || \in_array(PropertyType::LAST_NAME, $aContactAllAccess[$iId]);
+								$bName = \in_array(PropertyType::FULLNAME, $aContactAllAccess[$iId]) || \in_array(PropertyType::FIRST_NAME, $aContactAllAccess[$iId]) || \in_array(PropertyType::LAST_NAME, $aContactAllAccess[$iId]);
 								$bNick = \in_array(PropertyType::NICK_NAME, $aContactAllAccess[$iId]);
 
 								$aNameItem = isset($aNames[$iId]) && \is_array($aNames[$iId]) ? $aNames[$iId] : array('', '');
-								$sNameItem = \trim($aNameItem[0].' '.$aNameItem[1]);
+								$sNameItem = \trim($aNameItem[0].' '.$aNameItem[1]) ?: ($aFullNames[$iId] ?? '');
 
 								$sNickItem = isset($aNicks[$iId]) ? $aNicks[$iId] : '';
 
@@ -1327,7 +1421,7 @@ class PdoAddressBook
 							}
 							else {
 								$aNameItem = isset($aNames[$iId]) && \is_array($aNames[$iId]) ? $aNames[$iId] : array('', '');
-								$sNameItem = \trim($aNameItem[0].' '.$aNameItem[1]);
+								$sNameItem = \trim($aNameItem[0].' '.$aNameItem[1]) ?: ($aFullNames[$iId] ?? '');
 								if (0 === \strlen($sNameItem)) {
 									$sNameItem = isset($aNicks[$iId]) ? $aNicks[$iId] : '';
 								}
@@ -1437,8 +1531,14 @@ class PdoAddressBook
 				}
 				if ('' !== \trim($oEmail->GetDisplayName())) {
 					$sFirst = $sLast = '';
-					$sFullName = $oEmail->GetDisplayName();
-					if (false !== \strpos($sFullName, ' ')) {
+					$sFullName = \trim($oEmail->GetDisplayName());
+					$aNames = \explode(',', $sFullName);
+					if (2 === \count($aNames) && !\preg_match('/^\s*(?:$|(?:inc|ltd|llc|corp|co|gmbh|ag|kg|jr|sr|ph\.?d|m\.?[ad]|esq)\b)/i', $aNames[1])) {
+						// "Last name, first name", as Exchange writes it
+						[$sLast, $sFirst] = \array_map('trim', $aNames);
+					} else if (1 < \count($aNames)) {
+						$sFirst = $sFullName;
+					} else if (false !== \strpos($sFullName, ' ')) {
 						$aNames = \explode(' ', $sFullName, 2);
 						$sFirst = isset($aNames[0]) ? $aNames[0] : '';
 						$sLast = isset($aNames[1]) ? $aNames[1] : '';
@@ -1447,6 +1547,7 @@ class PdoAddressBook
 					}
 					if (\strlen($sFirst) || \strlen($sLast)) {
 						$oVCard->N = array($sLast, $sFirst, '', '', '');
+						$oVCard->FN = $sFullName;
 						$bValid = true;
 					}
 				}
@@ -1511,10 +1612,17 @@ class PdoAddressBook
 			case 'mysql':
 			case 'pgsql':
 			case 'sqlite':
-				$mCache = $this->dataBaseUpgrade(
-					$this->settings->driver.'-ab-version',
-					PdoSchema::getForDbType($this->settings->driver)
-				);
+				// Two first requests at the same time must not both create the tables
+				$rLock = @\fopen(APP_PRIVATE_DATA . 'contacts-schema.lock', 'c');
+				$rLock && \flock($rLock, LOCK_EX);
+				try {
+					$mCache = $this->dataBaseUpgrade(
+						$this->settings->driver.'-ab-version',
+						PdoSchema::getForDbType($this->settings->driver)
+					);
+				} finally {
+					$rLock && \fclose($rLock);
+				}
 				break;
 		}
 
@@ -1557,7 +1665,8 @@ class PdoAddressBook
 	{
 		return '%'.\str_replace(array($sEscapeSign, '_', '%'),
 			array($sEscapeSign.$sEscapeSign, $sEscapeSign.'_', $sEscapeSign.'%'),
-				(string) \mb_strtolower($sSearch)).'%';
+				// Like the column it is compared with
+				'' === $this->foldColumn('') ? (string) \mb_strtolower($sSearch) : static::foldText($sSearch)).'%';
 	}
 
 	protected function getPdoSettings() : \RainLoop\Pdo\Settings
@@ -1609,9 +1718,14 @@ class PdoAddressBook
 
 		if (!$bSkipInsert) {
 			$oStmt->closeCursor();
-			$oStmt = $this->prepareAndExecute('INSERT INTO rainloop_users (rl_email) VALUES (:rl_email)',
-				array(':rl_email' => array($sEmail, \PDO::PARAM_STR))
-			);
+			try {
+				$oStmt = $this->prepareAndExecute('INSERT INTO rainloop_users (rl_email) VALUES (:rl_email)',
+					array(':rl_email' => array($sEmail, \PDO::PARAM_STR))
+				);
+			} catch (\PDOException $oException) {
+				// Another request was faster, or there is no such row and the next call reports it
+				$this->logException($oException);
+			}
 			return $this->getUserId($sEmail, true);
 		}
 

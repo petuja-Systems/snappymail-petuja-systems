@@ -75,7 +75,23 @@ class Contact implements \JsonSerializable
 		$rev = new \DateTime($oVCard->REV[0]->getJsonValue());
 		$this->Changed = $rev->getTimestamp();
 */
-		$this->IdContactStr = $sUid;
+		// On a CardDAV server the name of the file, which can differ from the UID
+		if ('' === $this->IdContactStr) {
+			$this->IdContactStr = $sUid;
+		}
+	}
+
+	/** Tells whether two copies hold the same data, apart from what every save changes */
+	public function version() : string
+	{
+		$aLines = array();
+		foreach ($this->vCard->children() as $oProperty) {
+			if (!\in_array($oProperty->name, ['VERSION', 'PRODID', 'REV', 'UID'])) {
+				$aLines[] = \json_encode($oProperty);
+			}
+		}
+		\sort($aLines);
+		return \sha1(\implode("\n", $aLines));
 	}
 
 	#[\ReturnTypeWillChange]
@@ -85,6 +101,7 @@ class Contact implements \JsonSerializable
 			'@Object' => 'Object/Contact',
 			'id' => $this->id,
 			'readOnly' => $this->ReadOnly,
+			'version' => $this->vCard ? $this->version() : '',
 			'jCard' => $this->vCard
 		);
 	}

@@ -70,15 +70,24 @@
 			data-bind="textInput: adminPasswordNew2">
 	</div>
 	<div class="control-group">
-		<label data-i18n="LOGIN/LABEL_TOTP"></label>
+		<label data-i18n="TAB_SECURITY/LABEL_TOTP_SECRET"></label>
 		<input type="text" autocomplete="off" autocorrect="off" autocapitalize="off"
-			pattern="[A-Z2-7]{16,}"
+			pattern="[A-Z2-7]{16,}|\*{8}"
 			data-bind="textInput: adminTOTP">
-		<button type="button" data-bind="visible:!adminTOTP(), click:generateTOTP">Generate</button>
+		<button type="button" data-bind="visible:!adminTOTP(), click:generateTOTP" data-i18n="TAB_SECURITY/BUTTON_GENERATE"></button>
 	</div>
 	<div class="control-group">
 		<label></label>
 		<pre data-bind="text: viewQRCode" style="font-family:var(--fontMono);font-size:11px;letter-spacing:-1px;line-height:1;"></pre>
+	</div>
+	<div class="control-group" data-bind="visible: adminTOTPNew, css: {'error': adminTOTPError}">
+		<label for="admin-security-totp-code" data-i18n="LOGIN/LABEL_TOTP"></label>
+		<input id="admin-security-totp-code" type="text" autocomplete="one-time-code" inputmode="numeric" maxlength="6"
+			data-bind="textInput: adminTOTPCode">
+	</div>
+	<div class="control-group" data-bind="visible: saveError">
+		<label></label>
+		<div role="alert" class="alert" data-bind="text: saveErrorDesc"></div>
 	</div>
 	<div class="control-group">
 		<label></label>

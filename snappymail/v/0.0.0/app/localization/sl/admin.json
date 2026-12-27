@@ -66,6 +66,7 @@
 		"LABEL_ENABLE_CONTACTS": "Omogoči stike",
 		"LABEL_ALLOW_SYNC": "Dovoli sinhronizacijo stikov (zunanji CardDAV strežnik)",
 		"LABEL_STORAGE_TYPE": "Tip",
+		"TYPE_SAVED_AFTER_TEST": "Vrsta se shrani po uspešnem preizkusu.",
 		"LABEL_STORAGE_DSN": "Ime podatkovnega vira (DSN)",
 		"LABEL_STORAGE_USER": "Uporabnik",
 		"LABEL_STORAGE_PASSWORD": "Geslo",
@@ -84,6 +85,7 @@
 		"HTML_DOMAINS_HELPER": "Seznam domen, do katerih je omogočen dostop.\n<br>\nKliknite ime za konfiguracijo domene.\n"
 	},
 	"TAB_SECURITY": {
+		"BUTTON_GENERATE": "Ustvari",
 		"LEGEND_SECURITY": "Varnost",
 		"LABEL_USE_IMAGE_PROXY": "Uporabni lokalni posredniški strežnik za zunanje slike",
 		"LABEL_AUTO_VERIFY": "Verify signatures automatically",
@@ -93,20 +95,14 @@
 		"LABEL_CURRENT_PASSWORD": "Trenutno geslo",
 		"LABEL_NEW_PASSWORD": "Novo geslo",
 		"LABEL_REPEAT_PASSWORD": "Ponovno",
+		"PASSWORD_TOO_SHORT": "Novo geslo mora imeti vsaj 8 znakov.",
+		"LABEL_TOTP_SECRET": "Skrivnost TOTP",
 		"LABEL_REQUIRE_VERIFICATION": "Obvezno overjanje uporabljenega SSL certifikata",
 		"CRYPTO": "Crypto",
 		"LABEL_ALLOW_SELF_SIGNED": "Dovoli samopodpisane certifikate"
 	},
 	"TAB_ABOUT": {
-		"LEGEND_ABOUT": "Več o",
-		"LABEL_TAG_HINT": "Preprost, sodoben, in hiter spletni e-poštni odjemalec",
-		"LABEL_ALL_RIGHTS_RESERVED": "Vse pravice pridržane.",
-		"HINT_READ_CHANGE_LOG": "Preberite dnevnik sprememb pred posodobitvijo.",
-		"HINT_IS_UP_TO_DATE": "Ni novih posodobitev.",
-		"HTML_NEW_VERSION": "Na voljo je nova verzija <b>%VERSION%<\/b>.",
-		"LABEL_UPDATING": "Posodabljanje",
-		"LABEL_CHECKING": "Preverjanje za posdodobitve",
-		"BUTTON_RELEASES": "Releases"
+		"LEGEND_ABOUT": "Več o"
 	},
 	"POPUPS_DOMAIN_ALIAS": {
 		"TITLE_ADD_DOMAIN_ALIAS": "Dodajanje domene",
@@ -114,6 +110,7 @@
 		"LABEL_DOMAIN": "Domena"
 	},
 	"POPUPS_DOMAIN": {
+		"BUTTON_AUTOCONFIG": "Zaznaj nastavitve",
 		"TITLE_ADD_DOMAIN": "Dodajanje domene",
 		"TITLE_ADD_DOMAIN_WITH_NAME": "Dodajanje domene \"%NAME%\"",
 		"TITLE_EDIT_DOMAIN": "Urejanje domene \"%NAME%\"",
@@ -161,6 +158,9 @@
 		"RequestTimeout": "Request timed out",
 		"InvalidToken": "Neveljaven žeton",
 		"AuthError": "Spodletelo overjanje",
+		"InvalidInputArgument": "Neveljaven vhodni argument",
+		"AccountNotAllowed": "Račun ni dovoljen",
+		"DomainNotAllowed": "Domena ni dovoljena",
 		"DomainAlreadyExists": "Domena že obstaja",
 		"UnknownError": "Neznana napaka"
 	}

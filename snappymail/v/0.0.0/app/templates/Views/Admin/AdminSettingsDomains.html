@@ -27,7 +27,7 @@
 				<button type="button" class="delete-domain ui-icon ui-icon-only" data-bind="visible: !askDelete(), click: function (oDomain) { $root.domainForDeletion(oDomain); }" data-ui-icon="trash-2" data-i18n="[aria-label]GLOBAL/DELETE"></button>
 			</td>
 			<td>
-				<button type="button" class="disabled-domain ui-icon-only" data-bind="click: function (oDomain) { $root.disableDomain(oDomain); }, attr: {'aria-label': rl.i18n('TAB_DOMAINS/LABEL_TOGGLE_DOMAIN_ENABLED', { NAME: name }), 'aria-pressed': !disabled(), 'data-ui-icon': disabled() ? 'square' : 'square-check'}"></button>
+				<button type="button" class="disabled-domain ui-icon-only" data-bind="click: function (oDomain) { $root.disableDomain(oDomain); }, attr: {'aria-label': rl.i18n('TAB_DOMAINS/LABEL_TOGGLE_DOMAIN_ENABLED', { NAME: name }), 'aria-pressed': disabled() ? 'false' : 'true', 'data-ui-icon': disabled() ? 'square' : 'square-check'}"></button>
 			</td>
 		</tr>
 	</tbody>

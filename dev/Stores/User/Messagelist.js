@@ -13,7 +13,7 @@ import {
 	setFolderETag
 } from 'Common/Cache';
 
-import { mailBox } from 'Common/Links';
+import { mailBox, mailBoxMessage } from 'Common/Links';
 import { i18n, getNotification } from 'Common/Translator';
 
 import { EmailCollectionModel } from 'Model/EmailCollection';
@@ -170,21 +170,22 @@ MessagelistUserStore.notifyNewMessages = (folder, newMessages) => {
 
 		SMAudio.playNotification();
 
-		const len = newMessages.length;
+		const len = newMessages.length,
+			hash = name => getFolderFromCacheList(name)?.fullNameHash || name;
 		if (3 < len) {
 			NotificationUserStore.display(
 				AccountUserStore.email(),
 				i18n('MESSAGE_LIST/NEW_MESSAGE_NOTIFICATION', {
 					COUNT: len
 				}),
-				{ Url: mailBox(newMessages[0].folder) }
+				{ Url: mailBox(hash(newMessages[0].folder)) }
 			);
 		} else {
 			newMessages.forEach(item => {
 				NotificationUserStore.display(
 					EmailCollectionModel.reviveFromJson(item.from).toString(),
 					item.subject,
-					{ folder: item.folder, uid: item.uid }
+					{ folder: item.folder, uid: item.uid, Url: mailBoxMessage(hash(item.folder), item.uid) }
 				);
 			});
 		}
@@ -251,6 +252,7 @@ MessagelistUserStore.reload = (bDropPagePosition = false, bDropCurrentFolderCach
 				if ('reload' != oData?.name) {
 					error = getNotification(iError);
 					MessagelistUserStore.loading(false);
+					MessagelistUserStore.isIncomplete(false);
 //					if (Notifications.RequestAborted !== iError) {
 //						MessagelistUserStore([]);
 //					}
@@ -263,6 +265,8 @@ MessagelistUserStore.reload = (bDropPagePosition = false, bDropCurrentFolderCach
 						folderInfo = collection.folder,
 						folder = getFolderFromCacheList(folderInfo.name);
 					collection.folder = folderInfo.name;
+					// The uids of this list are only valid together with it
+					folder && (folder.listUidValidity = folderInfo.uidValidity);
 					if (folder && !bCached) {
 //						folder.revivePropertiesFromJson(result);
 						folder.expires = Date.now();
@@ -356,11 +360,28 @@ MessagelistUserStore.reload = (bDropPagePosition = false, bDropCurrentFolderCach
 };
 
 /**
+ * The list was already changed, so show again what the server has
+ */
+MessagelistUserStore.onActionError = iError => {
+	if (iError) {
+		MessagelistUserStore.isIncomplete(false);
+		MessagelistUserStore.reload(false, true);
+		alert(getNotification(iError));
+	}
+};
+
+MessagelistUserStore.uidValidity = folderFullName => getFolderFromCacheList(folderFullName)?.listUidValidity || 0;
+
+/**
  * @param {string} sFolderFullName
  * @param {number} iSetAction
  * @param {Array=} messages = null
+ * @param {boolean=} quiet = false
+ * @param {boolean=} threads = false Read and unread for all messages of a collapsed conversation
  */
-MessagelistUserStore.setAction = (sFolderFullName, iSetAction, messages) => {
+MessagelistUserStore.setAction = (sFolderFullName, iSetAction, messages, quiet, threads) => {
+	const callback = quiet ? null : MessagelistUserStore.onActionError,
+		uidValidity = MessagelistUserStore.uidValidity(sFolderFullName);
 	messages = messages || MessagelistUserStore.listChecked();
 
 	let folder,
@@ -369,6 +390,10 @@ MessagelistUserStore.setAction = (sFolderFullName, iSetAction, messages) => {
 
 	if (iSetAction == MessageSetAction.SetSeen) {
 		messages.forEach(oMessage => {
+			if (threads && oMessage.threadsLen()) {
+				rootUids.push(...oMessage.threadUnseen());
+				oMessage.threadUnseen([]);
+			}
 			if (oMessage.isUnseen() && rootUids.push(oMessage.uid)) {
 				oMessage.flags.push('\\seen');
 				if (oMessage.threads().length > 0 && oMessage.threadUnseen().includes(oMessage.uid)) {
@@ -378,6 +403,10 @@ MessagelistUserStore.setAction = (sFolderFullName, iSetAction, messages) => {
 		});
 	} else if (iSetAction == MessageSetAction.UnsetSeen) {
 		messages.forEach(oMessage => {
+			if (threads && oMessage.threadsLen()) {
+				rootUids.push(...oMessage.threads().filter(uid => !oMessage.threadUnseen().includes(uid)));
+				oMessage.threadUnseen([...oMessage.threads()]);
+			}
 			if (!oMessage.isUnseen() && rootUids.push(oMessage.uid)) {
 				oMessage.flags.remove('\\seen');
 				if (oMessage.threads().length > 0 && !oMessage.threadUnseen().includes(oMessage.uid)) {
@@ -415,8 +444,9 @@ MessagelistUserStore.setAction = (sFolderFullName, iSetAction, messages) => {
 				if (folder) {
 					folder.unreadEmails(Math.max(0, folder.unreadEmails() + length));
 				}
-				Remote.request('MessageSetSeen', null, {
+				Remote.request('MessageSetSeen', callback, {
 					folder: sFolderFullName,
+					uidValidity: uidValidity,
 					uids: rootUids.join(','),
 					setAction: iSetAction == MessageSetAction.SetSeen ? 1 : 0
 				});
@@ -424,8 +454,9 @@ MessagelistUserStore.setAction = (sFolderFullName, iSetAction, messages) => {
 
 			case MessageSetAction.SetFlag:
 			case MessageSetAction.UnsetFlag:
-				Remote.request('MessageSetFlagged', null, {
+				Remote.request('MessageSetFlagged', callback, {
 					folder: sFolderFullName,
+					uidValidity: uidValidity,
 					uids: rootUids.join(','),
 					setAction: iSetAction == MessageSetAction.SetFlag ? 1 : 0
 				});
@@ -433,8 +464,9 @@ MessagelistUserStore.setAction = (sFolderFullName, iSetAction, messages) => {
 
 			case MessageSetAction.SetDeleted:
 			case MessageSetAction.UnsetDeleted:
-				Remote.request('MessageSetDeleted', null, {
+				Remote.request('MessageSetDeleted', callback, {
 					folder: sFolderFullName,
+					uidValidity: uidValidity,
 					uids: rootUids.join(','),
 					setAction: iSetAction == MessageSetAction.SetDeleted ? 1 : 0
 				});
@@ -455,7 +487,7 @@ MessagelistUserStore.moveMessages = (
 ) => {
 	const fromFolder = getFolderFromCacheList(fromFolderFullName);
 
-	if (!fromFolder || !oUids?.size) return;
+	if (!fromFolder || !oUids?.size || fromFolderFullName === toFolderFullName) return;
 
 	let unseenCount = 0,
 		setPage = 0,
@@ -471,8 +503,7 @@ MessagelistUserStore.moveMessages = (
 				: [],
 		moveOrDeleteResponseHelper = (iError, oData) => {
 			if (iError) {
-				setFolderETag(FolderUserStore.currentFolderFullName(), '');
-				alert(getNotification(iError));
+				MessagelistUserStore.onActionError(iError);
 			} else if (FolderUserStore.currentFolder()) {
 				if (2 === arrayLength(oData.Result)) {
 					setFolderETag(oData.Result[0], oData.Result[1]);
@@ -547,14 +578,15 @@ MessagelistUserStore.moveMessages = (
 	}
 
 	if (toFolderFullName) {
-		if (toFolder && fromFolderFullName != toFolderFullName) {
+		if (toFolder) {
 			const params =  {
+				uidValidity: MessagelistUserStore.uidValidity(fromFolderFullName),
 				fromFolder: fromFolderFullName,
 				toFolder: toFolderFullName,
 				uids: [...oUids].join(',')
 			};
 			if (copy) {
-				Remote.request('MessageCopy', null, params);
+				Remote.request('MessageCopy', MessagelistUserStore.onActionError, params);
 			} else {
 				const
 					isSpam = spamFolder === toFolderFullName,
@@ -569,6 +601,7 @@ MessagelistUserStore.moveMessages = (
 			moveOrDeleteResponseHelper,
 			{
 				folder: fromFolderFullName,
+				uidValidity: MessagelistUserStore.uidValidity(fromFolderFullName),
 				uids: [...oUids].join(',')
 			}
 		);

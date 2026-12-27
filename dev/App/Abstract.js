@@ -46,6 +46,19 @@ export class AbstractApp {
 		register('Select', SelectComponent);
 		register('Checkbox', CheckboxComponent);
 
+		// The tabs of the dialogs are labels of hidden radio buttons
+		const tab = '.tabs > label[role="tab"]',
+			updateTabs = () => document.querySelectorAll(tab).forEach(label =>
+				label.setAttribute('aria-selected', !!label.control?.checked));
+		addEventListener('change', event => event.target.matches?.('.tabs > input') && updateTabs());
+		addEventListener('rl-vm-visible', updateTabs);
+		addEventListener('keydown', event => {
+			if (['Enter', ' '].includes(event.key) && event.target.matches?.(tab)) {
+				event.preventDefault();
+				event.target.click();
+			}
+		});
+
 		initOnStartOrLangChange();
 
 		LanguageStore.populate();

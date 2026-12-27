@@ -1,4 +1,5 @@
 <header class="b-header-toolbar g-ui-user-select-none">
+	<h3 class="visually-hidden" data-i18n="GLOBAL/CONTACTS"></h3>
 
 	<a href="#" class="close" data-bind="click: tryToClose" data-ui-icon="x" data-i18n="[title]GLOBAL/CLOSE"></a>
 
@@ -80,17 +81,25 @@
 				data-i18n="CONTACTS/CONTACT_VIEW_DESC"></div>
 			<div class="tabs" data-bind="visible: contact, i18nUpdate: contact">
 				<!-- ko with: contact -->
+				<div role="tablist" class="visually-hidden" aria-owns="tab-contact-label tab-contact-business-label tab-contact-crypto-label"></div>
 				<input type="radio" name="contacttabs" id="tab-contact" checked>
-				<label for="tab-contact"
+				<label id="tab-contact-label" for="tab-contact"
 					role="tab"
 					aria-selected="true"
-					aria-controls="panel1"
 					tabindex="0"
 					data-i18n="CONTACTS/TAB_CONTACT"></label>
-				<div class="form-horizontal tab-content" role="tabpanel" aria-hidden="false">
+				<div class="form-horizontal tab-content" role="tabpanel">
 					<div class="control-group">
 						<label class="ui-icon ui-icon-size-24" data-ui-icon="user-round" aria-hidden="true"></label>
 						<div>
+							<!-- ko if: onlyFormattedName -->
+							<div class="property-line" data-i18n="[title]CONTACTS/DISPLAY_NAME">
+								<span data-bind="text: formattedName"></span>
+								<input type="text"
+									autocomplete="off" autocorrect="off" autocapitalize="off"
+									data-bind="textInput: formattedName" data-i18n="[placeholder]CONTACTS/DISPLAY_NAME">
+							</div>
+							<!-- /ko -->
 							<div class="property-line" data-i18n="[title]CONTACTS/FIRST_NAME">
 								<span data-bind="text: givenName"></span>
 								<input type="text"
@@ -135,7 +144,7 @@
 							<label class="e-component e-checkbox material-design">
 								<div>
 									<input type="checkbox" data-bind="checked: sendToAll"/>
-									<div role="checkbox"></div>
+									<div></div>
 								</div>
 								<span data-i18n="CONTACTS/SEND_TO_ALL_CONTACT_EMAILS"></span>
 							</label>
@@ -145,7 +154,7 @@
 									<span data-bind="text: value"></span>
 									<input type="text"
 										autocomplete="off" autocorrect="off" autocapitalize="off"
-										data-bind="textInput: value">
+										data-i18n="[aria-label]GLOBAL/EMAIL" data-bind="textInput: value">
 								</div>
 							</div>
 							<a href="#" class="btn ui-icon" data-bind="visible: !readOnly(), click: addEmail" data-ui-icon="plus" data-i18n="[title]GLOBAL/EMAIL"></a>
@@ -159,7 +168,7 @@
 									<span data-bind="text: value"></span>
 									<input type="text"
 										autocomplete="off" autocorrect="off" autocapitalize="off"
-										data-bind="textInput: value">
+										data-i18n="[aria-label]CONTACTS/ADD_MENU_PHONE" data-bind="textInput: value">
 								</div>
 							</div>
 							<a href="#" class="btn ui-icon" data-bind="visible: !readOnly(), click: addTel" data-ui-icon="plus" data-i18n="[title]CONTACTS/ADD_MENU_PHONE"></a>
@@ -173,7 +182,7 @@
 									<span data-bind="text: value"></span>
 									<input type="text" placeholder="https://"
 										autocomplete="off" autocorrect="off" autocapitalize="off"
-										data-bind="textInput: value">
+										data-i18n="[aria-label]CONTACTS/ADD_MENU_URL" data-bind="textInput: value">
 								</div>
 							</div>
 							<a href="#" class="btn ui-icon" data-bind="visible: !readOnly(), click: addUrl" data-ui-icon="plus" data-i18n="[title]CONTACTS/ADD_MENU_URL"></a>
@@ -185,19 +194,18 @@
 							<span data-bind="text: note"></span>
 							<input type="text"
 								autocomplete="off" autocorrect="off" autocapitalize="off"
-								data-bind="textInput: note">
+								data-i18n="[aria-label]CONTACTS/ADD_MENU_NOTE" data-bind="textInput: note">
 						</div>
 					</div>
 				</div>
 <!--
 				<input type="radio" name="contacttabs" id="tab-contact-locations">
-				<label for="tab-contact-locations"
+				<label id="tab-contact-locations-label" for="tab-contact-locations"
 					role="tab"
 					aria-selected="false"
-					aria-controls="panel2"
 					tabindex="0"
 					data-i18n="CONTACTS/TAB_LOCATIONS"></label>
-				<div class="form-horizontal tab-content" role="tabpanel" aria-hidden="false">
+				<div class="form-horizontal tab-content" role="tabpanel">
 					<div data-bind="foreach: adr">
 						<div class="control-group">
 							<div data-bind="text: type"></div>
@@ -214,47 +222,45 @@
 				</div>
 -->
 				<input type="radio" name="contacttabs" id="tab-contact-business">
-				<label for="tab-contact-business"
+				<label id="tab-contact-business-label" for="tab-contact-business"
 					role="tab"
 					aria-selected="false"
-					aria-controls="panel3"
 					tabindex="0"
 					data-i18n="CONTACTS/TAB_BUSINESS"></label>
-				<div class="form-horizontal tab-content" role="tabpanel" aria-hidden="false">
+				<div class="form-horizontal tab-content" role="tabpanel">
 					<div class="control-group">
-						<label data-i18n="CONTACTS/LABEL_ORGANIZATION"></label>
+						<label for="contacts-org" data-i18n="CONTACTS/LABEL_ORGANIZATION"></label>
 						<span data-bind="text: org"></span>
-						<input type="text"
+						<input id="contacts-org" type="text"
 							autocomplete="off" autocorrect="off" autocapitalize="off"
 							data-bind="textInput: org">
 					</div>
 					<div class="control-group">
-						<label data-i18n="CONTACTS/LABEL_DEPARTMENT"></label>
+						<label for="contacts-department" data-i18n="CONTACTS/LABEL_DEPARTMENT"></label>
 						<span data-bind="text: department"></span>
-						<input type="text"
+						<input id="contacts-department" type="text"
 							autocomplete="off" autocorrect="off" autocapitalize="off"
 							data-bind="textInput: department">
 					</div>
 					<div class="control-group">
-						<label data-i18n="CONTACTS/LABEL_TITLE"></label>
+						<label for="contacts-title" data-i18n="CONTACTS/LABEL_TITLE"></label>
 						<span data-bind="text: title"></span>
-						<input type="text"
+						<input id="contacts-title" type="text"
 							autocomplete="off" autocorrect="off" autocapitalize="off"
 							data-bind="textInput: title">
 					</div>
 				</div>
 
 				<input type="radio" name="contacttabs" id="tab-contact-crypto">
-				<label for="tab-contact-crypto"
+				<label id="tab-contact-crypto-label" for="tab-contact-crypto"
 					role="tab"
 					aria-selected="false"
-					aria-controls="panel4"
 					tabindex="0"
 					data-i18n="CONTACTS/TAB_CRYPTO"></label>
-				<div class="form-horizontal tab-content" role="tabpanel" aria-hidden="false">
+				<div class="form-horizontal tab-content" role="tabpanel">
 					<div class="control-group">
-						<label data-i18n="CRYPTO/SIGN"></label>
-						<select name="x-crypto[signpref]" data-bind="value: signpref">
+						<label for="contacts-signpref" data-i18n="CRYPTO/SIGN"></label>
+						<select id="contacts-signpref" name="x-crypto[signpref]" data-bind="value: signpref">
 							<option value="Ask" data-i18n="CONTACTS/ASK"></option>
 							<option value="Never" data-i18n="CONTACTS/NEVER"></option>
 							<option value="Always" data-i18n="CONTACTS/ALWAYS"></option>
@@ -262,8 +268,8 @@
 						</select>
 					</div>
 					<div class="control-group">
-						<label data-i18n="CRYPTO/ENCRYPT"></label>
-						<select name="x-crypto[encryptpref]" data-bind="value: encryptpref">
+						<label for="contacts-encryptpref" data-i18n="CRYPTO/ENCRYPT"></label>
+						<select id="contacts-encryptpref" name="x-crypto[encryptpref]" data-bind="value: encryptpref">
 							<option value="Ask" data-i18n="CONTACTS/ASK"></option>
 							<option value="Never" data-i18n="CONTACTS/NEVER"></option>
 							<option value="Always" data-i18n="CONTACTS/ALWAYS"></option>

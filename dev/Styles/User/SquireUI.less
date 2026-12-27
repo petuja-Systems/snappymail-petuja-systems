@@ -36,6 +36,19 @@
 .squire-toolbar button {
 	font-family: var(--appearance-font-ui);
 }
+.squire-more, .squire-mode-plain .squire-more {
+	display: none;
+}
+@media screen and (max-width: 799px) {
+	.squire-more {
+		display: inline-block;
+	}
+	.squire-toolbar:not(.squire-more-open) {
+		#squire-toolgroup-font, #squire-toolgroup-dir, #squire-toolgroup-colors, #squire-toolgroup-changes, #squire-toolgroup-clear {
+			display: none;
+		}
+	}
+}
 .squire-toolbar button[data-action="bold"] {
 	font-weight: bold;
 }

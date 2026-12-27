@@ -127,7 +127,14 @@ class Binary
 			$rFilter = \stream_filter_append($rStream, $sUtilsDecodeOrEncodeFunctionName);
 			return \is_resource($rFilter) ? $rStream : false;
 		}
-		else if (\in_array($sUtilsDecodeOrEncodeFunctionName, ['convert.base64-encode', 'convert.quoted-printable-encode']))
+		else if ('convert.quoted-printable-encode' === $sUtilsDecodeOrEncodeFunctionName)
+		{
+			// The filter of PHP encodes a line break that is split between two blocks
+			return \MailSo\Base\ResourceRegistry::CreateMemoryResourceFromString(
+				\quoted_printable_encode(\stream_get_contents($rStream))
+			);
+		}
+		else if ('convert.base64-encode' === $sUtilsDecodeOrEncodeFunctionName)
 		{
 			$rFilter = \stream_filter_append($rStream, $sUtilsDecodeOrEncodeFunctionName,
 				\STREAM_FILTER_READ, array(

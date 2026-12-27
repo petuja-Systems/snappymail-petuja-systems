@@ -154,7 +154,10 @@ class Squire {
         this.addEventListener('focus', this._restoreSelection);
 
         // On blur, cleanup any ZWS/empty inlines
-        this.addEventListener('blur', this._removeZWS);
+        // A format chosen for the next text stays while the toolbar has the focus
+        this.addEventListener('blur', () =>
+            this._removeZWS(this._lastSelection.startContainer.parentNode),
+        );
 
         // Clipboard support
         this._isShiftDown = false;
@@ -481,12 +484,12 @@ class Squire {
 
     // ---
 
-    _removeZWS(): void {
+    _removeZWS(keepNode?: Node | null): void {
         if (!this._mayHaveZWS) {
             return;
         }
-        removeZWS(this._root);
-        this._mayHaveZWS = false;
+        removeZWS(this._root, keepNode);
+        this._mayHaveZWS = !!keepNode;
     }
 
     // ---
@@ -1399,7 +1402,11 @@ class Squire {
         // it round the range and focus it.
         const root = this._root;
         if (range.collapsed) {
-            const el = fixCursor(createElement(tag, attributes));
+            const el = createElement(tag, attributes);
+            // The browser would type outside of an empty inline element
+            if (cantFocusEmptyTextNodes) {
+                el.append(ZWS);
+            }
             insertNodeInRange(range, el);
             const focusNode = el.firstChild || el;
             // Focus after the ZWS if present

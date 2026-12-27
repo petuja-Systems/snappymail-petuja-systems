@@ -246,8 +246,10 @@
 
 				<div data-bind="hidden: messageLoadingThrottle">
 					<div class="bodySubHeader" data-bind="if: message, i18nUpdate: message">
-						<button type="button" class="readReceipt" data-bind="visible: askReadReceipt, click: readReceipt"
-							data-ui-icon="mail" data-i18n="MESSAGE/BUTTON_NOTIFY_READ_RECEIPT"></button>
+						<button type="button" class="readReceipt" data-bind="visible: askReadReceipt, click: readReceipt, attr: {'data-ui-icon': readReceiptIcon}">
+							<span data-i18n="MESSAGE/BUTTON_NOTIFY_READ_RECEIPT"></span>
+							<bdi data-bind="text: $root.message()?.readReceipt"></bdi>
+						</button>
 						<details class="attachmentsPlace" data-bind="visible: hasAttachments, css: {'selection-mode' : showAttachmentControls}, attr: { open: hasAttachments }">
 							<summary data-i18n="MESSAGE/PRINT_LABEL_ATTACHMENTS"></summary>
 							<!-- ko ifnot: simpleAttachmentsList -->
@@ -257,7 +259,7 @@
 									<div class="attachmentIcon" data-bind="css: { hasPreview: hasPreview(), hasPreplay: hasPreplay(), isImage: isImage() }, attr: { style: thumbnailStyle() }">
 									<i class="hidePreview iconMain" data-bind="attr: {'data-ui-icon': iconClass()}"></i>
 										<div class="showPreview">
-											<a data-bind="css: {attachmentImagePreview: isImage()}, attr: { title: fileName, href: linkPreviewMain() }" target="_blank">
+											<a data-bind="css: {attachmentImagePreview: isImage()}, attr: { title: fileName, href: linkPreviewMain(), download: downloadName() }" target="_blank">
 												<i class="iconMain" data-bind="visible: !hasThumbnail(), attr: {'data-ui-icon': iconClass()}"></i>
 												<div class="iconPreview ui-icon" data-ui-icon="eye"></div>
 											</a>
@@ -320,10 +322,11 @@
 							</div>
 						</div>
 						<div data-bind="visible: message().pgpSigned()">
-							<div class="crypto-control signed" data-bind="css: {success: true === message().pgpSigned()?.success, error: false === message().pgpSigned()?.success}">
+							<div class="crypto-control signed" data-bind="css: {success: true === message().pgpSigned()?.success && !message().pgpSigned().warning, warning: message().pgpSigned()?.warning, error: false === message().pgpSigned()?.success}">
 								<span data-ui-icon="pen-line" data-i18n="OPENPGP/SIGNED_MESSAGE"></span>
-								<button class="btn" data-bind="visible: pgpSupported, click: pgpVerify" data-i18n="CRYPTO/VERIFY"></button>
-								<div data-ui-icon="triangle-alert" data-bind="visible: message().pgpSigned()?.error, text: message().pgpSigned()?.error"></div>
+								<button class="btn" data-bind="visible: pgpSupported() && !message().pgpSigned()?.decrypted, click: pgpVerify" data-i18n="CRYPTO/VERIFY"></button>
+								<div data-bind="visible: message().pgpSigned()?.signer, text: message().pgpSigned()?.signer"></div>
+								<div data-ui-icon="triangle-alert" data-bind="visible: message().pgpSigned()?.error || message().pgpSigned()?.warning, text: message().pgpSigned()?.error || message().pgpSigned()?.warning"></div>
 							</div>
 						</div>
 
@@ -335,9 +338,11 @@
 							</div>
 						</div>
 						<div data-bind="visible: message().smimeSigned()">
-							<div class="crypto-control signed" data-bind="css: {success: true === message().smimeSigned()?.success, error: false === message().smimeSigned()?.success}">
+							<div class="crypto-control signed" data-bind="css: {success: true === message().smimeSigned()?.success && !message().smimeSigned().warning, warning: message().smimeSigned()?.warning, error: false === message().smimeSigned()?.success}">
 								<span data-ui-icon="pen-line" data-i18n="SMIME/SIGNED_MESSAGE"></span>
-								<button class="btn" data-bind="click: smimeVerify" data-i18n="CRYPTO/VERIFY"></button>
+								<button class="btn" data-bind="visible: !message().smimeSigned()?.decrypted, click: smimeVerify" data-i18n="CRYPTO/VERIFY"></button>
+								<div data-bind="visible: message().smimeSigned()?.signer, text: message().smimeSigned()?.signer"></div>
+								<div data-ui-icon="triangle-alert" data-bind="visible: message().smimeSigned()?.error || message().smimeSigned()?.warning, text: message().smimeSigned()?.error || message().smimeSigned()?.warning"></div>
 							</div>
 						</div>
 					</div>

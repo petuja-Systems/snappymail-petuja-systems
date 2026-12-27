@@ -66,6 +66,7 @@
 		"LABEL_ENABLE_CONTACTS": "Įjungti kontaktus",
 		"LABEL_ALLOW_SYNC": "Leisti kontaktų sinchronizavimą (su išoriniu CardDAV serveriu)",
 		"LABEL_STORAGE_TYPE": "Tipas",
+		"TYPE_SAVED_AFTER_TEST": "Tipas įrašomas po sėkmingo bandymo.",
 		"LABEL_STORAGE_DSN": "Dsn",
 		"LABEL_STORAGE_USER": "Vartotojas",
 		"LABEL_STORAGE_PASSWORD": "Slaptažodis",
@@ -84,6 +85,7 @@
 		"HTML_DOMAINS_HELPER": "Leidžiamų Domenų sąrašas\n<br>\nSpauskite ant pavadinimo norėdami redaguoti.\n"
 	},
 	"TAB_SECURITY": {
+		"BUTTON_GENERATE": "Sukurti",
 		"LEGEND_SECURITY": "Sauga",
 		"LABEL_USE_IMAGE_PROXY": "naudoti vietinį šliuzą (proxy) išoriniams paveikslėliams",
 		"LABEL_AUTO_VERIFY": "Verify signatures automatically",
@@ -93,20 +95,14 @@
 		"LABEL_CURRENT_PASSWORD": "Dabartinis slaptažodis",
 		"LABEL_NEW_PASSWORD": "Naujas slaptažodis",
 		"LABEL_REPEAT_PASSWORD": "Pakartokite",
+		"PASSWORD_TOO_SHORT": "Naują slaptažodį turi sudaryti bent 8 simboliai.",
+		"LABEL_TOTP_SECRET": "TOTP paslaptis",
 		"LABEL_REQUIRE_VERIFICATION": "Reikalauti SSL sertifikato",
 		"CRYPTO": "Crypto",
 		"LABEL_ALLOW_SELF_SIGNED": "Leisti pačių sukurtus sertifikatus"
 	},
 	"TAB_ABOUT": {
-		"LEGEND_ABOUT": "Apie",
-		"LABEL_TAG_HINT": "Paprastas, modernus ir greitas web pašto klientas",
-		"LABEL_ALL_RIGHTS_RESERVED": "Visos teisės saugomos.",
-		"HINT_READ_CHANGE_LOG": "Prašom perskaityti pasikeitimų eigą prieš atnaujinant.",
-		"HINT_IS_UP_TO_DATE": "SnappyMail naujausios laidos.",
-		"HTML_NEW_VERSION": "Nauja <b>%VERSION%<\/b> versija jau prieinama.",
-		"LABEL_UPDATING": "Atnaujinama",
-		"LABEL_CHECKING": "Ieškau atnaujinimų",
-		"BUTTON_RELEASES": "Releases"
+		"LEGEND_ABOUT": "Apie"
 	},
 	"POPUPS_DOMAIN_ALIAS": {
 		"TITLE_ADD_DOMAIN_ALIAS": "Pridėti Alias",
@@ -114,6 +110,7 @@
 		"LABEL_DOMAIN": "Domenas"
 	},
 	"POPUPS_DOMAIN": {
+		"BUTTON_AUTOCONFIG": "Aptikti nustatymus",
 		"TITLE_ADD_DOMAIN": "Pridėti Domeną",
 		"TITLE_ADD_DOMAIN_WITH_NAME": "Pridėti Domeną \"%NAME%\"",
 		"TITLE_EDIT_DOMAIN": "Redaguoti Domeną \"%NAME%\"",
@@ -161,6 +158,9 @@
 		"RequestTimeout": "Request timed out",
 		"InvalidToken": "Neteisingas raktas",
 		"AuthError": "Autorizacija nepavyko",
+		"InvalidInputArgument": "Neteisingas įvesties argumentas",
+		"AccountNotAllowed": "Paskyra neleidžiama",
+		"DomainNotAllowed": "Šis subdomenas neleidžiamas",
 		"DomainAlreadyExists": "Toks domenas jau yra",
 		"UnknownError": "Nežinoma klaida"
 	}

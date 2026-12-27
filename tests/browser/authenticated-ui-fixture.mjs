@@ -6,7 +6,7 @@ import { fixtureStaticBase, fixtureStaticFile, indexFixture } from './login-fixt
 const origin = 'http://127.0.0.1:8791';
 
 const emptyFolder = (name, role) => ({
-	'@Object': 'Object/Folder', name, fullName: name, delimiter: '',
+	'@Object': 'Object/Folder', name, fullName: name, delimiter: '/',
 	attributes: ['\\subscribed'], metadata: {}, uidNext: 1, totalEmails: 0,
 	unreadEmails: 0, id: '', size: 0, role, etag: 'synthetic-' + role
 });
@@ -121,9 +121,10 @@ export const test = base.extend({
 			searches,
 			settingUpdates,
 			appearanceUpdates,
-			async open({ forcedTwoFactor = false, initialContacts = [], additionalIdentities = [], language = 'en', checkMailInterval = 60, minRefreshInterval = 5, appearance = 'light', contactsAllowed = true, capabilities = {}, title = 'petuja.email', url: startUrl = '/', signedIn = true, editorDefaultType, identitiesDelay = 0, systemFolders = {} } = {}) {
+			async open({ forcedTwoFactor = false, initialContacts = [], additionalIdentities = [], language = 'en', checkMailInterval = 60, minRefreshInterval = 5, appearance = 'light', contactsAllowed = true, capabilities = {}, title = 'petuja.email', url: startUrl = '/', signedIn = true, editorDefaultType, identitiesDelay = 0, systemFolders = {}, folderCapabilities, settings = {} } = {}) {
 				appData = defaultAppData({ forcedTwoFactor, language, checkMailInterval, minRefreshInterval, appearance, contactsAllowed, capabilities, title });
 				appData.Auth = signedIn;
+				Object.assign(appData, settings);
 				appData.EditorDefaultType = editorDefaultType;
 				contacts = structuredClone(initialContacts);
 				identities = structuredClone(additionalIdentities);
@@ -165,7 +166,7 @@ export const test = base.extend({
 						switch (action) {
 							case 'TwoFactorLoginBegin': appData.Auth = true; result = appData; break;
 							case 'Logout': appData.Auth = false; result = true; break;
-							case 'Folders': result = { ...emptyFolders, '@Collection': [...emptyFolders['@Collection'],
+							case 'Folders': result = { ...emptyFolders, ...(folderCapabilities ? { capabilities: folderCapabilities } : {}), '@Collection': [...emptyFolders['@Collection'],
 								...Object.entries(systemFolders).map(([role, name]) => emptyFolder(name, role))] }; break;
 							case 'AccountsAndIdentities': await new Promise(resolve => setTimeout(resolve, identitiesDelay)); result = {
 								Accounts: [], Identities: [{
@@ -182,6 +183,8 @@ export const test = base.extend({
 								folder: { name: 'INBOX', uidNext: 1, etag: 'synthetic-inbox' }
 							}; break;
 							case 'SMimeGetCertificates': result = []; break;
+							case 'GetPGPKeys': result = []; break;
+							case 'GnupgGetKeys': result = { public: [], private: [] }; break;
 							case 'FolderInformation': result = {
 								name: 'INBOX', uidNext: 1, totalEmails: 0, unreadEmails: 0,
 								etag: 'synthetic-inbox', newMessages: []

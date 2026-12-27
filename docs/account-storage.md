@@ -14,6 +14,17 @@ supplies an independently verified ownership map. An ordinary restore that
 changes file identity may require re-attestation. No data is moved by the
 adoption tool.
 
+Every access checks the ownership of all accounts, so one unexpected object
+refuses all of them. The PHP error log then has a line starting with
+`petuja.email: account storage refused by` that names the check and the object
+inspected last. Investigate it before changing anything.
+
+If the offline tool refuses, it prints a line starting with `Reason:` with the
+check and the object inspected last. Leftovers of GnuPG in an account's
+`.gnupg` directory, such as the socket `S.gpg-agent` or a lock with a second
+name, are a common reason after a restore. They can be deleted while no GnuPG
+process runs.
+
 Use the `cli/account-storage.php` from the corresponding source with PHP 8.5.14
 or newer. First back up the private data and metadata, and stop all web/PHP
 workers, old-version workers, scheduled garbage collection and GPG processes.
@@ -89,6 +100,17 @@ whose ownership has not been checked.
    additional account. A v2 main account uses `"layout": "v2"` with its
    directory name under `storage-v2/` as `source`; a v2 child uses its
    directory name under that account's `.accounts-v2/`.
+   Without such a map, let the tool write a draft from the registry:
+
+   ```sh
+   php cli/account-storage.php --offline --draft \
+     --storage=/absolute/private/_data_/_default_/storage \
+     --map=/private/new-file.json
+   ```
+
+   The draft contains `"authoritative_ownership": false`, so the tool does not
+   accept it. Compare every address with independent records, such as the
+   mailboxes of the mail server, before you set the value to `true`.
 4. Restore into an empty directory outside the webroot, owned by the PHP-FPM
    user with mode 0700, and restore the database into an empty database.
 5. Compare the restored registry identities with your map. Investigate every

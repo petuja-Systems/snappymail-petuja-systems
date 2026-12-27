@@ -66,6 +66,7 @@
 		"LABEL_ENABLE_CONTACTS": "Aktivér kontakter",
 		"LABEL_ALLOW_SYNC": "Tillad kontaktsynkronisering (med ektern CardDAV server)",
 		"LABEL_STORAGE_TYPE": "Type",
+		"TYPE_SAVED_AFTER_TEST": "Typen gemmes efter en vellykket test.",
 		"LABEL_STORAGE_DSN": "Dsn",
 		"LABEL_STORAGE_USER": "Bruger",
 		"LABEL_STORAGE_PASSWORD": "Adgangskode",
@@ -84,6 +85,7 @@
 		"HTML_DOMAINS_HELPER": "Liste over domæner webmail er tilladt adgang til.\n<br>\nKlik på navnet for at konfigurere domænet.\n"
 	},
 	"TAB_SECURITY": {
+		"BUTTON_GENERATE": "Generer",
 		"LEGEND_SECURITY": "Sikkerhed",
 		"LABEL_USE_IMAGE_PROXY": "Brug lokal proxy til eksterne billeder",
 		"LABEL_AUTO_VERIFY": "Verify signatures automatically",
@@ -93,20 +95,14 @@
 		"LABEL_CURRENT_PASSWORD": "Nuværende adgangskode",
 		"LABEL_NEW_PASSWORD": "Ny adgangskode",
 		"LABEL_REPEAT_PASSWORD": "Gentag",
+		"PASSWORD_TOO_SHORT": "Den nye adgangskode skal have mindst 8 tegn.",
+		"LABEL_TOTP_SECRET": "TOTP-hemmelighed",
 		"LABEL_REQUIRE_VERIFICATION": "Kræv verifikation af brugt SSL certifikat",
 		"CRYPTO": "Crypto",
 		"LABEL_ALLOW_SELF_SIGNED": "Tillad selvsignerede certifikater"
 	},
 	"TAB_ABOUT": {
-		"LEGEND_ABOUT": "Om",
-		"LABEL_TAG_HINT": "Simpel, moderne & hurtig web-baseret e-mail klient",
-		"LABEL_ALL_RIGHTS_RESERVED": "alle rettigheder forbeholdes.",
-		"HINT_READ_CHANGE_LOG": "Læs ændrings listen før der opdateres.",
-		"HINT_IS_UP_TO_DATE": "SnappyMail is up to date.",
-		"HTML_NEW_VERSION": "Ny  <b>%VERSION%<\/b> version tilgængelig",
-		"LABEL_UPDATING": "Opdatere",
-		"LABEL_CHECKING": "Tjekker for opdateringer",
-		"BUTTON_RELEASES": "Releases"
+		"LEGEND_ABOUT": "Om"
 	},
 	"POPUPS_DOMAIN_ALIAS": {
 		"TITLE_ADD_DOMAIN_ALIAS": "Tilføj alias",
@@ -114,6 +110,7 @@
 		"LABEL_DOMAIN": "Domæne"
 	},
 	"POPUPS_DOMAIN": {
+		"BUTTON_AUTOCONFIG": "Find indstillinger",
 		"TITLE_ADD_DOMAIN": "Tilføj domæne",
 		"TITLE_ADD_DOMAIN_WITH_NAME": "Tilføj domæne \"%NAME%\"",
 		"TITLE_EDIT_DOMAIN": "Rediger domæne \"%NAME%\"",
@@ -161,6 +158,9 @@
 		"RequestTimeout": "Request timed out",
 		"InvalidToken": "Ugyldigt tegn",
 		"AuthError": "Godkendelse fejlede",
+		"InvalidInputArgument": "Ugyldigt argument",
+		"AccountNotAllowed": "Konto ikke tilladt",
+		"DomainNotAllowed": "Domæne ikke tilladt",
 		"DomainAlreadyExists": "Domæne eksisterer allerede",
 		"UnknownError": "Ukendt fejl"
 	}

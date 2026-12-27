@@ -66,6 +66,7 @@
 		"LABEL_ENABLE_CONTACTS": "göra det möjligt för kontakterna",
 		"LABEL_ALLOW_SYNC": "Tillåt kontakter synkronisering (med extern CardDAV server)",
 		"LABEL_STORAGE_TYPE": "Typ",
+		"TYPE_SAVED_AFTER_TEST": "Typen sparas efter ett lyckat test.",
 		"LABEL_STORAGE_DSN": "Dsn",
 		"LABEL_STORAGE_USER": "Användare",
 		"LABEL_STORAGE_PASSWORD": "Lösenord",
@@ -84,6 +85,7 @@
 		"HTML_DOMAINS_HELPER": "Lista med domäner webmail tillåts access.\n<br>\nKlicka på namnet för att konfigurera domain.\n"
 	},
 	"TAB_SECURITY": {
+		"BUTTON_GENERATE": "Generera",
 		"LEGEND_SECURITY": "Säkerhet",
 		"LABEL_USE_IMAGE_PROXY": "Använd lokal proxy för externa bilder",
 		"LABEL_AUTO_VERIFY": "Verify signatures automatically",
@@ -93,20 +95,14 @@
 		"LABEL_CURRENT_PASSWORD": "Nuvarande lösenord",
 		"LABEL_NEW_PASSWORD": "Nytt lösenord",
 		"LABEL_REPEAT_PASSWORD": "Upprepa",
+		"PASSWORD_TOO_SHORT": "Det nya lösenordet måste ha minst 8 tecken.",
+		"LABEL_TOTP_SECRET": "TOTP-hemlighet",
 		"LABEL_REQUIRE_VERIFICATION": "Kräver verifiering av SSL-certifikat som används",
 		"CRYPTO": "Crypto",
 		"LABEL_ALLOW_SELF_SIGNED": "Låt självsignerade certifikat"
 	},
 	"TAB_ABOUT": {
-		"LEGEND_ABOUT": "Om",
-		"LABEL_TAG_HINT": "Enkel, modern & snabb e-postklient",
-		"LABEL_ALL_RIGHTS_RESERVED": "Alla rättigheter förbehållna.",
-		"HINT_READ_CHANGE_LOG": "Vänligen läs ändringsloggen innan du uppdaterar.",
-		"HINT_IS_UP_TO_DATE": "SnappyMail är aktuell.",
-		"HTML_NEW_VERSION": "Ny <b>%VERSION%<\/b> version är tillgänglig",
-		"LABEL_UPDATING": "Uppdaterar",
-		"LABEL_CHECKING": "Letar efter uppdaterar",
-		"BUTTON_RELEASES": "Releases"
+		"LEGEND_ABOUT": "Om"
 	},
 	"POPUPS_DOMAIN_ALIAS": {
 		"TITLE_ADD_DOMAIN_ALIAS": "Lägg till Alias",
@@ -114,6 +110,7 @@
 		"LABEL_DOMAIN": "Domän"
 	},
 	"POPUPS_DOMAIN": {
+		"BUTTON_AUTOCONFIG": "Hitta inställningar",
 		"TITLE_ADD_DOMAIN": "Lägg till domän",
 		"TITLE_ADD_DOMAIN_WITH_NAME": "Lägg till domän \"%NAME%\"",
 		"TITLE_EDIT_DOMAIN": "Ändra domän \"%NAME%\"",
@@ -161,6 +158,9 @@
 		"RequestTimeout": "Request timed out",
 		"InvalidToken": "ogiltiga symboler",
 		"AuthError": "Autentisering misslyckades",
+		"InvalidInputArgument": "Ogiltigt argument",
+		"AccountNotAllowed": "Konto är inte tillåtet",
+		"DomainNotAllowed": "Domän är inte tillåtet",
 		"DomainAlreadyExists": "Domänen finns redan",
 		"UnknownError": "Okänt fel"
 	}

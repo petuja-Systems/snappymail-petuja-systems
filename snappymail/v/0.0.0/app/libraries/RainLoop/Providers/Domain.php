@@ -21,6 +21,7 @@ class Domain extends AbstractProvider
 
 	public function Save(\RainLoop\Model\Domain $oDomain) : bool
 	{
+		static::checkName($oDomain->Name());
 		return $this->oDriver->Save($oDomain);
 	}
 
@@ -29,7 +30,16 @@ class Domain extends AbstractProvider
 		if ($this->Load($sName, false, false)) {
 			throw new ClientException(\RainLoop\Notifications::DomainAlreadyExists);
 		}
+		static::checkName($sName);
 		return $this->oDriver->SaveAlias($sName, $sAlias);
+	}
+
+	/** The name is also the name of the file */
+	private static function checkName(string $sName) : void
+	{
+		if (!\preg_match('/^[\p{L}\p{M}\p{N}*._-]+$/uD', $sName) || \str_contains($sName, '..')) {
+			throw new ClientException(\RainLoop\Notifications::InvalidInputArgument);
+		}
 	}
 
 	public function Delete(string $sName) : bool
@@ -49,20 +59,35 @@ class Domain extends AbstractProvider
 
 	public function LoadOrCreateNewFromAction(\RainLoop\Actions $oActions, ?string $sNameForTest = null) : ?\RainLoop\Model\Domain
 	{
-		$sName = \mb_strtolower((string) $oActions->GetActionParam('name', ''));
+		$sName = \mb_strtolower(\trim((string) $oActions->GetActionParam('name', '')));
 		if (\strlen($sName) && $sNameForTest && !\str_contains($sName, '*')) {
 			$sNameForTest = null;
 		}
 		if (\strlen($sName) || $sNameForTest) {
-			if (!$sNameForTest && !empty($oActions->GetActionParam('create', 0)) && $this->Load($sName)) {
+			if (!$sNameForTest && !empty($oActions->GetActionParam('create', 0))
+			 && ($this->Load($sName) || $this->Load($sName, false, false, false))) {
 				throw new ClientException(\RainLoop\Notifications::DomainAlreadyExists);
 			}
-			return \RainLoop\Model\Domain::fromArray($sNameForTest ?: $sName, [
+			$aDomain = [
 				'IMAP' => $oActions->GetActionParam('IMAP'),
 				'SMTP' => $oActions->GetActionParam('SMTP'),
 				'Sieve' => $oActions->GetActionParam('Sieve'),
 				'whiteList' => $oActions->GetActionParam('whiteList')
-			]);
+			];
+			// The dialog does not send every option, keep the stored value of the others
+			$oStored = \strlen($sName) ? $this->Load($sName, false, false, false) : null;
+			if ($oStored) {
+				$oStored = $oStored->jsonSerialize();
+				foreach (['IMAP', 'SMTP', 'Sieve'] as $sType) {
+					if (\is_array($aDomain[$sType])) {
+						$aStored = $oStored[$sType]->jsonSerialize();
+						// The dialog names it "secure"
+						unset($aStored['type']);
+						$aDomain[$sType] = \array_replace($aStored, $aDomain[$sType]);
+					}
+				}
+			}
+			return \RainLoop\Model\Domain::fromArray($sNameForTest ?: $sName, $aDomain);
 		}
 		return null;
 	}

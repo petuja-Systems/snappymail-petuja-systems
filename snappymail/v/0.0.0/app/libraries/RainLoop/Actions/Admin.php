@@ -15,7 +15,8 @@ trait Admin
 	{
 		if ($this->Config()->Get('security', 'allow_admin_panel', true)) {
 			$sAdminKey = $this->getAdminAuthKey();
-			if ($sAdminKey && $this->Cacher(null, true)->Get(KeyPathHelper::SessionAdminKey($sAdminKey))) {
+			if ($sAdminKey && \hash_equals($this->adminSessionValue(),
+				(string) $this->Cacher(null, true)->Get(KeyPathHelper::SessionAdminKey($sAdminKey)))) {
 				return true;
 			}
 		}
@@ -25,6 +26,18 @@ trait Admin
 		}
 
 		return false;
+	}
+
+	/**
+	 * Belongs to the password and the secret for codes, so a change of them ends every admin session
+	 */
+	protected function adminSessionValue() : string
+	{
+		$oConfig = $this->Config();
+		return \hash_hmac('sha256', \json_encode([
+			(string) $oConfig->Get('security', 'admin_password', ''),
+			(string) $oConfig->Get('security', 'admin_totp', '')
+		]), APP_SALT);
 	}
 
 	protected function getAdminAuthKey() : string

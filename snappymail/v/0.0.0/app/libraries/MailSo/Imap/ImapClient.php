@@ -204,13 +204,26 @@ class ImapClient extends \MailSo\Net\NetClient
 			}
 			else
 			{
-				$sPassword = $this->EscapeString(\mb_convert_encoding($sPassword, 'ISO-8859-1', 'UTF-8'));
-				$this->logMask($sPassword);
-				$oResponse = $this->SendRequestGetResponse('LOGIN',
-					array(
-						$this->EscapeString($sLogin),
-						$sPassword
-					));
+				if (\preg_match('/[\x80-\xFF]/', $sPassword)) {
+					// A quoted string is ASCII only, a literal contains the bytes as they are
+					$this->EscapeString($sPassword);
+					$this->SendRequestGetResponse('LOGIN',
+						array(
+							$this->EscapeString($sLogin),
+							'{' . \strlen($sPassword) . '}'
+						));
+					$this->logMask($sPassword);
+					$this->sendRaw($sPassword);
+					$oResponse = $this->getResponse();
+				} else {
+					$sPassword = $this->EscapeString($sPassword);
+					$this->logMask($sPassword);
+					$oResponse = $this->SendRequestGetResponse('LOGIN',
+						array(
+							$this->EscapeString($sLogin),
+							$sPassword
+						));
+				}
 			}
 
 			$this->setCapabilities($oResponse);

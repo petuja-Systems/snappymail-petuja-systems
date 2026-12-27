@@ -142,7 +142,10 @@ trait Pgp
 			$this->MailClient()->MessageMimeStream(
 				function ($rResource) use ($GPG, &$result, &$oPart) {
 					if (\is_resource($rResource)) try {
-						$result['data'] = $GPG->decryptStream($rResource);
+						$sPlain = '';
+						$result['signatures'] = $GPG->decryptVerify(\stream_get_contents($rResource), $sPlain) ?: [];
+						// Preserve raw MIME bytes through JSON until the client applies each part's charset.
+						$result['data'] = \base64_encode($sPlain);
 //						$oPart = \MailSo\Mime\Part::FromString($result);
 //						$GPG->decryptStream($rResource, $rStreamHandle);
 //						$oPart = \MailSo\Mime\Part::FromStream($rStreamHandle);
@@ -185,22 +188,6 @@ trait Pgp
 			$sKeyId,
 			$oPassphrase
 		) : false);
-	}
-
-	public function DoGnupgGenerateKey() : array
-	{
-		$fingerprint = false;
-		$GPG = $this->GnuPG();
-		if ($GPG) {
-			$sName = $this->GetActionParam('name', '');
-			$sEmail = $this->GetActionParam('email', '');
-			$oPassphrase = new \SnappyMail\SensitiveString($this->GetActionParam('passphrase', ''));
-			$fingerprint = $GPG->generateKey(
-				$sName ? "{$sName} <{$sEmail}>" : $sEmail,
-				$oPassphrase
-			);
-		}
-		return $this->DefaultResponse($fingerprint);
 	}
 
 	public function DoGnupgDeleteKey() : array
@@ -292,17 +279,6 @@ trait Pgp
 
 //		$revocationCertificate = $this->GetActionParam('revocationCertificate', '');
 		return $this->DefaultResponse($result);
-	}
-
-	/**
-	 * Used to store key from OpenPGP.js
-	 * Handy when using multiple browsers
-	 */
-	public function DoStorePGPKey() : array
-	{
-		$key = $this->GetActionParam('key', '');
-		$keyId = $this->gnupgKeyIdParam();
-		return $this->DefaultResponse(($key && $keyId && Backup::PGPKey($key, $keyId)));
 	}
 
 	/**
@@ -425,6 +401,8 @@ trait Pgp
 					// Verified, so no need to return $result['text'] and $result['signature']
 					$result = [
 						'fingerprint' => $info['fingerprint'],
+						'keyid' => $info['keyid'] ?? '',
+						'uid' => $info['uid'] ?? '',
 						'validity' => $info['validity'],
 						'status' => $info['status'],
 						'summary' => $info['summary'],

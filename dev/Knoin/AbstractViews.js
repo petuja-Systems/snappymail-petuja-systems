@@ -5,6 +5,27 @@ import { keyScope, addShortcut, SettingsGet, leftPanelDisabled, toggleLeftPanel,
 import { ViewTypePopup, showScreenPopup } from 'Knoin/Knoin';
 
 import { SaveSettingStatus } from 'Common/Enums';
+import { getErrorMessage } from 'Common/Translator';
+
+/**
+ * Saves every new value. A value that could not be saved is explained and replaced by the last saved one.
+ */
+export const saveOnChange = (observable, name, onChange) => {
+	let saved = observable(), restoring;
+	observable.subscribe(value => {
+		onChange?.(value);
+		restoring || rl.app.Remote.saveSetting(name, value, (iError, data) => {
+			if (!iError) {
+				saved = value;
+			} else if (value === observable()) {
+				restoring = 1;
+				observable(saved);
+				restoring = 0;
+				alert(getErrorMessage(iError, data));
+			}
+		});
+	});
+};
 
 class AbstractView {
 	constructor(templateID, type)
@@ -134,10 +155,11 @@ export class AbstractViewSettings
 				this[trigger](SaveSettingStatus.Saving);
 				valueCb?.(value);
 				rl.app.Remote.saveSetting(name, value,
-					iError => {
+					(iError, data) => {
 						this[trigger](iError ? SaveSettingStatus.Failed : SaveSettingStatus.Success);
 //						iError || Settings.set(name, value);
 						setTimeout(() => this[trigger](SaveSettingStatus.Idle), 1000);
+						iError && alert(getErrorMessage(iError, data));
 					}
 				);
 			}).debounce(999),
@@ -153,7 +175,7 @@ export class AbstractViewSettings
 		names.forEach(name => {
 			let prop = name[0].toLowerCase() + name.slice(1);
 			this[prop] || (this[prop] = ko.observable(SettingsGet(name)));
-			this[prop].subscribe(value => rl.app.Remote.saveSetting(name, value));
+			saveOnChange(this[prop], name);
 		});
 	}
 }

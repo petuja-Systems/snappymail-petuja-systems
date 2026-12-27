@@ -614,4 +614,26 @@ trait Folders
 		return $this->FolderList($sParentFolderName, $sListPattern, false, true);
 	}
 
+	/**
+	 * RFC 5819, the counters of all folders with one command
+	 * @return array of FolderInformation
+	 */
+	public function FolderStatusAll() : array
+	{
+		$aResult = [];
+		if ($this->hasCapability('LIST-STATUS')) {
+			$aStatusItems = \array_values(\array_diff($this->FolderStatusItems(), [FolderStatus::SIZE]));
+			$this->SendRequest('LIST', ['""', '"*"', 'RETURN', ['STATUS', $aStatusItems]]);
+			foreach ($this->yieldUntaggedResponses() as $oResponse) {
+				if ('STATUS' === $oResponse->StatusOrIndex && isset($oResponse->ResponseList[2])) {
+					$oInfo = new FolderInformation($this->toUTF8($oResponse->ResponseList[2]), false);
+					$oInfo->setStatusFromResponse($oResponse);
+					$oInfo->generateETag($this);
+					$aResult[] = $oInfo;
+				}
+			}
+		}
+		return $aResult;
+	}
+
 }

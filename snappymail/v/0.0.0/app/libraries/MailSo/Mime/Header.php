@@ -102,6 +102,11 @@ class Header implements \JsonSerializable
 		return $this->sEncodedValue ?: $this->sFullValue;
 	}
 
+	public function ParentCharset() : string
+	{
+		return $this->sParentCharset;
+	}
+
 	public function SetParentCharset(string $sParentCharset) : Header
 	{
 		if ($this->sParentCharset !== $sParentCharset && \strlen($this->sEncodedValue)) {

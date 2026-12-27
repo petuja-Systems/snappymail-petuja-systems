@@ -56,7 +56,8 @@ class ParameterCollection extends \MailSo\Base\Collection
 	{
 		$this->Clear();
 
-		$aDataToParse = \explode(';', $sRawParams);
+		// Not at a semicolon inside quotes
+		$aDataToParse = \preg_split('/"(?:[^"\\\\]|\\\\.)*+"(*SKIP)(*FAIL)|;/s', $sRawParams);
 
 		foreach ($aDataToParse as $sParam) {
 			$this->append(Parameter::FromString($sParam));

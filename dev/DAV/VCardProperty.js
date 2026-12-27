@@ -25,6 +25,9 @@ export class VCardProperty {
 		 */
 		this.value = '';
 
+		// All other values of a property like CATEGORIES
+		this.moreValues = [];
+
 		/**
 		 * the type of the property value.
 		 * @example 'text'
@@ -66,6 +69,7 @@ export class VCardProperty {
 		this.params = jCardProp[1];
 		this.type = jCardProp[2];
 		this.value = jCardProp[3];
+		this.moreValues = jCardProp.slice(4);
 	}
 
 	addParam(key, value)
@@ -109,7 +113,8 @@ export class VCardProperty {
 	 */
 	isEmpty()
 	{
-		return ((null == this.value || !/[^;]+/.test(this.value)) && !Object.keys(this.params).length);
+		return ((null == this.value || !/[^;]+/.test(this.value)) && !this.moreValues.length
+			&& !Object.keys(this.params).length);
 	}
 
 	notEmpty()
@@ -140,7 +145,8 @@ export class VCardProperty {
 			this.field,
 			this.params,
 			this.type || 'text',
-			this.value
+			this.value,
+			...this.moreValues
 		];
 	}
 }

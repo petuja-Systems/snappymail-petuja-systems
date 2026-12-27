@@ -6,28 +6,28 @@
 	<div class="form-horizontal">
 		<div class="alert" data-bind="visible: '' !== notification()" data-bind="text: notification"></div>
 		<div class="control-group">
-			<label data-ui-icon="send" data-i18n="FOLDER_LIST/SENT_NAME"></label>
-			<select data-bind="options: folderSelectList, value: sentFolder,
+			<label for="folder-system-sentfolder" data-ui-icon="send" data-i18n="FOLDER_LIST/SENT_NAME"></label>
+			<select id="folder-system-sentfolder" data-bind="options: folderSelectList, value: sentFolder,
 				optionsText: 'name', optionsValue: 'id', optionsAfterRender: $root.defaultOptionsAfterRender"></select>
 		</div>
 		<div class="control-group">
-			<label data-ui-icon="file-text" data-i18n="FOLDER_LIST/DRAFTS_NAME"></label>
-			<select data-bind="options: folderSelectList, value: draftsFolder,
+			<label for="folder-system-draftsfolder" data-ui-icon="file-text" data-i18n="FOLDER_LIST/DRAFTS_NAME"></label>
+			<select id="folder-system-draftsfolder" data-bind="options: folderSelectList, value: draftsFolder,
 				optionsText: 'name', optionsValue: 'id', optionsAfterRender: defaultOptionsAfterRender"></select>
 		</div>
 		<div class="control-group">
-			<label data-ui-icon="flame" data-i18n="GLOBAL/SPAM"></label>
-			<select data-bind="options: folderSelectList, value: spamFolder,
+			<label for="folder-system-spamfolder" data-ui-icon="flame" data-i18n="GLOBAL/SPAM"></label>
+			<select id="folder-system-spamfolder" data-bind="options: folderSelectList, value: spamFolder,
 				optionsText: 'name', optionsValue: 'id', optionsAfterRender: $root.defaultOptionsAfterRender"></select>
 		</div>
 		<div class="control-group">
-			<label data-ui-icon="trash-2" data-i18n="FOLDER_LIST/TRASH_NAME"></label>
-			<select data-bind="options: folderSelectList, value: trashFolder,
+			<label for="folder-system-trashfolder" data-ui-icon="trash-2" data-i18n="FOLDER_LIST/TRASH_NAME"></label>
+			<select id="folder-system-trashfolder" data-bind="options: folderSelectList, value: trashFolder,
 				optionsText: 'name', optionsValue: 'id', optionsAfterRender: $root.defaultOptionsAfterRender"></select>
 		</div>
 		<div class="control-group">
-			<label data-ui-icon="archive" data-i18n="FOLDER_LIST/ARCHIVE_NAME"></label>
-			<select data-bind="options: folderSelectList, value: archiveFolder,
+			<label for="folder-system-archivefolder" data-ui-icon="archive" data-i18n="FOLDER_LIST/ARCHIVE_NAME"></label>
+			<select id="folder-system-archivefolder" data-bind="options: folderSelectList, value: archiveFolder,
 				optionsText: 'name', optionsValue: 'id', optionsAfterRender: $root.defaultOptionsAfterRender"></select>
 		</div>
 	</div>

@@ -32,8 +32,9 @@ import { staticLink } from 'Common/Links';
 
 import { SMAudio } from 'Common/Audio';
 import { encodeHtml } from 'Common/HtmlEncoding';
+import { htmlToPlain } from 'Common/Html';
 
-import { i18n, i18nHtml } from 'Common/Translator';
+import { i18n, i18nHtml, getErrorMessage } from 'Common/Translator';
 
 import { AppUserStore } from 'Stores/User/App';
 import { SettingsUserStore } from 'Stores/User/Settings';
@@ -51,7 +52,8 @@ import { AbstractViewRight } from 'Knoin/AbstractViews';
 
 import { PgpUserStore } from 'Stores/User/Pgp';
 
-import { MimeToMessage } from 'Mime/Utils';
+import { MimeToMessage, isSignedText } from 'Mime/Utils';
+import { bytesToString } from 'Mime/Encoding';
 
 import { MessageModel } from 'Model/Message';
 
@@ -73,7 +75,32 @@ const
 		message && MessagelistUserStore.setAction(message.folder, action, [message]);
 	},
 
-	fetchRaw = url => rl.fetch(url).then(response => response.ok && response.text());
+	fetchRaw = url => rl.fetch(url).then(response => response.ok && response.text()),
+	fetchBytes = url => rl.fetch(url).then(response => response.ok && response.arrayBuffer())
+		.then(buffer => buffer && bytesToString(new Uint8Array(buffer))),
+
+	// Say in the user's language who signed and what is wrong with it, followed by the technical reason
+	signatureState = (result, partial) => {
+		const { success, signer, error, otherSender } = result;
+		return {
+			success,
+			error: success ? '' : [i18n('CRYPTO/SIGNATURE_NOT_VERIFIED'), error].filter(text => text).join(': '),
+			signer: success && signer ? i18n('CRYPTO/GOOD_SIGNATURE', { USER: signer }) : '',
+			warning: success ? [
+				otherSender && i18n('CRYPTO/SIGNATURE_OTHER_SENDER'),
+				partial && i18n('CRYPTO/SIGNATURE_PARTIAL')
+			].filter(text => text).join(' ') : ''
+		};
+	},
+
+	// The decrypted content is only a part of the message, then a signature in it does not cover the rest
+	setPartlySigned = message => [message.pgpSigned, message.smimeSigned].forEach(signed =>
+		signed() && signed({ ...signed(), partial: true })
+	),
+
+	// Does the message have more than the signed content?
+	isPartlySigned = (message, { partial, sigPartId, bodyPart }) => partial
+		|| (!sigPartId && !bodyPart && !!(message.html() || message.attachments.length || !isSignedText(message.plain())));
 
 export class MailMessageView extends AbstractViewRight {
 	constructor() {
@@ -136,7 +163,6 @@ export class MailMessageView extends AbstractViewRight {
 			actionsMenu: null,
 			// viewer
 			viewFromShort: '',
-			dkimData: ['none', '', ''],
 			nowTracking: false
 		});
 
@@ -153,6 +179,7 @@ export class MailMessageView extends AbstractViewRight {
 
 		this.message = currentMessage;
 		this.messageLoadingThrottle = MessageUserStore.loading;
+		MessageUserStore.loading.subscribe(loading => loading || this.showCheckedSignatures());
 		this.messageError = MessageUserStore.error;
 
 		this.fullScreenMode = isFullscreen;
@@ -192,6 +219,14 @@ export class MailMessageView extends AbstractViewRight {
 				&& !currentMessage()?.flags().includes('$mdnsent')
 				&& !currentMessage()?.flags().includes('\\answered'),
 
+			// Everybody can be named as the receiver of the receipt
+			readReceiptIcon: () => {
+				const message = currentMessage(), address = message?.readReceipt || '';
+				return message?.from.some(({ email }) =>
+					email?.toLowerCase() === address.replace(/^[^<>]*<([^<>]+)>\s*$/, '$1').trim().toLowerCase()
+				) ? 'mail' : 'triangle-alert';
+			},
+
 			listAttachments: () => currentMessage()?.attachments()
 				.filter(item => SettingsUserStore.listInlineAttachments() || !item.isLinked()),
 //			hasAttachments: () => currentMessage()?.attachments()?.length,
@@ -201,6 +236,15 @@ export class MailMessageView extends AbstractViewRight {
 //			hasInline: () => currentMessage()?.attachments().some(item => item.isLinked()),
 
 			canBeRepliedOrForwarded: () => !MessagelistUserStore.isDraftFolder() && this.messageVisible(),
+
+			dkimData: () => {
+				const message = currentMessage();
+				// The result can arrive after the message was selected
+				MessageUserStore.loading();
+				return message?.senderAuth('dkim')
+					|| message?.dkim.find(([status]) => !['none', 'pass'].includes(status))
+					|| ['none', '', ''];
+			},
 
 			dkimIcon: () => {
 				switch (this.dkimData()[0]) {
@@ -240,7 +284,6 @@ export class MailMessageView extends AbstractViewRight {
 					this.viewHash = message.hash;
 					// TODO: make first param a user setting #683
 					this.viewFromShort(message.from.toHTML(true));
-					this.dkimData(message.dkim[0] || ['none', '', '']);
 					this.nowTracking(false);
 				} else {
 					MessagelistUserStore.selectedMessage(null);
@@ -284,12 +327,27 @@ export class MailMessageView extends AbstractViewRight {
 		this.showFullInfo(!this.showFullInfo());
 	}
 
+	/**
+	 * The server can check a signature while it loads the message (auto_verify_signatures),
+	 * but it does not compare the signer with the sender.
+	 */
+	showCheckedSignatures() {
+		const message = currentMessage(), pgp = message?.pgpSigned(), smime = message?.smimeSigned();
+		if (pgp?.success && null == pgp.warning) {
+			const result = GnuPGUserStore.signatureResult({ ...pgp, status: 0 }, message.from[0]?.email);
+			message.pgpSigned({ ...pgp, ...signatureState(result, isPartlySigned(message, pgp)) });
+		}
+		if (smime?.success && null == smime.warning) {
+			message.smimeSigned({ ...smime, body: null, ...signatureState({ success: true }, smime.partial) });
+		}
+	}
+
 	closeMessage() {
 		currentMessage(null);
 	}
 
 	editCommand() {
-		currentMessage() && showMessageComposer([ComposeType.Draft, currentMessage()]);
+		this.replyOrforward(ComposeType.Draft);
 	}
 
 	moveOrCopy(vm, event, mode) {
@@ -332,8 +390,21 @@ export class MailMessageView extends AbstractViewRight {
 	 * @param {string} sType
 	 * @returns {void}
 	 */
-	replyOrforward(sType) {
-		showMessageComposer([sType, currentMessage()]);
+	async replyOrforward(sType) {
+		const message = currentMessage();
+		message
+		&& (![ComposeType.Draft, ComposeType.EditAsNew].includes(sType) || await this.decryptToEdit())
+		&& showMessageComposer([sType, message]);
+	}
+
+	/**
+	 * Without this the editor gets the encrypted data instead of the text
+	 */
+	async decryptToEdit() {
+		const message = currentMessage();
+		return (message.pgpEncrypted() && !message.pgpDecrypted())
+			? this.pgpDecrypt()
+			: (!message.smimeEncrypted() || message.smimeDecrypted() || this.smimeDecrypt());
 	}
 
 	onBuild(dom) {
@@ -357,9 +428,9 @@ export class MailMessageView extends AbstractViewRight {
 //				if (url && FileType.Eml === attachment.fileType) {
 				if (url && RFC822 == attachment.mimeType) {
 					stopEvent(event);
-					fetchRaw(url).then(text => {
+					fetchBytes(url).then(data => {
 						const oMessage = new MessageModel();
-						MimeToMessage(text, oMessage);
+						MimeToMessage(data, oMessage, true);
 						// cleanHTML
 						oMessage.popupMessage();
 					});
@@ -578,12 +649,13 @@ export class MailMessageView extends AbstractViewRight {
 	whitelistText(txt) {
 		let value = (SettingsUserStore.viewImagesWhitelist().trim() + '\n' + txt).trim();
 /*
-		if ('pass' === currentMessage().spf[0]?.[0]) value += '+spf';
-		if ('pass' === currentMessage().dkim[0]?.[0]) value += '+dkim';
-		if ('pass' === currentMessage().dmarc[0]?.[0]) value += '+dmarc';
+		if (currentMessage().senderAuth('spf')) value += '+spf';
+		if (currentMessage().senderAuth('dkim')) value += '+dkim';
+		if (currentMessage().senderAuth('dmarc')) value += '+dmarc';
 */
 		SettingsUserStore.viewImagesWhitelist(value);
-		Remote.saveSetting('ViewImagesWhitelist', value);
+		Remote.saveSetting('ViewImagesWhitelist', value,
+			(iError, data) => iError && alert(getErrorMessage(iError, data)));
 		currentMessage().showExternalImages(1);
 	}
 
@@ -602,15 +674,21 @@ export class MailMessageView extends AbstractViewRight {
 	readReceipt() {
 		let oMessage = currentMessage();
 		if (oMessage.readReceipt) {
+			// The main address stays unknown to somebody who wrote to another one
+			const identity = IdentityUserStore.findByEmails(
+				[...oMessage.to, ...oMessage.cc, ...oMessage.bcc, ...oMessage.deliveredTo]
+			);
 			oMessage.flags.push('$mdnsent');
 			Remote.request('SendReadReceiptMessage',
 				iError => iError && oMessage.flags.remove('$mdnsent'),
 				{
 					messageFolder: oMessage.folder,
 					messageUid: oMessage.uid,
+					messageId: oMessage.messageId,
+					identityID: identity?.id() || '',
 					readReceipt: oMessage.readReceipt,
 					subject: i18n('READ_RECEIPT/SUBJECT', { SUBJECT: oMessage.subject() }),
-					plain: i18n('READ_RECEIPT/BODY', { 'READ-RECEIPT': AccountUserStore.email() })
+					plain: i18n('READ_RECEIPT/BODY', { 'READ-RECEIPT': identity?.email() || AccountUserStore.email() })
 				}
 			);
 		}
@@ -629,27 +707,42 @@ export class MailMessageView extends AbstractViewRight {
 
 	pgpDecrypt() {
 		const oMessage = currentMessage(),
-			data = oMessage.pgpEncrypted();
+			data = oMessage.pgpEncrypted(),
+			around = oMessage.plain().split(/-----BEGIN PGP MESSAGE-----[\s\S]*?-----END PGP MESSAGE-----/),
+			inline = 1 < around.length,
+			before = around.shift().trim(),
+			after = around.join('').trim(),
+			partial = data.partial || before || after || (inline && oMessage.attachments.length);
 		delete data.error;
-		PgpUserStore.decrypt(oMessage).then(result => {
+		return PgpUserStore.decrypt(oMessage).then(result => {
 			if (!result) {
-				// TODO: translate
-				throw Error('Decryption failed, canceled or not possible');
+				throw Error('No result');
 			}
-			oMessage.pgpDecrypted(true);
 			if (result.data) {
 				MimeToMessage(result.data, oMessage);
-				oMessage.html() ? oMessage.viewHtml() : oMessage.viewPlain();
-				if (result.signatures?.length) {
-					oMessage.pgpSigned({
-						signatures: result.signatures,
-						success: !!result.signatures.length
-					});
+				partial && setPartlySigned(oMessage);
+				if (before || after) {
+					// Keep the readable text apart from the encrypted one
+					const line = '-----',
+						title = `${line} ${i18n('OPENPGP/ENCRYPTED_MESSAGE')} ${line}`,
+						text = oMessage.plain() || htmlToPlain(oMessage.html());
+					oMessage.plain([before, title, text, line, after].join('\n\n').trim());
+					oMessage.html('');
 				}
+				oMessage.html() ? oMessage.viewHtml() : oMessage.viewPlain();
+				// Checked together with the decryption, the signature is not available any more
+				result.signed && oMessage.pgpSigned({
+					...signatureState(result.signed, partial),
+					decrypted: true
+				});
 			}
+			oMessage.pgpDecrypted(true);
+			return true;
 		})
 		.catch(e => {
-			data.error = e.message;
+			// The libraries describe their errors in English
+			console.warn(e);
+			data.error = i18n('OPENPGP/DECRYPT_FAILED');
 		})
 		.finally(() => {
 			oMessage.pgpEncrypted(data);
@@ -657,12 +750,14 @@ export class MailMessageView extends AbstractViewRight {
 	}
 
 	pgpVerify(/*self, event*/) {
-		const oMessage = currentMessage()/*, ctrl = event.target.closest('.openpgp-control')*/;
+		const oMessage = currentMessage()/*, ctrl = event.target.closest('.openpgp-control')*/,
+			data = oMessage.pgpSigned();
 		PgpUserStore.verify(oMessage).then(result => {
 			if (result) {
-				oMessage.pgpSigned(result);
+				// Keep the part ids, to be able to verify again
+				oMessage.pgpSigned({ ...data, ...signatureState(result, isPartlySigned(oMessage, data)) });
 			} else {
-				alert('Verification failed or no valid public key found');
+				alert(i18n('CRYPTO/VERIFY_NO_KEY'));
 			}
 /*
 			if (result?.success) {
@@ -682,48 +777,57 @@ export class MailMessageView extends AbstractViewRight {
 				}) + (additional ? ' (' + additional + ')' : '');
 			}
 */
-		});
+		}).catch(e => oMessage.pgpSigned({ ...data, ...signatureState({ success: false, error: e.message }) }));
 	}
 
 	async smimeDecrypt() {
 		const message = currentMessage();
 		const addresses = message.from.concat(message.to, message.cc, message.bcc).map(item => item.email),
-			identity = IdentityUserStore.find(item => addresses.includes(item.email())),
+			withKey = IdentityUserStore.filter(item => item.smimeKey() && item.smimeCertificate()),
+			// Bcc, an alias or a mailing list has no address of the user in the message, then try each key
+			matching = withKey.filter(item => addresses.includes(item.email())),
 			data = message.smimeEncrypted(); // { partId: "1" }
-		if (data && identity) {
+		if (data) {
 			delete data.error;
-			let pass, params = { ...data }; // clone
-			params.folder = message.folder;
-			params.uid = message.uid;
-//			params.bodyPart = params.bodyPart?.raw;
-			params.certificate = identity.smimeCertificate();
-			params.privateKey = identity.smimeKey();
-			if (identity.smimeKeyEncrypted()) {
-				pass = await Passphrases.ask(identity,
-					i18nHtml('SMIME/PRIVATE_KEY_OF', {EMAIL: identity.email()}),
-					'CRYPTO/DECRYPT'
-				);
-				if (!pass) {
-					return;
-				}
-				params.passphrase = pass?.password;
-			}
-			Remote.post('SMimeDecryptMessage', null, params).then(response => {
-				if (response?.Result?.data) {
-					message.smimeDecrypted(true);
-					MimeToMessage(atob(response.Result.data), message);
-					message.html() ? message.viewHtml() : message.viewPlain();
-					pass && pass.remember && Passphrases.handle(identity, pass.password);
-					if ('signed' in response.Result) {
-						message.smimeSigned(response.Result.signed);
+			let decrypted;
+			for (const identity of (matching.length ? matching : withKey)) try {
+				let pass, params = { ...data }; // clone
+				params.folder = message.folder;
+				params.uid = message.uid;
+//				params.bodyPart = params.bodyPart?.raw;
+				params.certificate = identity.smimeCertificate();
+				params.privateKey = identity.smimeKey();
+				if (identity.smimeKeyEncrypted()) {
+					pass = await Passphrases.ask(identity,
+						i18nHtml('SMIME/PRIVATE_KEY_OF', {EMAIL: identity.email()}),
+						'CRYPTO/DECRYPT'
+					);
+					if (!pass) {
+						return;
 					}
+					params.passphrase = pass?.password;
 				}
-			}).catch(e => {
-				data.error = e.message
-			})
-			.finally(() => {
-				message.smimeEncrypted(data);
-			});
+				const { data: content, signed } = (await Remote.post('SMimeDecryptMessage', null, params))?.Result || {};
+				if (content) {
+					pass && pass.remember && Passphrases.handle(identity, pass.password);
+					MimeToMessage(atob(content), message);
+					data.partial && setPartlySigned(message);
+					message.html() ? message.viewHtml() : message.viewPlain();
+					signed && message.smimeSigned({ ...signatureState(signed, data.partial), decrypted: true });
+					message.smimeDecrypted(true);
+					decrypted = true;
+					break;
+				}
+			} catch (e) {
+				data.error = e.message;
+			}
+			if (decrypted) {
+				delete data.error;
+			} else {
+				data.error = data.error || i18n('CRYPTO/NO_PRIVATE_KEY');
+			}
+			message.smimeEncrypted(data);
+			return decrypted;
 		}
 	}
 
@@ -732,25 +836,26 @@ export class MailMessageView extends AbstractViewRight {
 			currentData = message.smimeSigned(); // { partId: "1", micAlg: "pgp-sha256" }
 		if (currentData) {
 			const data = { ...currentData };
+			delete data.error;
 			delete data.success;
 			message.smimeSigned(data);
 			const params = { ...data }; // clone
 			params.folder = message.folder;
 			params.uid = message.uid;
-			params.bodyPart = data.bodyPart?.raw;
+			params.bodyPart = data.bodyPart?.rawText;
 			params.sigPart = data.sigPart?.bodyRaw;
 			Remote.post('SMimeVerifyMessage', null, params).then(response => {
 				if (true === response?.Result?.success) {
 					if (response.Result.body) {
 						MimeToMessage(atob(response.Result.body), message);
+						data.partial && setPartlySigned(message);
 						message.html() ? message.viewHtml() : message.viewPlain();
 					}
-					message.smimeSigned({ ...data, success: true });
+					message.smimeSigned({ ...data, ...signatureState({ success: true }, data.partial) });
 				}
-			}).catch(() => {
+			}).catch(e => {
 				// A failed request is not proof of a valid signature.
-				delete data.success;
-				message.smimeSigned({ ...data });
+				message.smimeSigned({ ...data, ...signatureState({ success: false, error: e.message }) });
 			});
 		}
 	}

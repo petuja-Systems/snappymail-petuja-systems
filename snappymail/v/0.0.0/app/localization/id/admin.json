@@ -66,6 +66,7 @@
 		"LABEL_ENABLE_CONTACTS": "Izinkan kontak",
 		"LABEL_ALLOW_SYNC": "Izinkan sinkronisasi kontak (dengan server CardDAV eksternal)",
 		"LABEL_STORAGE_TYPE": "Tipe",
+		"TYPE_SAVED_AFTER_TEST": "Jenis disimpan setelah pengujian berhasil.",
 		"LABEL_STORAGE_DSN": "Dsn",
 		"LABEL_STORAGE_USER": "User",
 		"LABEL_STORAGE_PASSWORD": "Passphrase",
@@ -84,6 +85,7 @@
 		"HTML_DOMAINS_HELPER": "Daftar domain webmail yang diizinkan mengakses.\n<br>\nKlik pada nama domain untuk mengatur domain.\n"
 	},
 	"TAB_SECURITY": {
+		"BUTTON_GENERATE": "Buat",
 		"LEGEND_SECURITY": "Keamanan",
 		"LABEL_USE_IMAGE_PROXY": "Gunakan proxy lokal untuk gambar dari luar",
 		"LABEL_AUTO_VERIFY": "Verify signatures automatically",
@@ -93,20 +95,14 @@
 		"LABEL_CURRENT_PASSWORD": "Passphrase saat ini",
 		"LABEL_NEW_PASSWORD": "Passphrase baru",
 		"LABEL_REPEAT_PASSWORD": "Ulangi",
+		"PASSWORD_TOO_SHORT": "Kata sandi baru harus terdiri dari sedikitnya 8 karakter.",
+		"LABEL_TOTP_SECRET": "Rahasia TOTP",
 		"LABEL_REQUIRE_VERIFICATION": "Diperlukan verifikasi sertifikat SSL dengan",
 		"CRYPTO": "Crypto",
 		"LABEL_ALLOW_SELF_SIGNED": "Izinkan sertifikat yang dibuat sendiri"
 	},
 	"TAB_ABOUT": {
-		"LEGEND_ABOUT": "Tentang",
-		"LABEL_TAG_HINT": "Klien web-based email yang simpel, modern & cepat",
-		"LABEL_ALL_RIGHTS_RESERVED": "Hak Cipta",
-		"HINT_READ_CHANGE_LOG": "Mohon baca log perubahan sebelum melakukan pembaruan",
-		"HINT_IS_UP_TO_DATE": "SnappyMail sudah terbaru",
-		"HTML_NEW_VERSION": "Versi  <b>%VERSION%<\/b> baru tersedia",
-		"LABEL_UPDATING": "Memperbarui",
-		"LABEL_CHECKING": "Memeriksa pembaruan",
-		"BUTTON_RELEASES": "Releases"
+		"LEGEND_ABOUT": "Tentang"
 	},
 	"POPUPS_DOMAIN_ALIAS": {
 		"TITLE_ADD_DOMAIN_ALIAS": "Tambah Alias",
@@ -114,6 +110,7 @@
 		"LABEL_DOMAIN": "Domain"
 	},
 	"POPUPS_DOMAIN": {
+		"BUTTON_AUTOCONFIG": "Deteksi pengaturan",
 		"TITLE_ADD_DOMAIN": "Tambah Domain",
 		"TITLE_ADD_DOMAIN_WITH_NAME": "Tambah \"%NAME%\" Domain",
 		"TITLE_EDIT_DOMAIN": "Ubah Domain \"%NAME%\"",
@@ -161,6 +158,9 @@
 		"RequestTimeout": "Request timed out",
 		"InvalidToken": "Token invalid",
 		"AuthError": "Otentikasi gagal",
+		"InvalidInputArgument": "Uraian input tidak sah",
+		"AccountNotAllowed": "Akun ini tidak diizinkan",
+		"DomainNotAllowed": "Domain tidak diizinkan",
 		"DomainAlreadyExists": "Domain sudah ada",
 		"UnknownError": "Kesalahan tidak diketahui"
 	}

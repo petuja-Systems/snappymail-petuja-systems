@@ -2,7 +2,7 @@ import { koComputable, addObservablesTo } from 'External/ko';
 
 import { Notifications } from 'Common/Enums';
 import { defaultOptionsAfterRender } from 'Common/Utils';
-import { folderListOptionsBuilder, sortFolders } from 'Common/Folders';
+import { checkFolderName, folderListOptionsBuilder, sortFolders } from 'Common/Folders';
 import { getNotification/*, baseCollator*/ } from 'Common/Translator';
 
 import { FolderUserStore } from 'Stores/User/Folder';
@@ -35,6 +35,10 @@ export class FolderCreatePopupView extends AbstractViewPopup {
 		);
 
 		this.defaultOptionsAfterRender = defaultOptionsAfterRender;
+	}
+
+	onBuild(dom) {
+		checkFolderName(dom, () => FolderUserStore.folderList()[0]?.delimiter);
 	}
 
 	submitForm(form) {
@@ -72,6 +76,10 @@ export class FolderCreatePopupView extends AbstractViewPopup {
 	}
 
 	onShow() {
+		// A name that was not valid is only in the input
+		const input = this.viewModelDom.querySelector('input[name="folder"]');
+		input.value = '';
+		input.setCustomValidity('');
 		this.name('');
 		this.subscribe(true);
 		this.parentFolder('');

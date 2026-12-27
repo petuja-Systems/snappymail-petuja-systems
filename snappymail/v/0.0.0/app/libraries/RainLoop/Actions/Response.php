@@ -59,6 +59,12 @@ trait Response
 			$iExceptionCode = $oException->getCode();
 		}
 
+		if (!$this->oMainAuthAccount && \in_array($iErrorCode, [Notifications::ConnectionError, Notifications::UnknownError], true)
+		 && !($this instanceof \RainLoop\ActionsAdmin && $this->IsAdminLoggined(false))) {
+			// Internal addresses and paths are only for the log
+			$sErrorMessage = $sErrorMessageAdditional = '';
+		}
+
 		$this->logException($oException->getPrevious() ?: $oException);
 
 		return $this->DefaultResponse(false, [
@@ -109,7 +115,8 @@ trait Response
 				$aCheckable = \json_decode(
 					$this->SettingsProvider(true)
 					->Load($this->getAccountFromToken())
-					->GetConf('CheckableFolder', '[]')
+					->GetConf('CheckableFolder', '[]'),
+					true
 				);
 				$this->aCheckableFolder = \is_array($aCheckable) ? $aCheckable : array();
 			}

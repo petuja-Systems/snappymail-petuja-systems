@@ -11,7 +11,7 @@ final class AccountPath
 {
 	private string $base;
 	private string $requestedBase;
-	private string $namespace;
+	private string $namespace = '';
 	private string $authorityPath;
 	private string $storageBinding;
 	private ?array $acceptanceAuthority = null;
@@ -32,6 +32,10 @@ final class AccountPath
 	private const MAX_PREFLIGHT_DEPTH = 64;
 	private const MAX_JSON_DEPTH = 16;
 	private const MAX_AUTHORITY_BYTES = 4096;
+
+	private string $inspected = '';
+	/** Why the last object was refused, for the offline tool */
+	public static string $refusal = '';
 
 	public function __construct(string $base, bool $createParent = true, bool $preflightOnly = false)
 	{
@@ -84,8 +88,24 @@ final class AccountPath
 		}
 	}
 
-	private function fail() : void
+	private function fail(string $reason = '') : void
 	{
+		$caller = \debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 2);
+		if ('cli' === PHP_SAPI) {
+			$object = $this->namespace && \str_starts_with($this->inspected, $this->namespace)
+				? \preg_replace('#[^/]*@[^/]*#', '(address)', \substr($this->inspected, \strlen($this->namespace) + 1)) ?: '.'
+				: 'an object outside of the account directories';
+			self::$refusal = ($reason ?: 'Refused by '.($caller[1]['function'] ?? '').'() in line '.($caller[0]['line'] ?? 0))
+				.'. Last inspected: '.\addcslashes($object, "\0..\37\177..\377");
+		} else {
+			// Every account is refused, so the operator needs to know which object is meant.
+			// The owner directories are digests; names with an address are not written to the log.
+			$object = $this->namespace && \str_starts_with($this->inspected, $this->namespace)
+				? \preg_replace(['/([a-f0-9]{8})[a-f0-9]{56}/', '#[^/]*@[^/]*#'], ['$1...', '(address)'], \substr($this->inspected, \strlen(\dirname($this->namespace)) + 1))
+				: 'an object outside of storage-v2';
+			\error_log('petuja.email: account storage refused by '.($caller[1]['function'] ?? '').'() in line '
+				.($caller[0]['line'] ?? 0).', last inspected: '.\addcslashes($object, "\0..\37\177..\377"));
+		}
 		throw new \RuntimeException('Account storage unavailable; operator ownership review required');
 	}
 
@@ -1571,6 +1591,7 @@ final class AccountPath
 	/** No links, special files, cross-device objects or multiply-linked files. */
 	private function stat(string $path, ?int $device = null, bool $allowMissing = false) : ?array
 	{
+		$this->inspected = $path;
 		\clearstatcache(true, $path);
 		$stat = @\lstat($path);
 		$isDirectory = $stat && 0040000 === ($stat['mode'] & 0170000);
@@ -1578,7 +1599,14 @@ final class AccountPath
 			|| (null !== $device && $stat['dev'] !== $device)
 			|| (0100000 === ($stat['mode'] & 0170000) && 1 !== $stat['nlink'])
 			|| ($isDirectory ? !$this->readableDirectory($path) : !\is_readable($path))) {
-			$this->fail();
+			$this->fail(match (true) {
+				!$stat => 'An object is missing',
+				!\in_array($stat['mode'] & 0170000, [0040000, 0100000], true)
+					=> 'An object is neither a file nor a directory, for example a socket that GnuPG left behind',
+				null !== $device && $stat['dev'] !== $device => 'An object is on another filesystem than its account',
+				!$isDirectory && 1 !== $stat['nlink'] => 'A file has more than one name (hard link), for example a lock that GnuPG left behind',
+				default => 'An object can not be read by this system user'
+			});
 		}
 		if (!$this->assertWindowsAcl($path, $allowMissing)) {
 			return null;
@@ -1802,6 +1830,20 @@ final class AccountPath
 
 	private function names(string $path) : array
 	{
+		// SQLite creates and removes its journal beside the address book while others list the directory
+		for ($try = 1; $try < 5; ++$try) {
+			$names = $this->listNames($path);
+			if (null !== $names) {
+				return $names;
+			}
+			\usleep(2000 * $try);
+		}
+		return $this->listNames($path) ?? $this->fail();
+	}
+
+	/** Returns null when the directory was changed meanwhile */
+	private function listNames(string $path) : ?array
+	{
 		$before = $this->directory($path);
 		$handle = @\opendir($path);
 		if (false === $handle) {
@@ -1821,10 +1863,7 @@ final class AccountPath
 			\closedir($handle);
 		}
 		$after = $this->directory($path);
-		if (!self::sameFileStat($before, $after)) {
-			$this->fail();
-		}
-		return $names;
+		return self::sameFileStat($before, $after) ? $names : null;
 	}
 
 	private function mkdir(string $path) : void
@@ -2247,6 +2286,13 @@ final class AccountPath
 			$this->directory($path.'/.accounts-v2');
 		}
 		foreach ($this->names($path) as $name) {
+			if (\str_starts_with($name, 'AddressBook.sqlite-')) {
+				\clearstatcache(true, $path.'/'.$name);
+				if (!@\lstat($path.'/'.$name)) {
+					// The journal of a contact change that has just ended
+					continue;
+				}
+			}
 			$stat = $this->stat($path.'/'.$name, $owner['dev']);
 			if ('sign_me' === $name || (0040000 === ($stat['mode'] & 0170000)
 				&& !\in_array($name, \array_merge(self::MAIN_DIRS, $legacyChildren, ['.accounts-v2']), true))) {
@@ -2605,12 +2651,40 @@ final class AccountPath
 		}
 	}
 
+	/**
+	 * Lists what the registry contains. The operator compares it with own
+	 * records first: unchanged, the other operations do not accept it.
+	 */
+	public function DraftMap() : array
+	{
+		if ('cli' !== PHP_SAPI) {
+			$this->fail();
+		}
+		[$json] = $this->readPrivateControlFile($this->namespace.'/.identity.json', self::MAX_REGISTRY_BYTES);
+		self::decodeJsonStrict($json, self::MAX_REGISTRY_BYTES);
+		$state = \json_decode($json, true, self::MAX_JSON_DEPTH, JSON_THROW_ON_ERROR);
+		if (2 !== ($state['version'] ?? null) || !\is_array($state['owners'] ?? null)) {
+			$this->fail('The registry has an unknown format');
+		}
+		$entry = static fn(string $id, array $receipt) : array => ['identity' => $receipt['identity'],
+			'layout' => isset($receipt['legacy']) ? 'legacy' : 'v2', 'source' => $receipt['legacy'] ?? $id];
+		$accounts = [];
+		foreach ($state['owners'] as $id => $owner) {
+			$children = [];
+			foreach ($owner['children'] ?? [] as $childId => $child) {
+				$children[] = $entry($childId, $child);
+			}
+			$accounts[] = $entry($id, $owner) + ($children ? ['children' => $children] : []);
+		}
+		return ['authoritative_ownership' => false, 'accounts' => $accounts];
+	}
+
 	/** Re-attest only existing identity/path bindings after an offline restore. */
 	public function Reattest(array $map, bool $resume = false) : void
 	{
 		if ('cli' !== PHP_SAPI || !\function_exists('fsync') || true !== ($map['authoritative_ownership'] ?? null)
 			|| !\is_array($map['accounts'] ?? null)) {
-			$this->fail();
+			$this->fail('The map needs "authoritative_ownership": true and a list "accounts"');
 		}
 		$this->assertRuntimeAuthority();
 		if (null !== $this->acceptanceAuthority) {
@@ -2631,21 +2705,22 @@ final class AccountPath
 			$state = \json_decode($registryJson, true, self::MAX_JSON_DEPTH, JSON_THROW_ON_ERROR);
 			if (2 !== ($state['version'] ?? null) || !\is_array($state['owners'] ?? null)
 				|| \count($map['accounts']) !== \count($state['owners'])) {
-				$this->fail();
+				$this->fail('The map names '.\count($map['accounts']).' main accounts, the registry has '.\count((array) ($state['owners'] ?? [])));
 			}
 			$seen = $physical = $legacy = $fresh = [];
-			foreach ($map['accounts'] as $entry) {
+			foreach ($map['accounts'] as $index => $entry) {
+				$number = 'Main account '.((int) $index + 1).' of the map';
 				$id = self::Identity($entry['identity'] ?? '');
 				$owner = $state['owners'][$id] ?? null;
 				if (null === $owner || isset($seen[$id]) || !empty($owner['deleting'])
 					|| ($owner['identity'] ?? null) !== $entry['identity']) {
-					$this->fail();
+					$this->fail($number.' is not in the registry, is named twice or was being deleted');
 				}
 				$seen[$id] = true;
 				$isLegacy = isset($owner['legacy']);
 				if (($entry['layout'] ?? 'legacy') !== ($isLegacy ? 'legacy' : 'v2')
 					|| ($entry['source'] ?? null) !== ($isLegacy ? $owner['legacy'] : $id)) {
-					$this->fail();
+					$this->fail($number.' has another "layout" or "source" than the registry');
 				}
 				if ($isLegacy) {
 					$this->relative($owner['legacy'], 2);
@@ -2659,20 +2734,21 @@ final class AccountPath
 				$this->refreshReceipt($path, $owner, $physical);
 				if (!\is_array($entry['children'] ?? []) || !\is_array($owner['children'] ?? null)
 					|| \count($entry['children'] ?? []) !== \count($owner['children'])) {
-					$this->fail();
+					$this->fail($number.' has '.\count((array) ($entry['children'] ?? [])).' additional accounts, in the registry it has '
+						.\count((array) ($owner['children'] ?? [])));
 				}
 				$children = [];
 				foreach (($entry['children'] ?? []) as $childEntry) {
 					$childId = self::Identity($owner['identity'], $childEntry['identity'] ?? '');
 					$child = $owner['children'][$childId] ?? null;
 					if (null === $child || isset($children[$childId]) || '' === $child['identity']) {
-						$this->fail();
+						$this->fail($number.' has an additional account that is not in the registry or is named twice');
 					}
 					$children[$childId] = true;
 					$isLegacyChild = isset($child['legacy']);
 					if (($childEntry['layout'] ?? 'legacy') !== ($isLegacyChild ? 'legacy' : 'v2')
 						|| ($childEntry['source'] ?? null) !== ($isLegacyChild ? $child['legacy'] : $childId)) {
-						$this->fail();
+						$this->fail($number.' has an additional account with another "layout" or "source" than the registry');
 					}
 					if ($isLegacyChild) {
 						$this->relative($child['legacy'], 1);
@@ -2697,6 +2773,9 @@ final class AccountPath
 				$this->checkPending($pending);
 			} else {
 				$handle = @\fopen($pending, 'xb');
+				if (!$handle && \file_exists($pending)) {
+					$this->fail('An earlier run was interrupted. Find out why, then use --resume with the same map');
+				}
 				if (!$handle || !\chmod($pending, 0600) || !\fflush($handle) || !\fsync($handle)) {
 					$handle && \fclose($handle);
 					$this->fail();
@@ -2718,7 +2797,7 @@ final class AccountPath
 		$stat = $this->directory($path);
 		$key = $stat['dev'].':'.$stat['ino'];
 		if (isset($seen[$key])) {
-			$this->fail();
+			$this->fail('Two accounts have the same directory');
 		}
 		$seen[$key] = true;
 		$receipt['dev'] = $stat['dev'];
@@ -2755,7 +2834,9 @@ final class AccountPath
 		}
 		\sort($fresh); \sort($actualFresh);
 		if ($fresh !== $actualFresh) {
-			$this->fail();
+			$this->fail('The account directories differ from the registry, missing: '
+				.(\implode(', ', \array_diff($fresh, $actualFresh)) ?: 'none').', unknown: '
+				.(\preg_replace('#[^/ ,]*@[^/ ,]*#', '(address)', \implode(', ', \array_diff($actualFresh, $fresh))) ?: 'none'));
 		}
 		return $temps;
 	}

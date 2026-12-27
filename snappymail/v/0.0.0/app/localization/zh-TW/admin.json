@@ -66,6 +66,7 @@
 		"LABEL_ENABLE_CONTACTS": "啟用聯絡人",
 		"LABEL_ALLOW_SYNC": "允許同步聯絡人(依靠外部CardDAV伺服器)",
 		"LABEL_STORAGE_TYPE": "型別",
+		"TYPE_SAVED_AFTER_TEST": "測試成功後才會儲存類型。",
 		"LABEL_STORAGE_DSN": "Dsn",
 		"LABEL_STORAGE_USER": "使用者",
 		"LABEL_STORAGE_PASSWORD": "密碼",
@@ -84,6 +85,7 @@
 		"HTML_DOMAINS_HELPER": "允許訪問的域名列表。\n<br>\n點選域名進行設定。\n"
 	},
 	"TAB_SECURITY": {
+		"BUTTON_GENERATE": "產生",
 		"LEGEND_SECURITY": "安全",
 		"LABEL_USE_IMAGE_PROXY": "對外部圖片使用本地代理",
 		"LABEL_AUTO_VERIFY": "自動驗證簽名",
@@ -93,20 +95,14 @@
 		"LABEL_CURRENT_PASSWORD": "當前密碼",
 		"LABEL_NEW_PASSWORD": "新密碼",
 		"LABEL_REPEAT_PASSWORD": "重複輸入新密碼",
+		"PASSWORD_TOO_SHORT": "新密碼至少需要 8 個字元。",
+		"LABEL_TOTP_SECRET": "TOTP 金鑰",
 		"LABEL_REQUIRE_VERIFICATION": "要求驗證 SSL 證書",
 		"CRYPTO": "加密",
 		"LABEL_ALLOW_SELF_SIGNED": "允許自簽名證書"
 	},
 	"TAB_ABOUT": {
-		"LEGEND_ABOUT": "關於",
-		"LABEL_TAG_HINT": "簡潔、現代化、快速的網頁郵件客戶端",
-		"LABEL_ALL_RIGHTS_RESERVED": "保留所有權利",
-		"HINT_READ_CHANGE_LOG": "請在更新前閱讀更新日誌",
-		"HINT_IS_UP_TO_DATE": "SnappyMail已是最新版本",
-		"HTML_NEW_VERSION": "有新的<b>%VERSION%<\/b> 版本可用.",
-		"LABEL_UPDATING": "更新中",
-		"LABEL_CHECKING": "檢查更新",
-		"BUTTON_RELEASES": "發行版"
+		"LEGEND_ABOUT": "關於"
 	},
 	"POPUPS_DOMAIN_ALIAS": {
 		"TITLE_ADD_DOMAIN_ALIAS": "新增別名",
@@ -114,6 +110,7 @@
 		"LABEL_DOMAIN": "域名"
 	},
 	"POPUPS_DOMAIN": {
+		"BUTTON_AUTOCONFIG": "偵測設定",
 		"TITLE_ADD_DOMAIN": "新增域名",
 		"TITLE_ADD_DOMAIN_WITH_NAME": "新增域名 \"%NAME%\"",
 		"TITLE_EDIT_DOMAIN": "編輯域名 \"%NAME%\"",
@@ -161,6 +158,9 @@
 		"RequestTimeout": "請求超時",
 		"InvalidToken": "標記無效",
 		"AuthError": "驗證失敗",
+		"InvalidInputArgument": "輸入引數無效",
+		"AccountNotAllowed": "不可使用該帳戶",
+		"DomainNotAllowed": "不可使用該域名",
 		"DomainAlreadyExists": "域名已經存在",
 		"UnknownError": "未知錯誤"
 	}

@@ -59,7 +59,7 @@ abstract class Utils
 				return 'iso-8859-8';
 		}
 
-		return \preg_replace('/^(cp-?|windows?)(12[\d])/', 'windows-$1', $sEncoding);
+		return \preg_replace('/^(cp-?|windows?)(12[\d])/', 'windows-$2', $sEncoding);
 	}
 
 	public static function NormalizeCharsetByValue(string $sCharset, string $sValue) : string
@@ -156,8 +156,29 @@ abstract class Utils
 			return $sInputString;
 		}
 
-		return static::MbConvertEncoding($sInputString, $sFromEncoding, $sToEncoding);
+		if (Enumerations\Charset::UTF_8 === $sFromEncoding && !static::IsUtf8($sInputString)
+			// Without a single valid character it is no damaged UTF-8 but another charset
+			&& !\preg_match('/[\x80-\xFF]/', static::Utf8Clear($sInputString))) {
+			$sFromEncoding = 'windows-1252';
+		}
+
+		return static::MbConvertEncoding($sInputString, static::DECODE_AS[$sFromEncoding] ?? $sFromEncoding, $sToEncoding);
 	}
+
+	/**
+	 * Senders use characters of the larger charset and name the smaller one,
+	 * so browsers and other mail programs decode these alike.
+	 * https://encoding.spec.whatwg.org/#names-and-labels
+	 */
+	private const DECODE_AS = [
+		'iso-8859-1' => 'windows-1252',
+		'gb2312' => 'gb18030',
+		'gbk' => 'gb18030',
+		'euc-kr' => 'uhc',
+		'shift_jis' => 'sjis-win',
+		'shift-jis' => 'sjis-win',
+		'x-sjis' => 'sjis-win'
+	];
 
 	public static function IsAscii(string $sValue) : bool
 	{
@@ -203,9 +224,46 @@ abstract class Utils
 		return $sResult;
 	}
 
-	public static function DecodeFlowedFormat(string $sInputValue) : string
+	/**
+	 * https://datatracker.ietf.org/doc/html/rfc3676#section-4
+	 */
+	public static function DecodeFlowedFormat(string $sInputValue, bool $bDelSp = false) : string
 	{
-		return \preg_replace('/ ([\r]?[\n])/m', ' ', $sInputValue);
+		$aResult = [];
+		$sParagraph = null;
+		$iParagraphDepth = 0;
+		foreach (\preg_split('/\r?\n/', $sInputValue) as $sLine) {
+			$iDepth = \strspn($sLine, '>');
+			$sLine = \substr($sLine, $iDepth);
+			// Space-stuffing
+			if (\str_starts_with($sLine, ' ')) {
+				$sLine = \substr($sLine, 1);
+			}
+			$bSignature = '-- ' === $sLine;
+			if (null !== $sParagraph && ($bSignature || $iDepth !== $iParagraphDepth)) {
+				$aResult[] = static::quoteFlowed($sParagraph, $iParagraphDepth);
+				$sParagraph = null;
+			}
+			$sParagraph .= $sLine;
+			$iParagraphDepth = $iDepth;
+			if (!$bSignature && \str_ends_with($sLine, ' ')) {
+				if ($bDelSp) {
+					$sParagraph = \substr($sParagraph, 0, -1);
+				}
+			} else {
+				$aResult[] = static::quoteFlowed($sParagraph, $iDepth);
+				$sParagraph = null;
+			}
+		}
+		if (null !== $sParagraph) {
+			$aResult[] = static::quoteFlowed($sParagraph, $iParagraphDepth);
+		}
+		return \implode("\n", $aResult);
+	}
+
+	private static function quoteFlowed(string $sText, int $iDepth) : string
+	{
+		return $iDepth ? \str_repeat('>', $iDepth) . ' ' . $sText : $sText;
 	}
 
 	public static function DecodeHeaderValue(string $sEncodedValue, string $sIncomingCharset = '') : string
@@ -493,6 +551,14 @@ abstract class Utils
 		return \preg_replace('#[|\\\\?*<":>+\\[\\]/&\\pC]#su', '-', $sFileName);
 	}
 
+	/**
+	 * The name of a file for the user, SecureFileName() also decides where data is stored
+	 */
+	public static function DisplayFileName(string $sFileName) : string
+	{
+		return \preg_replace('#[|\\\\?*<":>\\[\\]/\\pC]#su', '-', $sFileName);
+	}
+
 	public static function Trim(string $sValue) : string
 	{
 		return \trim(\preg_replace('/^[\x00-\x1F]+|[\x00-\x1F]+$/Du', '', \trim($sValue)));
@@ -722,6 +788,50 @@ abstract class Utils
 		}
 		$aParts[] = $sDomain;
 		return \implode('@', $aParts);
+	}
+
+	/**
+	 * Replaces a file as a whole: a reader, a crash or a full disk never leaves a partial file.
+	 */
+	public static function writeFile(string $sFile, string $sData, bool $bSync = true) : bool
+	{
+		// Keep a symbolic link and replace its target
+		$sTarget = \is_link($sFile) ? (\realpath($sFile) ?: $sFile) : $sFile;
+		$bExists = \is_file($sTarget);
+		if ($bExists && !\is_writable($sTarget)) {
+			return false;
+		}
+		if ($bExists && !\is_writable(\dirname($sTarget))) {
+			// Only the file itself may be changed here
+			return \strlen($sData) === \file_put_contents($sTarget, $sData, LOCK_EX);
+		}
+
+		$sTemp = $sTarget . '.' . \bin2hex(\random_bytes(6)) . '.tmp';
+		// Never readable for others, also not when the process ends before chmod()
+		$iMask = \umask(0077);
+		$rFile = @\fopen($sTemp, 'xb');
+		\umask($iMask);
+		if (!$rFile) {
+			return false;
+		}
+		$bResult = \strlen($sData) === @\fwrite($rFile, $sData) && @\fflush($rFile) && (!$bSync || !\function_exists('fsync') || @\fsync($rFile));
+		$bResult = @\fclose($rFile) && $bResult;
+		if ($bResult && $bExists) {
+			// A command run as root must not take the file away from the web server
+			$iOwner = \fileowner($sTarget);
+			if ($iOwner !== \fileowner($sTemp) && (!@\chown($sTemp, $iOwner) || !@\chgrp($sTemp, \filegroup($sTarget)))) {
+				@\unlink($sTemp);
+				return \strlen($sData) === \file_put_contents($sTarget, $sData, LOCK_EX);
+			}
+		}
+		$bRenamed = $bResult && @\rename($sTemp, $sTarget);
+		$bRenamed || @\unlink($sTemp);
+		if ($bResult && !$bRenamed) {
+			// A single file mounted into a container can not be replaced, only changed
+			$bResult = $bExists && \strlen($sData) === \file_put_contents($sTarget, $sData, LOCK_EX);
+		}
+		\clearstatcache();
+		return $bResult;
 	}
 
 	public static function mkdir(string $directory) : void

@@ -12,6 +12,7 @@ import { FolderUserStore } from 'Stores/User/Folder';
 import { SettingsUserStore } from 'Stores/User/Settings';
 
 import Remote from 'Remote/User/Fetch';
+import { saveOnChange } from 'Knoin/AbstractViews';
 
 import { showScreenPopup } from 'Knoin/Knoin';
 
@@ -51,8 +52,8 @@ export class UserSettingsFolders /*extends AbstractViewSettings*/ {
 
 		this.folderForDeletion = folderForDeletion;
 
-		SettingsUserStore.hideUnsubscribed.subscribe(value => Remote.saveSetting('HideUnsubscribed', value));
-		SettingsUserStore.unhideKolabFolders.subscribe(value => Remote.saveSetting('UnhideKolabFolders', value));
+		saveOnChange(SettingsUserStore.hideUnsubscribed, 'HideUnsubscribed');
+		saveOnChange(SettingsUserStore.unhideKolabFolders, 'UnhideKolabFolders');
 	}
 
 	onShow() {
@@ -125,7 +126,12 @@ export class UserSettingsFolders /*extends AbstractViewSettings*/ {
 
 	toggleFolderSubscription(folder) {
 		let subscribe = !folder.isSubscribed();
-		Remote.request('FolderSubscribe', null, {
+		Remote.request('FolderSubscribe', iError => {
+			if (iError) {
+				folder.isSubscribed(!subscribe);
+				alert(getNotification(iError));
+			}
+		}, {
 			folder: folder.fullName,
 			subscribe: subscribe ? 1 : 0
 		});
@@ -134,7 +140,12 @@ export class UserSettingsFolders /*extends AbstractViewSettings*/ {
 
 	toggleFolderCheckable(folder) {
 		let checkable = !folder.checkable();
-		Remote.request('FolderCheckable', null, {
+		Remote.request('FolderCheckable', iError => {
+			if (iError) {
+				folder.checkable(!checkable);
+				alert(getNotification(iError));
+			}
+		}, {
 			folder: folder.fullName,
 			checkable: checkable ? 1 : 0
 		});

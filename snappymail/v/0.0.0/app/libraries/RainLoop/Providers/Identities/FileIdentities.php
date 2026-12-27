@@ -55,7 +55,9 @@ class FileIdentities implements IIdentities
 		$jsons = \array_map(function ($identity) {
 			return $identity->ToSimpleJSON();
 		}, $identities);
-		$this->localStorageProvider->Put($account, Storage\Enumerations\StorageType::CONFIG, 'identities', \json_encode($jsons));
+		if (!$this->localStorageProvider->Put($account, Storage\Enumerations\StorageType::CONFIG, 'identities', \json_encode($jsons))) {
+			throw new \RuntimeException('Failed to save identities');
+		}
 	}
 
 	/**

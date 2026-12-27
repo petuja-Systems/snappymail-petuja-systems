@@ -11,8 +11,10 @@ export class MimeHeaderAutocryptModel/* extends AbstractModel*/
 		if (value) {
 			value.split(';').forEach(entry => {
 				entry = entry.match(/^([^=]+)=(.*)$/);
-				const trim = str => (str || '').trim().replace(/^["']|["']+$/g, '');
-				this[trim(entry[1]).replace('-', '_')] = trim(entry[2]);
+				if (entry) {
+					const trim = str => (str || '').trim().replace(/^["']|["']+$/g, '');
+					this[trim(entry[1]).replace('-', '_')] = trim(entry[2]);
+				}
 			});
 			this.keydata = this.keydata.replace(/\s+/g, '\n');
 		}

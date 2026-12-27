@@ -22,7 +22,9 @@ class Legacy
 				$aTypes = $oTypes ? $oTypes->getParts() : array();
 				$pref = empty($oProp['PREF']) ? 100 : \min(100, \max(1, $oProp['PREF']->getValue()));
 				$pref = \str_pad($pref, 3, '0', \STR_PAD_LEFT);
-				$aTmp[$pref . $sValue] = new Property($iType, $sValue, \implode(',', $aTypes));
+				$aTmp[$pref . $sValue] = new Property($iType, $sValue,
+					// An ASCII column with 255 characters
+					\substr(\preg_replace('/[^\x20-\x7E]/', '', \implode(',', $aTypes)), 0, 255));
 			}
 		}
 		\ksort($aTmp);
@@ -91,6 +93,13 @@ class Legacy
 							break;
 					}
 				}
+			}
+		}
+
+		if (isset($oVCard->NICKNAME)) {
+			$sValue = \trim(static::getPropertyValueHelper($oVCard->NICKNAME, $bOldVersion));
+			if (\strlen($sValue)) {
+				yield new Property(PropertyType::NICK_NAME, $sValue);
 			}
 		}
 

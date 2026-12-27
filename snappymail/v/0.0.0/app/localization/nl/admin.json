@@ -66,6 +66,7 @@
 		"LABEL_ENABLE_CONTACTS": "Contactpersonen inschakelen",
 		"LABEL_ALLOW_SYNC": "Contactpersoon synchronisatie (met externe CardDAV server) inschakelen",
 		"LABEL_STORAGE_TYPE": "Soort",
+		"TYPE_SAVED_AFTER_TEST": "Het type wordt opgeslagen na een geslaagde test.",
 		"LABEL_STORAGE_DSN": "Dsn",
 		"LABEL_STORAGE_USER": "Gebruikersnaam",
 		"LABEL_STORAGE_PASSWORD": "Wachtwoord",
@@ -84,6 +85,7 @@
 		"HTML_DOMAINS_HELPER": "Lijst van toegestane domeinen.\n<br>\nKlik op de domeinnaam om deze te configureren."
 	},
 	"TAB_SECURITY": {
+		"BUTTON_GENERATE": "Genereren",
 		"LEGEND_SECURITY": "Beveiliging",
 		"LABEL_USE_IMAGE_PROXY": "Gebruik de server als proxy voor externe afbeeldingen",
 		"LABEL_AUTO_VERIFY": "Ondertekening automatisch verifiëren",
@@ -93,20 +95,14 @@
 		"LABEL_CURRENT_PASSWORD": "Huidig wachtwoord",
 		"LABEL_NEW_PASSWORD": "Nieuw wachtwoord",
 		"LABEL_REPEAT_PASSWORD": "Herhaal nieuw wachtwoord",
+		"PASSWORD_TOO_SHORT": "Het nieuwe wachtwoord moet minstens 8 tekens lang zijn.",
+		"LABEL_TOTP_SECRET": "TOTP-geheim",
 		"LABEL_REQUIRE_VERIFICATION": "Verificatie van SSL certificaten",
 		"CRYPTO": "Crypto",
 		"LABEL_ALLOW_SELF_SIGNED": "Sta zelf ondertekende certificaten toe"
 	},
 	"TAB_ABOUT": {
-		"LEGEND_ABOUT": "Over",
-		"LABEL_TAG_HINT": "Simpel, modern en snelle web-based e-mail client",
-		"LABEL_ALL_RIGHTS_RESERVED": "Alle rechten voorbehouden.",
-		"HINT_READ_CHANGE_LOG": "Lees a.u.b. het veranderingen logboek alvorens te updaten.",
-		"HINT_IS_UP_TO_DATE": "De laatste versie van SnappyMail is geïnstalleerd.",
-		"HTML_NEW_VERSION": "Een nieuwe versie <b>%VERSION%<\/b> is beschikbaar.",
-		"LABEL_UPDATING": "Bezig met updaten",
-		"LABEL_CHECKING": "Controleren op updates",
-		"BUTTON_RELEASES": "Uitgaven"
+		"LEGEND_ABOUT": "Over"
 	},
 	"POPUPS_DOMAIN_ALIAS": {
 		"TITLE_ADD_DOMAIN_ALIAS": "Voeg alias toe",
@@ -114,6 +110,7 @@
 		"LABEL_DOMAIN": "Domein"
 	},
 	"POPUPS_DOMAIN": {
+		"BUTTON_AUTOCONFIG": "Instellingen detecteren",
 		"TITLE_ADD_DOMAIN": "Voeg domein toe",
 		"TITLE_ADD_DOMAIN_WITH_NAME": "Voeg domein \"%NAME%\" toe",
 		"TITLE_EDIT_DOMAIN": "Pas domein \"%NAME%\" aan",
@@ -161,6 +158,9 @@
 		"RequestTimeout": "Aanvraag verlopen",
 		"InvalidToken": "Onjuiste token",
 		"AuthError": "Authenticatie mislukt",
+		"InvalidInputArgument": "Ongeldig invoer argument",
+		"AccountNotAllowed": "Account is niet toegestaan",
+		"DomainNotAllowed": "Domein is niet toegestaan",
 		"DomainAlreadyExists": "Domein bestaat al",
 		"UnknownError": "Onbekende fout"
 	}

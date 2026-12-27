@@ -2,16 +2,16 @@ import { FilterModel } from 'Sieve/Model/Filter';
 import { SieveScriptModel } from 'Sieve/Model/Script';
 
 import { FilterPopupView } from 'Sieve/View/Filter';
-import { AbstractViewPopup } from 'Knoin/AbstractViews';
 
 import { parseScript } from 'Sieve/Parser';
 
 import { availableActions, availableControls, availableTests } from 'Sieve/Commands';
 
 import {
+	AbstractViewPopup,
 	capa,
 	scripts,
-	getNotification,
+	getErrorMessage,
 	Remote
 } from 'Sieve/Utils';
 
@@ -60,13 +60,6 @@ export class SieveScriptPopupView extends AbstractViewPopup {
 				return;
 			}
 
-			try {
-				parseScript(script.body());
-			} catch (e) {
-				this.errorText(e.message);
-				return;
-			}
-
 			self.saving(true);
 
 			if (script.allowFilters()) {
@@ -79,7 +72,9 @@ export class SieveScriptPopupView extends AbstractViewPopup {
 
 					if (iError) {
 						self.saveError(true);
-						self.errorText(data?.messageAdditional || getNotification(iError));
+						// The server decides what is valid, the parser here does not know every extension
+						self.validateScript();
+						self.errorText(data?.messageAdditional || self.errorText() || getErrorMessage(iError, data));
 					} else {
 						script.exists() || scripts.push(script);
 						script.exists(true);

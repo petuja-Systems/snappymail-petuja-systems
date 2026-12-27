@@ -32,74 +32,43 @@ export class OpenPgpImportPopupView extends AbstractViewPopup {
 
 	searchPGP() {
 		this.key(i18n('SUGGESTIONS/SEARCHING_DESC'));
-		const fn = () => Remote.request('PgpSearchKey',
+		// The server asks, so the key server does not see the address of this device
+		Remote.request('PgpSearchKey',
 			(iError, oData) => {
-				if (iError) {
-					this.key(oData.message);
-				} else {
-					this.key(oData.Result);
+				this.key(iError ? '' : oData.Result || '');
+				if (!this.key()) {
+					this.keyErrorMessage(i18n('CRYPTO/NO_PUBLIC_KEY'));
+					this.keyError(true);
 				}
 			}, {
 				query: this.search()
 			}
 		);
-		fetch(
-			`https://keys.openpgp.org/pks/lookup?op=get&options=mr&search=${this.search()}`,
-			{
-				method: 'GET',
-				mode: 'cors',
-				cache: 'no-cache',
-				redirect: 'error',
-				referrerPolicy: 'no-referrer',
-				credentials: 'omit'
-			}
-		)
-		.then(response => {
-			if ('application/pgp-keys' == response.headers.get('Content-Type')) {
-				response.text().then(body => this.key(body));
-			} else {
-				fn();
-			}
-		})
-		.catch(e => {
-			this.key('keys.openpgp.org: ' + e?.message + '\nTrying local...');
-			fn();
-			throw e;
-		});
 	}
 
-	submitForm() {
-		let keyTrimmed = this.key().trim();
+	async submitForm() {
+		const text = this.key().replace(/\r+/g, '').replace(/\n{3,}/g, '\n\n'),
+			keys = text.match(
+				/-{3,6}BEGIN\sPGP\s(PRIVATE|PUBLIC)\sKEY\sBLOCK-{3,6}[\s\S]+?-{3,6}END\sPGP\s\1\sKEY\sBLOCK-{3,6}/gi
+			) || [],
+			gnuPG = this.saveGnuPG() && GnuPGUserStore.isSupported(),
+			errors = keys.length ? [] : [i18n('OPENPGP/IMPORT_FAILED')],
+			failed = [];
 
-		if (/\n/.test(keyTrimmed)) {
-			keyTrimmed = keyTrimmed.replace(/\r+/g, '').replace(/\n{2,}/g, '\n\n');
+		for (const key of keys) {
+			const error = await PgpUserStore.importKey(key, gnuPG, this.saveServer());
+			if (error) {
+				failed.push(key);
+				errors.includes(error) || errors.push(error);
+			}
 		}
 
-		this.keyError(!keyTrimmed);
-		this.keyErrorMessage('');
-
-		if (keyTrimmed) {
-			let match = null,
-				count = 30,
-				done = false;
-			const GnuPG = this.saveGnuPG() && GnuPGUserStore.isSupported(),
-				backup = this.saveServer(),
-				// eslint-disable-next-line max-len
-				reg = /[-]{3,6}BEGIN[\s]PGP[\s](PRIVATE|PUBLIC)[\s]KEY[\s]BLOCK[-]{3,6}[\s\S]+?[-]{3,6}END[\s]PGP[\s](PRIVATE|PUBLIC)[\s]KEY[\s]BLOCK[-]{3,6}/gi;
-
-			do {
-				match = reg.exec(keyTrimmed);
-				if (match && 0 < count) {
-					if (match[0] && match[1] && match[2] && match[1] === match[2]) {
-						PgpUserStore.importKey(this.key(), GnuPG, backup);
-					}
-					--count;
-					done = false;
-				} else {
-					done = true;
-				}
-			} while (!done);
-
+		if (errors.length) {
+			// Leave only what is still to do
+			failed.length && this.key(failed.join('\n\n'));
+			this.keyErrorMessage(errors.join('\n'));
+			this.keyError(true);
+		} else {
 			this.close();
 		}
 	}

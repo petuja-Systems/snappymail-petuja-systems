@@ -55,7 +55,7 @@ export const
 	/**
 	 * multiline-literal = [ octet-not-period *octet-not-crlf ] CRLF
 	 */
-	MULTILINE_LITERAL = OCTET_NOT_PERIOD + OCTET_NOT_CRLF + '*\\r\\n',
+	MULTILINE_LITERAL = '(?:' + OCTET_NOT_PERIOD + OCTET_NOT_CRLF + '*)?\\r\\n',
 
 	/**
 	 * multiline-dotstart = "." 1*octet-not-crlf CRLF
@@ -96,7 +96,7 @@ export const
 		*(multiline-literal / multiline-dotstart)
 		"." CRLF
 	 */
-	MULTI_LINE = 'text:[ \\t]*(?:' + HASH_COMMENT + ')?\\r\\n'
+	MULTI_LINE = 'text:[ \\t]*(?:' + HASH_COMMENT + '|\\r\\n)'
 		+ '(?:' + MULTILINE_LITERAL + '|' + MULTILINE_DOTSTART + ')*'
 		+ '\\.\\r\\n',
 

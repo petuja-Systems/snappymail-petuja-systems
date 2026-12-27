@@ -66,6 +66,7 @@
 		"LABEL_ENABLE_CONTACTS": "Zapnúť kontakty",
 		"LABEL_ALLOW_SYNC": "Povoliť synchronizáciu kontaktov (s externým CardDAV serverom)",
 		"LABEL_STORAGE_TYPE": "Typ",
+		"TYPE_SAVED_AFTER_TEST": "Typ sa uloží po úspešnom teste.",
 		"LABEL_STORAGE_DSN": "Dsn",
 		"LABEL_STORAGE_USER": "Užívateľ",
 		"LABEL_STORAGE_PASSWORD": "Heslo",
@@ -84,6 +85,7 @@
 		"HTML_DOMAINS_HELPER": "List of domains that are allowed.\n<br>\nClick on the name to configure the domain.\n"
 	},
 	"TAB_SECURITY": {
+		"BUTTON_GENERATE": "Vygenerovať",
 		"LEGEND_SECURITY": "Bezpečnosť",
 		"LABEL_USE_IMAGE_PROXY": "Use local proxy for external images",
 		"LABEL_AUTO_VERIFY": "Verify signatures automatically",
@@ -93,20 +95,14 @@
 		"LABEL_CURRENT_PASSWORD": "Súčasné heslo",
 		"LABEL_NEW_PASSWORD": "Nové heslo",
 		"LABEL_REPEAT_PASSWORD": "Opakovať",
+		"PASSWORD_TOO_SHORT": "Nové heslo musí mať aspoň 8 znakov.",
+		"LABEL_TOTP_SECRET": "Tajný kľúč TOTP",
 		"LABEL_REQUIRE_VERIFICATION": "Require verification of SSL certificate used",
 		"CRYPTO": "Crypto",
 		"LABEL_ALLOW_SELF_SIGNED": "Allow self signed certificates"
 	},
 	"TAB_ABOUT": {
-		"LEGEND_ABOUT": "O programe",
-		"LABEL_TAG_HINT": "Jednoduchý, moderný a rýchly webmail klient",
-		"LABEL_ALL_RIGHTS_RESERVED": "Všetky práva vyhradené.",
-		"HINT_READ_CHANGE_LOG": "Prosím prečítajte si zoznam zmien pred aktualizáciou.",
-		"HINT_IS_UP_TO_DATE": "SnappyMail je aktuálny.",
-		"HTML_NEW_VERSION": "Dostupná nová <b>%VERSION%<\/b> verzia.",
-		"LABEL_UPDATING": "Aktualizujem",
-		"LABEL_CHECKING": "Kontrolujem aktualizácie",
-		"BUTTON_RELEASES": "Releases"
+		"LEGEND_ABOUT": "O programe"
 	},
 	"POPUPS_DOMAIN_ALIAS": {
 		"TITLE_ADD_DOMAIN_ALIAS": "Pridať alias",
@@ -114,6 +110,7 @@
 		"LABEL_DOMAIN": "Doména"
 	},
 	"POPUPS_DOMAIN": {
+		"BUTTON_AUTOCONFIG": "Zistiť nastavenia",
 		"TITLE_ADD_DOMAIN": "Pridať doménu",
 		"TITLE_ADD_DOMAIN_WITH_NAME": "Pridať doménu \"%NAME%\"",
 		"TITLE_EDIT_DOMAIN": "Upraviť doménu \"%NAME%\"",
@@ -161,6 +158,9 @@
 		"RequestTimeout": "Request timed out",
 		"InvalidToken": "Neplatný token",
 		"AuthError": "Overenie zlyhalo",
+		"InvalidInputArgument": "Invalid input argument",
+		"AccountNotAllowed": "Účet nie je povolený",
+		"DomainNotAllowed": "Doména nie je povolená",
 		"DomainAlreadyExists": "Táto Doména už existuje",
 		"UnknownError": "Neznáma chyba"
 	}

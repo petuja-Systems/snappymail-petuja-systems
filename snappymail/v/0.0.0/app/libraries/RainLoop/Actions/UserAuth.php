@@ -21,6 +21,10 @@ trait UserAuth
 	private $oAdditionalAuthAccount = false;
 	private $oMainAuthAccount = false;
 	private string $sSignMeTwoFactorState = '';
+
+	/** A Notifications code when a valid session or Remember-Me token could not be used just now */
+	private int $iAuthProblem = 0;
+	private bool $bUseSignMe = true;
 	private ?string $sLogoutRevokedSignMeLineage = null;
 
 	private function sessionAuthStorageKey(string $sToken): string
@@ -150,6 +154,15 @@ trait UserAuth
 			'Generation' => $sGeneration,
 			'StoredValue' => $mRecord
 		];
+	}
+
+	/**
+	 * Settings, identities and additional accounts are read, changed and written
+	 * as a whole. Keep the result in a variable: the lock ends with it.
+	 */
+	protected function lockAccountConfig(Account $oAccount)
+	{
+		return $this->StorageProvider()->AcquireLock($oAccount, StorageType::CONFIG, 'account');
 	}
 
 	private function acquireSignMeLock($mAccount)
@@ -410,9 +423,10 @@ trait UserAuth
 
 	/**
 	 * Authenticate public password credentials without creating mailbox authority.
-	 * The short-lived native 2FA login actions use this for their primary step.
+	 * The short-lived native 2FA login actions use this for their primary step,
+	 * and a signed in user for the password of an additional account.
 	 */
-	protected function AuthenticatePublicPasswordPrimary(string $sEmail, SensitiveString $oPassword): Account
+	protected function AuthenticatePublicPasswordPrimary(string $sEmail, SensitiveString $oPassword, bool $bMainAccount = true): Account
 	{
 		try {
 			$aCredentials = $this->resolveLoginCredentials($sEmail, $oPassword);
@@ -424,7 +438,7 @@ trait UserAuth
 				throw new ClientException(Notifications::AuthError);
 			}
 			try {
-				$oAccount = $this->authenticatePrimaryCredentials($sEmail, $oPassword, true, $aCredentials);
+				$oAccount = $this->authenticatePrimaryCredentials($sEmail, $oPassword, $bMainAccount, $aCredentials);
 			} catch (\Throwable $oException) {
 				// Only an explicit backend credential rejection spends the failure
 				// budget. TLS, connection and provider outages must not lock users out.
@@ -504,7 +518,7 @@ trait UserAuth
 		$oTwoFactor = $this->twoFactorService($oAccount);
 		$aState = $oTwoFactor->LoadState();
 		if (\SnappyMail\TwoFactor::STATE_INVALID === $aState['Status']) {
-			throw new ClientException(Notifications::AuthError);
+			throw new ClientException(empty($aState['Unavailable']) ? Notifications::AuthError : Notifications::UnknownError);
 		}
 
 		if (\SnappyMail\TwoFactor::STATE_ENABLED === $aState['Status']) {
@@ -604,6 +618,13 @@ trait UserAuth
 			Cookies::clear(Utils::SESSION_TOKEN);
 			throw $oException;
 		}
+
+		// Remember-Me can still be there after an outage, and belong to someone else
+		try {
+			$this->ClearSignMeData();
+		} catch (\Throwable $oException) {
+			\SnappyMail\Log::warning(self::AUTH_SIGN_ME_TOKEN_KEY, $oException->getMessage());
+		}
 	}
 
 	private function assertLoginAssuranceAllowed(MainAccount $oAccount, string $sAssurance): void
@@ -634,6 +655,10 @@ trait UserAuth
 	private function sessionAssuranceAllowed(MainAccount $oAccount, string $sAssurance): bool
 	{
 		$aState = $this->twoFactorService($oAccount)->LoadState();
+		if (!empty($aState['Unavailable'])) {
+			// Refuse this request only, the session itself is not in doubt
+			throw new ClientException(Notifications::UnknownError, null, 'Two-factor state unavailable');
+		}
 		if (\SnappyMail\TwoFactor::STATE_INVALID === $aState['Status']) {
 			return false;
 		}
@@ -730,10 +755,19 @@ trait UserAuth
 	public function getAccountFromToken(bool $bThrowExceptionOnFalse = true): ?Account
 	{
 		$this->getMainAccountFromToken($bThrowExceptionOnFalse);
+		if (!$this->oMainAuthAccount && $this->iAuthProblem) {
+			// Only for the moment, so the selected account stays
+			return null;
+		}
 
 		if (false === $this->oAdditionalAuthAccount && isset($_COOKIE[self::AUTH_ADDITIONAL_TOKEN_KEY])) {
-			$aData = Cookies::getSecure(self::AUTH_ADDITIONAL_TOKEN_KEY);
-			if ($aData) {
+			try {
+				$aData = Cookies::getSecure(self::AUTH_ADDITIONAL_TOKEN_KEY);
+			} catch (\Throwable $oException) {
+				// Damaged, so it is cleared below
+				$aData = null;
+			}
+			if (\is_array($aData) && $aData) {
 				$this->oAdditionalAuthAccount = AdditionalAccount::NewInstanceFromTokenArray(
 					$this,
 					$aData,
@@ -821,9 +855,17 @@ trait UserAuth
 				throw new ClientException(Notifications::InvalidToken, null, 'Account undefined');
 			}
 		} catch (\Throwable $e) {
+			if (!($e instanceof ClientException) || Notifications::UnknownError === $e->getCode()) {
+				$this->iAuthProblem = Notifications::UnknownError;
+			}
 			if ($bThrowExceptionOnFalse) {
 				throw $e;
 			}
+		}
+
+		if (!$this->oMainAuthAccount && $bThrowExceptionOnFalse) {
+			// Also when an earlier call without exceptions already found no account
+			throw $this->TokenError('Account undefined');
 		}
 
 		return $this->oMainAuthAccount;
@@ -963,8 +1005,44 @@ trait UserAuth
 		}
 	}
 
+	/**
+	 * Why a Remember-Me token could not be used just now, although it is still valid
+	 */
+	private function signMeProblem(array $aTokenData, ?string $sValidated, \Throwable $oException): int
+	{
+		if (!isset($aTokenData['v'])) {
+			return 0;
+		}
+		$oPrevious = $oException->getPrevious();
+		if ($oException instanceof ClientException && (Notifications::ConnectionError === $oException->getCode()
+			|| ($oPrevious && !($oPrevious instanceof \MailSo\Imap\Exceptions\LoginBadCredentialsException)))) {
+			return Notifications::AuthError === $oException->getCode() ? Notifications::ConnectionError : $oException->getCode();
+		}
+		try {
+			$mCurrent = $this->StorageProvider()->Get($aTokenData['e'], StorageType::SIGN_ME, $aTokenData['u']);
+		} catch (\Throwable $e) {
+			return Notifications::UnknownError;
+		}
+		// Another tab has redeemed the token at the same moment and got the new one
+		return \is_string($mCurrent) && '' !== $mCurrent && (null === $sValidated || !\hash_equals($sValidated, $mCurrent))
+			? Notifications::RequestAborted
+			: 0;
+	}
+
+	/**
+	 * Who signs in with a password must not be signed in as the remembered user
+	 */
+	public function IgnoreSignMe(): void
+	{
+		$this->bUseSignMe = false;
+	}
+
 	public function GetAccountFromSignMeToken(): ?MainAccount
 	{
+		$this->iAuthProblem = 0;
+		if (!$this->bUseSignMe) {
+			return null;
+		}
 		$this->sSignMeTwoFactorState = '';
 		$aTokenData = static::GetSignMeToken();
 		if ($aTokenData) {
@@ -1044,14 +1122,17 @@ trait UserAuth
 
 				$mLock = $this->acquireSignMeLock($oAccount);
 				if (!$mLock) {
-					throw new \RuntimeException('SignMe storage locking unavailable');
+					$oException = new \RuntimeException('SignMe storage locking unavailable');
+					throw $oStorage->SupportsLocking() ? new ClientException(Notifications::UnknownError, $oException) : $oException;
 				}
 
 				$sSessionToken = null;
 				try {
 					$aFactorState = $this->twoFactorService($oAccount)->LoadState();
 					if (\SnappyMail\TwoFactor::STATE_INVALID === $aFactorState['Status']) {
-						throw new \RuntimeException('Invalid two-factor state');
+						$oException = new \RuntimeException('Invalid two-factor state');
+						throw empty($aFactorState['Unavailable']) ? $oException
+							: new ClientException(Notifications::UnknownError, $oException);
 					}
 					if (\SnappyMail\TwoFactor::STATE_ENABLED === $aFactorState['Status']) {
 						$aAssurance = $this->parseSessionAssurance($this->sSignMeTwoFactorState);
@@ -1127,6 +1208,9 @@ trait UserAuth
 				$this->oMainAuthAccount = null;
 				$this->oAdditionalAuthAccount = false;
 				$this->sSignMeTwoFactorState = '';
+				if (!$bPendingAdmissionDenied && $this->iAuthProblem = $this->signMeProblem($aTokenData, $sCleanupToken, $oException)) {
+					return null;
+				}
 				if (!$bPendingAdmissionDenied) {
 					$this->clearSignMeRecordIfCurrent($aTokenData['e'], $aTokenData['u'], $sCleanupToken);
 					Cookies::clear(self::AUTH_SIGN_ME_TOKEN_KEY);
@@ -1147,6 +1231,21 @@ trait UserAuth
 		} finally {
 			Cookies::clear(self::AUTH_SIGN_ME_TOKEN_KEY);
 		}
+	}
+
+	/**
+	 * A changed second factor ends every other session and Remember-Me token of the account,
+	 * so that none of them comes back when the factor is removed. The caller holds the account lock.
+	 */
+	private function revokeOtherMainSessions(MainAccount $oAccount): bool
+	{
+		$sToken = Utils::GetSessionToken(false);
+		$aData = Cookies::getSecure(self::AUTH_SPEC_TOKEN_KEY);
+		$sLineage = \is_array($aData) ? ($aData['_signMeLineage'] ?? '') : '';
+		$oStorage = $this->StorageProvider();
+		return $sToken
+			&& $oStorage->ClearOthers($oAccount, StorageType::SIGN_ME, $sLineage ? [$sLineage] : [])
+			&& $oStorage->ClearOthers($oAccount, StorageType::SESSION, [$sToken, $this->sessionAuthStorageKey($sToken)]);
 	}
 
 	private function clearSignMeRecord($oStorage, string $sEmail, string $sUuid): void

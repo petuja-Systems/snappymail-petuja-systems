@@ -74,7 +74,7 @@ class HeaderCollection extends \MailSo\Base\Collection
 	public function GetAsEmailCollection(string $sHeaderName) : ?EmailCollection
 	{
 		if ($oHeader = $this->GetByName($sHeaderName)) {
-			return new EmailCollection($oHeader->EncodedValue());
+			return new EmailCollection($oHeader->EncodedValue(), $oHeader->ParentCharset());
 		}
 		return new EmailCollection();
 	}
@@ -178,6 +178,8 @@ class HeaderCollection extends \MailSo\Base\Collection
 	 * dkim=pass header.d=domain.tld header.s=s1 header.b=F2SfoZWw;
 	 * spf=pass (ORIGINATING: domain of "snappymail@domain.tld" designates 0.0.0.0 as permitted sender) smtp.mailfrom="snappymail@domain.tld";
 	 * dmarc=fail reason="SPF not aligned (relaxed), DKIM not aligned (relaxed)" header.from=domain.tld (policy=none)
+	 *
+	 * @return array for each method a list of [status, checked domain, full text]
 	 */
 	public function AuthStatuses() : array
 	{
@@ -186,24 +188,46 @@ class HeaderCollection extends \MailSo\Base\Collection
 			'dmarc' => [],
 			'spf' => []
 		];
+		// A comment, can be nested and contain any text. One without its end reaches to the end of the line.
+		$sComment = '(?<c>\\((?:[^()\\\\]++|\\\\.|(?&c))*+(?:\\)|\\\\?$))';
+		$sQuoted = '"(?:[^"\\\\]++|\\\\.)*+(?:"|\\\\?$)';
+		$aProperties = ['dkim' => 'header\.(?:d|i)', 'dmarc' => 'header\.from', 'spf' => 'smtp\.(?:mailfrom|helo)'];
+		$sServer = null;
+		$bFirst = true;
 		$aHeaders = $this->ValuesByName(Enumerations\Header::AUTHENTICATION_RESULTS);
-		if (\count($aHeaders)) {
-			$aHeaders = \implode(';', $aHeaders);
-			$aHeaders = \preg_replace('/[\\r\\n\\t\\s]+/', ' ', $aHeaders);
-			$aHeaders = \str_replace('-bit key;', '-bit key,', $aHeaders);
-			$aHeaders = \explode(';', $aHeaders);
-			foreach ($aHeaders as $sLine) {
-				$aStatus = array();
-				$aHeader = array();
-				if (\preg_match("/(dkim|dmarc|spf)=([a-z0-9]+).*?(;|$)/Di", $sLine, $aStatus)
-				 && \preg_match('/(?:header\\.(?:d|i|from)|smtp.mailfrom)="?([^\\s;"]+)/i', $sLine, $aHeader)
-				) {
+		foreach ($aHeaders as $sHeaderValue) {
+			// Split at each semicolon that is not inside a quoted string or a comment
+			\preg_match_all("/(?:{$sQuoted}|{$sComment}|[^;])++/s", \preg_replace('/\s+/', ' ', $sHeaderValue), $aLines);
+			$aLines = $aLines[0] ?? [];
+			// The name of the server comes first, some servers leave it out
+			$sId = \preg_match('/^\s*[a-z]+\s*=/i', $aLines[0] ?? '') ? '' : (string) \strtok(\strtolower(\array_shift($aLines) ?? ''), ' ');
+			// The own server adds its results on top. Everything of another server came with the message.
+			$sServer ??= $sId;
+			if ($sServer !== $sId) {
+				continue;
+			}
+			$aFound = [];
+			foreach ($aLines as $sLine) {
+				$sPlain = (string) \preg_replace("/{$sQuoted}(*SKIP)(*FAIL)|{$sComment}/s", ' ', $sLine);
+				if (\preg_match('/^\s*(dkim|dmarc|spf)\s*=\s*([a-z0-9]+)/i', $sPlain, $aStatus)) {
 					$sType = \strtolower($aStatus[1]);
-					$aResult[$sType][] = array(\strtolower($aStatus[2]), $aHeader[1], \trim($sLine));
+					// The domain of the address or domain
+					$sDomain = \preg_match("/\\s{$aProperties[$sType]}\\s*=\\s*((?:{$sQuoted}|[^\\s\"])++)/i", $sPlain, $aDomain)
+						? \strtolower(\trim(\substr('@' . $aDomain[1], 1 + \strrpos('@' . $aDomain[1], '@')), '"'))
+						: '';
+					$aFound[$sType][] = array(\strtolower($aStatus[2]), $sDomain, \trim($sLine));
 				}
 			}
+			// For each method only the first header counts. A later one can be forged with the name of the server,
+			// so it confirms nothing unless the server already confirmed the visible sender by DMARC.
+			if ($bFirst || 'pass' === ($aResult['dmarc'][0][0] ?? '')) {
+				$aResult = \array_filter($aResult) + $aFound + $aResult;
+			} else foreach ($aFound as $sType => $aStatuses) {
+				$aResult[$sType] = $aResult[$sType] ?: \array_values(\array_filter($aStatuses, fn($a) => 'pass' !== $a[0]));
+			}
+			$bFirst = false;
 		}
-		if (!\count($aResult['dkim'])) {
+		if (!\count($aHeaders)) {
 			// X-DKIM-Authentication-Results: signer="hostinger.com" status="pass"
 			$aHeaders = $this->ValuesByName(Enumerations\Header::X_DKIM_AUTHENTICATION_RESULTS);
 			foreach ($aHeaders as $sHeaderValue) {
@@ -213,7 +237,7 @@ class HeaderCollection extends \MailSo\Base\Collection
 				if (\preg_match('/status[\\s]?=[\\s]?"([a-zA-Z0-9]+)"/i', $sHeaderValue, $aStatus) && !empty($aStatus[1])
 				 && \preg_match('/signer[\\s]?=[\\s]?"([^";]+)"/i', $sHeaderValue, $aHeader) && !empty($aHeader[1])
 				) {
-					$aResult['dkim'][] = array($aStatus[1], \trim($aHeader[1]), $sHeaderValue);
+					$aResult['dkim'][] = array(\strtolower($aStatus[1]), \strtolower(\trim($aHeader[1])), $sHeaderValue);
 				}
 			}
 		}

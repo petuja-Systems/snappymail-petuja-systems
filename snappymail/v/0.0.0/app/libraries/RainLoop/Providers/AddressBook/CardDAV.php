@@ -19,6 +19,23 @@ trait CardDAV
 		}
 	}
 
+	/** Why the server or address book can't be used, for a text the user understands */
+	private string $sDavProblem = '';
+
+	private function noteDavProblem(\Throwable $oException) : void
+	{
+		if ($oException instanceof \SnappyMail\HTTP\Exception) {
+			$iStatus = $oException->getCode();
+			$sProblem = \in_array($iStatus, [401, 403]) ? 'login' : (500 > $iStatus ? 'address' : '');
+		} else {
+			$sProblem = \SnappyMail\HTTP\Request::RESPONSE_TOO_LARGE === $oException->getCode() ? 'size' : 'address';
+		}
+		// The most precise one counts, discovery tries several addresses
+		if ($sProblem && 'login' !== $this->sDavProblem && 'size' !== $this->sDavProblem) {
+			$this->sDavProblem = $sProblem;
+		}
+	}
+
 	protected function isDAVReadWrite()
 	{
 		return 1 == $this->aDAVConfig['Mode'];
@@ -38,6 +55,7 @@ trait CardDAV
 		}
 		catch (\Throwable $oException)
 		{
+			$this->noteDavProblem($oException);
 			$this->logException($oException);
 		}
 
@@ -68,7 +86,7 @@ trait CardDAV
 				if (!\preg_match('/\/([^\/?]+)$/', $sKey, $aMatch)) {
 					return false;
 				}
-				$sVcfFileName = \urldecode(\urldecode($aMatch[1]));
+				$sVcfFileName = \rawurldecode($aMatch[1]);
 				$sKeyID = \preg_replace('/\.vcf$/i', '', $sVcfFileName);
 				if ('' === $sKeyID || isset($mResult[$sKeyID])) {
 					return false;
@@ -186,6 +204,8 @@ trait CardDAV
 		}
 		catch (\Throwable $oException)
 		{
+			// Many servers refuse or do not know this one
+			'/.well-known/carddav' === $sPath || $this->noteDavProblem($oException);
 			$this->logException($oException);
 		}
 
@@ -316,6 +336,7 @@ trait CardDAV
 		}
 		catch (\Throwable $oException)
 		{
+			$this->noteDavProblem($oException);
 			$this->logException($oException);
 		}
 
@@ -369,6 +390,7 @@ trait CardDAV
 	{
 		if (!$this->aDAVConfig['Mode'] || !DavOriginPolicy::allows(
 			$this->aDAVConfig['Url'], $this->davAllowedOrigins)) {
+			$this->sDavProblem = 'origin';
 			return null;
 		}
 		$sUrl = $this->aDAVConfig['Url'];

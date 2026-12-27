@@ -1,7 +1,7 @@
 import {
 	capa,
 	forEachObjectValue,
-	getNotification,
+	getErrorMessage,
 	loading,
 	Remote,
 	scripts,
@@ -35,7 +35,7 @@ window.Sieve = {
 
 				if (iError) {
 					capa([]);
-					setError(getNotification(iError));
+					setError(getErrorMessage(iError, data));
 				} else {
 					capa(data.Result.Capa);
 /*
@@ -57,7 +57,7 @@ window.Sieve = {
 		Remote.request('FiltersScriptDelete',
 			(iError, data) =>
 				iError
-					? setError(data?.messageAdditional || getNotification(iError))
+					? setError(data?.messageAdditional || getErrorMessage(iError, data))
 					: scripts.remove(script)
 			,
 			{name:script.name()}
@@ -69,7 +69,7 @@ window.Sieve = {
 		Remote.request('FiltersScriptActivate',
 			(iError, data) =>
 				iError
-					? setError(data?.messageAdditional || iError)
+					? setError(data?.messageAdditional || getErrorMessage(iError, data))
 					: scripts.forEach(script => script.active(script.name() === name))
 			,
 			{name:name}

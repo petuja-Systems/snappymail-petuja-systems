@@ -125,6 +125,12 @@ const
 					vm
 				);
 
+				const title = dialog && vmDom.querySelector('h3, .dialog-title');
+				if (title) {
+					title.id = title.id || id + '-title';
+					vmDom.setAttribute('aria-labelledby', title.id);
+				}
+
 				vm.onBuild?.(vmDom);
 
 				fireEvent('rl-view-model', vm);

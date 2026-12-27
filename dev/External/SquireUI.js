@@ -58,7 +58,13 @@ class SquireUI
 							[i18n('SETTINGS_GENERAL/EDITOR_HTML'),'wysiwyg'],
 							[i18n('SETTINGS_GENERAL/EDITOR_PLAIN'),'plain']
 						],
-						cmd: s => this.setMode('plain' == s.value ? 'plain' : 'wysiwyg')
+						cmd: s => {
+							if ('plain' == s.value && this.isFormatted() && !confirm(i18n('EDITOR/CONFIRM_PLAIN'))) {
+								s.selectedIndex = 0;
+							} else {
+								this.setMode('plain' == s.value ? 'plain' : 'wysiwyg');
+							}
+						}
 					}
 				},
 				font: {
@@ -107,21 +113,21 @@ class SquireUI
 				},
 				dir: {
 					dir_ltr: {
-						icon: 'arrow-right',
+						icon: 'pilcrow-right',
 						cmd: () => squire.setTextDirection('ltr')
 					},
 					dir_rtl: {
-						icon: 'arrow-left',
+						icon: 'pilcrow-left',
 						cmd: () => squire.setTextDirection('rtl')
 					}
 				},
 				colors: {
 					textColor: {
-						icon: 'palette',
+						icon: 'baseline',
 						cmd: doClr('color')
 					},
 					backgroundColor: {
-						icon: 'palette',
+						icon: 'highlighter',
 						cmd: doClr('backgroundColor')
 					},
 				},
@@ -179,7 +185,7 @@ class SquireUI
 						matches: 'UL'
 					},
 					quote: {
-						icon: 'file-text',
+						icon: 'quote',
 						cmd: () => {
 							let parent = squire.getSelectionClosest('UL,OL,BLOCKQUOTE')?.nodeName;
 							('BLOCKQUOTE' == parent) ? squire.decreaseQuoteLevel() : squire.increaseQuoteLevel();
@@ -187,14 +193,14 @@ class SquireUI
 						matches: 'BLOCKQUOTE'
 					},
 					indentDecrease: {
-						icon: 'arrow-left',
+						icon: 'indent-decrease',
 						cmd: () => squire.changeIndentationLevel('decrease'),
-						key: ']'
+						key: '['
 					},
 					indentIncrease: {
-						icon: 'arrow-right',
+						icon: 'indent-increase',
 						cmd: () => squire.changeIndentationLevel('increase'),
-						key: '['
+						key: ']'
 					}
 				},
 				targets: {
@@ -251,7 +257,7 @@ class SquireUI
 
 				clear: {
 					removeStyle: {
-						icon: 'x',
+						icon: 'remove-formatting',
 						cmd: () => squire.setStyle()
 					}
 				}
@@ -384,6 +390,20 @@ class SquireUI
 			}
 			toolgroup.children.length && toolbar.append(toolgroup);
 		}
+
+		// Narrow screens show the rare groups on demand
+		let more = createElement('button');
+		more.type = 'button';
+		more.className = 'btn squire-more';
+		more.dataset.uiIcon = 'more-horizontal';
+		more.dataset.action = 'more';
+		more.title = i18n('GLOBAL/MORE');
+		more.setAttribute('aria-label', more.title);
+		more.setAttribute('aria-expanded', 'false');
+		more.tabIndex = -1;
+		more.addEventListener('click', () =>
+			more.setAttribute('aria-expanded', toolbar.classList.toggle('squire-more-open')));
+		toolbar.append(more);
 
 		this.modeSelect = actions.mode.plain.input;
 
@@ -578,6 +598,15 @@ class SquireUI
 		return validation.test(this.squire.getPath()) || this.squire.hasFormat(format);
 	}
 */
+	/**
+	 * Is there something that a plain text can not show
+	 */
+	isFormatted() {
+		tpl.innerHTML = 'source' == this.mode ? this.plain.value : this.squire.getHTML();
+		return !!tpl.content.querySelector('b,strong,i,em,u,s,strike,del,sub,sup,h1,h2,h3,h4,h5,h6,table,img,'
+			+ '[style],[color],[face],[size],[bgcolor]');
+	}
+
 	setMode(mode) {
 		if (this.mode != mode) {
 			let cl = this.container.classList, source = 'source' == this.mode;
@@ -593,7 +622,8 @@ class SquireUI
 			this.mode = mode; // 'wysiwyg' or 'plain'
 			cl.add('squire-mode-'+mode);
 			this.onModeChange?.();
-			setTimeout(()=>this.focus(),1);
+			// Not while a dialog opens, the focus would leave the address field
+			this.container.contains(doc.activeElement) && setTimeout(()=>this.focus(),1);
 		}
 		this.modeSelect.selectedIndex = 'plain' == this.mode ? 1 : 0;
 	}
@@ -627,24 +657,45 @@ class SquireUI
 					if (prevSignature) {
 						text = text.replace(prevSignature, '').trim();
 					}
-					this.plain.value = cfg.insertBefore ? '\n\n' + signature + '\n\n' + text : text + '\n\n' +  signature;
+					this.plain.value = !signature ? text : cfg.insertBefore ? '\n\n' + signature + '\n\n' + text : text + '\n\n' +  signature;
 				} else {
 					const squire = this.squire,
 						root = squire.getRoot(),
-						br = createElement('br'),
+						breaks = [createElement('br'), createElement('br')],
 						div = createElement('div');
 					div.className = 'rl-signature';
 					div.innerHTML = cfg.isHtml ? cfg.signature : plainToHtml(cfg.signature);
 					root.querySelectorAll('div.rl-signature').forEach(node => node.remove());
-					cfg.insertBefore ? root.prepend(div) : root.append(div);
-					// Move cursor above signature
-					div.before(br);
-					div.before(br.cloneNode());
+					this._signature_breaks?.forEach(node => node.remove());
+					this._signature_breaks = null;
+					if (cfg.signature) {
+						cfg.insertBefore ? root.prepend(div) : root.append(div);
+						// Move cursor above signature
+						div.before(...breaks);
+						this._signature_breaks = breaks;
+					}
 //					squire._docWasChanged();
 				}
 				this._prev_txt_sig = signature;
 			} catch (e) {
 				console.error(e);
+			}
+		}
+	}
+
+	findSignature(signature) {
+		signature = signature.startsWith(':HTML:') ? htmlToPlain(signature.slice(6)) : signature.replace(/\r/g, '').trim();
+		if (signature && 'plain' === this.mode) {
+			const text = this.plain.value.trim();
+			if (text.startsWith(signature) || text.endsWith(signature)) {
+				this._prev_txt_sig = signature;
+			}
+		} else if (signature) {
+			const node = [...this.squire.getRoot().children].reverse()
+				.find(node => 'DIV' === node.tagName && signature === htmlToPlain(node.innerHTML));
+			if (node) {
+				node.className = 'rl-signature';
+				this._prev_txt_sig = signature;
 			}
 		}
 	}

@@ -170,18 +170,32 @@ export const GnuPGUserStore = new class {
 		return findGnuPGKey(this.privateKeys, query/*, sign*/);
 	}
 
+	/**
+	 * gpg accepts a signature of every key it knows, so tell who signed
+	 */
+	signatureResult({ fingerprint, status, message, keyid, uid }, sender) {
+		const address = IDN.toASCII(sender),
+			key = this.publicKeys.find(key => key.subkeys.some(sub => fingerprint && fingerprint == sub.fingerprint)),
+			user = key?.uids.find(uid => uid.email && address == IDN.toASCII(uid.email)) || key?.uids[0];
+		return {
+			success: 0 == status, // GOODSIG
+			error: message,
+			signer: (user?.uid || uid || '') + ' (' + (key?.id || keyid || fingerprint) + ')',
+			// The key ring can still be loading
+			otherSender: key ? !key.for(sender) : !(uid === address || uid?.includes('<' + address + '>'))
+		};
+	}
+
 	async decrypt(message) {
 		const
 			pgpInfo = message.pgpEncrypted();
 		if (pgpInfo) {
-			let ids = [message.to[0].email].concat(pgpInfo.keyIds),
-				i = ids.length, key;
-			while (i--) {
-				key = findGnuPGKey(this.privateKeys, ids[i]);
-				if (key) {
-					break;
-				}
-			}
+			// Bcc and mailing lists have no address of the user in the message
+			const key = [
+					...(pgpInfo.keyIds || []),
+					...[...message.to, ...message.cc, ...message.bcc].map(item => item.email)
+				].map(id => findGnuPGKey(this.privateKeys, id)).find(key => key)
+				|| this.privateKeys.find(key => key.can_decrypt);
 			if (key) {
 				// Also check message.from[0].email
 				let params = {
@@ -196,7 +210,13 @@ export const GnuPGUserStore = new class {
 					try {
 						const response = await Remote.post('GnupgDecrypt', null, params);
 						if (response?.Result?.data) {
-							return response.Result;
+							const { data, signatures } = response.Result,
+								// The first one that is valid, else any
+								signature = signatures?.find(item => 0 == item.status) || signatures?.[0];
+							return {
+								data: atob(data),
+								signed: signature && this.signatureResult(signature, message.from[0].email)
+							};
 						}
 						throw response;
 					} catch (e) {
@@ -217,16 +237,12 @@ export const GnuPGUserStore = new class {
 			data.folder = message.folder;
 			data.uid = message.uid;
 			if (data.bodyPart) {
-				data.bodyPart = data.bodyPart.raw;
+				data.bodyPart = data.bodyPart.rawText;
 				data.sigPart = data.sigPart.body;
 			}
 			let response = await Remote.post('PgpVerifyMessage', null, data);
 			if (response?.Result) {
-				return {
-					fingerprint: response.Result.fingerprint,
-					success: 0 == response.Result.status, // GOODSIG
-					error: response.Result.message
-				};
+				return this.signatureResult(response.Result, message.from[0].email);
 			}
 		}
 	}

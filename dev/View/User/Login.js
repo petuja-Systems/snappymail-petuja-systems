@@ -1,7 +1,7 @@
 import { Notifications } from 'Common/Enums';
 import { ClientSideKeyNameLastSignMe } from 'Common/EnumsUser';
 import { Settings, SettingsGet } from 'Common/Globals';
-import { getNotification, translatorReload, convertLangName } from 'Common/Translator';
+import { i18n, getNotification, translatorReload, convertLangName } from 'Common/Translator';
 import { addObservablesTo, addComputablesTo, addSubscribablesTo } from 'External/ko';
 
 import { LanguageStore } from 'Stores/Language';
@@ -432,11 +432,18 @@ export class LoginUserView extends AbstractViewLogin {
 		}
 		this.submitError(getNotification(error, response?.message, Notifications.UnknownError));
 		this.submitErrorAdditional(response?.messageAdditional || response?.message);
+		if ('verify' === requestType && Notifications.AuthError == error) {
+			this.submitError(i18n('recovery' === this.factorMode()
+				? 'SETTINGS_SECURITY/TFA_CODE_REJECTED' : 'LOGIN/TWO_FACTOR_CODE_REJECTED'));
+		}
 		this.formError(true);
 		if ('verify' === requestType) {
 			this.resetFactorCode();
 			this.focusLoginInput(
 				'recovery' === this.factorMode() ? 'login-recovery-code' : 'login-factor-code', LoginStep.Factor);
+		} else {
+			// The disabled field lost the focus during the request
+			this.focusLoginInput('login-password', LoginStep.Primary);
 		}
 	}
 
@@ -532,6 +539,12 @@ export class LoginUserView extends AbstractViewLogin {
 	onShow() {
 		super.onShow();
 		this.loginComplete = false;
+		const problem = SettingsGet('authProblem');
+		if (problem && Notifications.RequestAborted != problem) {
+			this.submitError(i18n('GLOBAL/MAILBOX_UNAVAILABLE'));
+			this.submitErrorAdditional(getNotification(problem));
+			this.formError(true);
+		}
 	}
 
 	onHide() {

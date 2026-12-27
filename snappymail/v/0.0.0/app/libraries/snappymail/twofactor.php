@@ -53,7 +53,8 @@ final class TwoFactor
 				$mRaw
 			);
 		} catch (\Throwable $e) {
-			return $this->emptyState(self::STATE_INVALID);
+			// Still refused everywhere, but it is not the fault of the user
+			return ['Unavailable' => true] + $this->emptyState(self::STATE_INVALID);
 		}
 
 		if (false === $iPresent) {

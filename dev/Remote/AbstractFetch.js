@@ -1,29 +1,42 @@
 import { Notifications } from 'Common/Enums';
 import { isArray, pInt, pString } from 'Common/Utils';
+import { SettingsGet } from 'Common/Globals';
 import { serverRequest } from 'Common/Links';
 import { getNotification } from 'Common/Translator';
 
-let iJsonErrorCount = 0;
+let iJsonErrorCount = 0, iConnectionErrorCount = 0;
 
 const getURL = (add = '') => serverRequest('Json') + pString(add),
+
+// A message that is still being written must not get lost
+leave = () => rl.app.hasUnsentMessage?.() || rl.logoutReload(),
 
 checkResponseError = data => {
 	const err = data ? data.code : null;
 	if (Notifications.InvalidToken === err) {
 		console.error(getNotification(err) + ` (${data.messageAdditional})`);
 //		alert(getNotification(err));
-		setTimeout(rl.logoutReload, 5000);
-	} else if ([
+		rl.app.sessionEnded?.();
+		setTimeout(leave, 5000);
+	} else if (SettingsGet('Auth')) {
+		// Not on the sign-in page, which shows every error itself
+		if ([
 			Notifications.AuthError,
-			Notifications.ConnectionError,
 			Notifications.DomainNotAllowed,
-			Notifications.AccountNotAllowed,
+			Notifications.AccountNotAllowed
+		].includes(err)) {
+			if (7 < ++iJsonErrorCount) {
+				leave();
+			}
+		} else if ([
+			Notifications.ConnectionError,
 			Notifications.MailServerError,
 			Notifications.UnknownError
-		].includes(err)
-	) {
-		if (7 < ++iJsonErrorCount) {
-			rl.logoutReload();
+		].includes(err)) {
+			// The session is still good and signing in again would not help
+			if (8 === ++iConnectionErrorCount) {
+				alert(getNotification(err));
+			}
 		}
 	}
 },
@@ -59,6 +72,8 @@ fetchJSON = (action, sUrl, params, timeout, jsonCallback) => {
 		return jsonCallback ? jsonCallback(data) : Promise.resolve(data);
 	}).catch(err => {
 		clearTimeout(controller.timeoutId);
+		// WebKit does not pass the reason on, a timeout looked like a cancelled request
+		err = signal.reason || err;
 		err.aborted = signal.aborted;
 		return Promise.reject(err);
 	});
@@ -141,7 +156,7 @@ export class AbstractFetchRemote
 					}
 */
 					if (data.Result) {
-						iJsonErrorCount = 0;
+						iJsonErrorCount = iConnectionErrorCount = 0;
 					} else {
 						checkResponseError(data);
 						iError = data.code || Notifications.UnknownError

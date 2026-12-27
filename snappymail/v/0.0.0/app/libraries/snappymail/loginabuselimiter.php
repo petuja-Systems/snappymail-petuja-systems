@@ -70,6 +70,16 @@ final class LoginAbuseLimiter
 		});
 	}
 
+	/** Every login is refused until the operator has looked at the file, so tell which one it is */
+	private function unusable(): ?array
+	{
+		if ('cli' !== PHP_SAPI) {
+			\error_log('petuja.email: no login is possible, login-abuse/state.json is damaged or has entries from the future.'
+				. ' It holds only counters for some minutes and can be deleted.');
+		}
+		return null;
+	}
+
 	/** All disk work is bounded and serialized; never hold this lock over auth. */
 	private function update(callable $operation): ?array
 	{
@@ -98,24 +108,24 @@ final class LoginAbuseLimiter
 				}
 				$json = @\file_get_contents($path, false, null, 0, self::MAX_BYTES + 1);
 				if (false === $json || \strlen($json) > self::MAX_BYTES) {
-					return null;
+					return $this->unusable();
 				}
-				$state = \json_decode($json, true, 8, JSON_THROW_ON_ERROR);
+				$state = \json_decode($json, true, 8);
 				if (!\is_array($state) || \array_keys($state) !== ['version', 'buckets']
 					|| 1 !== $state['version'] || !\is_array($state['buckets'])
 					|| \count($state['buckets']) > self::MAX_BUCKETS) {
-					return null;
+					return $this->unusable();
 				}
 				$buckets = $state['buckets'];
 				foreach ($buckets as $key => &$events) {
 					if (!\is_string($key) || !\preg_match('/^[a-f0-9]{64}$/D', $key)
 						|| !\is_array($events) || \count($events) > self::SOURCE_LIMIT) {
-						return null;
+						return $this->unusable();
 					}
 					foreach ($events as $id => $expires) {
 						if (!\is_string($id) || !\preg_match('/^[a-f0-9]{32}$/D', $id)
 							|| !\is_int($expires) || $expires < 1 || $expires > \ceil($now + self::WINDOW)) {
-							return null;
+							return $this->unusable();
 						}
 						if ($expires <= $now) {
 							unset($events[$id]);

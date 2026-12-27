@@ -58,7 +58,7 @@ trait Raw
 			$sClearedFileName = \substr($sClearedFileName, 0, $iMaxLength) . (empty($sExt) ? '' : '.' . $sExt);
 		}
 
-		return \MailSo\Base\Utils::SecureFileName(\MailSo\Base\Utils::Utf8Clear($sClearedFileName));
+		return \MailSo\Base\Utils::DisplayFileName(\MailSo\Base\Utils::Utf8Clear($sClearedFileName));
 	}
 
 	/**

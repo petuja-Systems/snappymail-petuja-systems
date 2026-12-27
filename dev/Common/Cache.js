@@ -37,6 +37,13 @@ export const
 	},
 
 	/**
+	 * The address of a renamed folder is still in the history of the browser
+	 * @param {string} oldHash
+	 * @param {string} folderFullName
+	 */
+	setOldFolderHash = (oldHash, folderFullName) => FOLDERS_HASH_MAP.set(oldHash, folderFullName),
+
+	/**
 	 * @param {string} folderFullName
 	 * @param {string} folderETag
 	 */

@@ -7,6 +7,22 @@ import { MessagelistUserStore } from 'Stores/User/Messagelist';
 import { AbstractViewPopup } from 'Knoin/AbstractViews';
 import { FolderUserStore, isAllowedKeyword } from 'Stores/User/Folder';
 
+const
+	daysAgo = days => {
+		const date = new Date();
+		date.setDate(date.getDate() - days);
+		return date.toISOString().split('T')[0];
+	},
+
+	// The option that is nearest to the date in the search
+	dateValue = (params, options) => {
+		const date = Date.parse(params.get('since') || params.get('before')),
+			days = (Date.parse(daysAgo(0)) - date) / 86400000 * (params.get('since') ? 1 : -1),
+			distance = item => Math.abs(item.id - days);
+		return days ? options.filter(item => item.id * days > 0)
+			.reduce((best, item) => distance(item) < distance(best) ? item : best).id : 0;
+	};
+
 export class AdvancedSearchPopupView extends AbstractViewPopup {
 	constructor() {
 		super('AdvancedSearch');
@@ -91,7 +107,7 @@ export class AdvancedSearchPopupView extends AbstractViewPopup {
 
 	submitForm() {
 		const search = this.buildSearchString();
-		if (search) {
+		if (search || MessagelistUserStore.mainSearch()) {
 			MessagelistUserStore.mainSearch(search);
 		}
 
@@ -101,8 +117,9 @@ export class AdvancedSearchPopupView extends AbstractViewPopup {
 	buildSearchString() {
 		const
 			self = this,
-			data = new FormData(),
-			append = (key, value) => value.length && data.append(key, value);
+			data = [],
+			// Only what separates the values is encoded, the text stays readable
+			append = (key, value) => value.length && data.push(key + '=' + value.replace(/[%&+=#]/g, encodeURIComponent));
 
 		append('from', self.from().trim());
 		append('to', self.to().trim());
@@ -111,35 +128,21 @@ export class AdvancedSearchPopupView extends AbstractViewPopup {
 		append('keyword', self.keyword());
 		append('in', self.selectedTreeValue());
 		if (0 < self.selectedDateValue()) {
-			let d = new Date();
-			d.setDate(d.getDate() - self.selectedDateValue());
-			append('since', d.toISOString().split('T')[0]);
+			append('since', daysAgo(self.selectedDateValue()));
 		}
 		else if (-1 > self.selectedDateValue()) {
-			let d = new Date();
-			d.setDate(d.getDate() + self.selectedDateValue());
-			append('before', d.toISOString().split('T')[0]);
+			append('before', daysAgo(-self.selectedDateValue()));
 		}
 
-		let result = decodeURIComponent(new URLSearchParams(data).toString());
+		// With a value, because a single word like "flagged" is a text to search for
+		self.hasAttachment() && append('attachment', '1');
+		self.starred() && append('flagged', '1');
+		1 == self.repliedValue() && append('answered', '1');
+		0 == self.repliedValue() && append('unanswered', '1');
+		// The unread filter of the message list
+		self.unseen() && data.push('unseen');
 
-		if (self.hasAttachment()) {
-			result += '&attachment';
-		}
-		if (self.unseen()) {
-			result += '&unseen';
-		}
-		if (self.starred()) {
-			result += '&flagged';
-		}
-		if (1 == self.repliedValue()) {
-			result += '&answered';
-		}
-		if (0 == self.repliedValue()) {
-			result += '&unanswered';
-		}
-
-		return result.replace(/^&+/, '');
+		return data.join('&');
 	}
 
 	onShow(search) {
@@ -151,7 +154,7 @@ export class AdvancedSearchPopupView extends AbstractViewPopup {
 		self.text(pString(params.get('text')));
 		self.keyword(pString(params.get('keyword')));
 		self.selectedTreeValue(pString(params.get('in')));
-		self.selectedDateValue(0);
+		self.selectedDateValue(dateValue(params, self.selectedDates()));
 		self.hasAttachment(params.has('attachment'));
 		self.starred(params.has('flagged'));
 		self.unseen(params.has('unseen'));
@@ -159,6 +162,8 @@ export class AdvancedSearchPopupView extends AbstractViewPopup {
 			self.repliedValue(1);
 		} else if (params.has('unanswered')) {
 			self.repliedValue(0);
+		} else {
+			self.repliedValue(-1);
 		}
 	}
 }

@@ -6,6 +6,134 @@ own product versioning independently from the underlying SnappyMail engine.
 The historical SnappyMail changelog is retained below for upstream provenance
 and technical context.
 
+## petuja.email 1.7.0 — 2026-12-27
+
+Based on SnappyMail 2.38.2.
+
+### Fixed
+
+- The buttons for lists, quotes and indentation work again when you write a
+  message, and bold, italic, size and color also apply to text you type next.
+- Several recipients that you paste or type with spaces or line breaks become
+  separate addresses.
+- The dialogs for filters show their texts again, and opening the filter settings
+  no longer breaks texts in other places.
+- A comma at the end of an address list in a filter no longer makes the filter
+  match every message, and spaces after commas are ignored.
+- A new OpenPGP key pair keeps its private key. Before, the private key was gone
+  after a reload unless it was also stored on the server.
+- Signing with S/MIME works again, also with keys without a passphrase.
+- If the server configuration can not be read, petuja.email reports an error
+  instead of replacing it with default values.
+- A full disk no longer destroys settings, identities or additional accounts.
+- A message whose sender has an invalid domain no longer hides the other messages
+  of the folder, and names in an old character set are shown again.
+- Encrypted messages show umlauts, attachment names and complete subjects, and
+  can be read when there is text before the encrypted block.
+- Imported keys are all kept, with a message about the result. More kinds of
+  S/MIME certificates can be used to encrypt.
+- Pictures in a message stay visible when you reply, forward or reopen a draft.
+- A slow mail server no longer leads to a message being sent twice, and an
+  expired session no longer discards the text you are writing.
+- petuja.email says so when an attachment is missing instead of sending without
+  it, and keeps saving your draft after a failed attempt.
+- Messages no longer disappear from the list when they could not be moved, and
+  failed actions show an error.
+- "Mark all as read" asks before it marks messages that your search does not show.
+- Editing a contact keeps its categories, notes and other fields. Contacts are
+  found by their full name, and deleting asks first.
+- One unreadable contact no longer stops an import, and petuja.email tells you how
+  many could not be imported.
+- Forwarding a large attachment no longer blocks other users.
+- When the storage refuses an account, the server log says why, and the sign-in
+  page no longer reports a wrong password.
+- Received messages show all their text parts, old or missing character sets and
+  long lines are read correctly, and attached messages open.
+- External images that were hidden without a notice are offered again. Links keep
+  working when tracking parameters are removed.
+- "Download all" keeps attachments with the same name. A failed download shows an
+  error instead of saving an empty file.
+- Attachments below the size limit are no longer refused, and their names and the
+  contents of forwarded messages stay unchanged.
+- Replies use the address that received the message, "reply to all" leaves out your
+  own addresses, and drafts keep all options.
+- The search uses every word and condition you type, and renaming a folder no
+  longer affects other folders.
+- Contacts from Google, Outlook and Thunderbird are imported with addresses, phone
+  numbers and organizations. Large address books in SQLite open quickly.
+- CardDAV sync says what went wrong, and asks before it uses an address book that
+  it found itself.
+- Settings that could not be saved return to their old value with a message.
+- A domain that is switched off stays off when it is saved, and options that the
+  dialog does not show are kept. `use_expunge_all_on_delete` in a domain file now
+  takes effect: check that you want it before you update.
+- A short outage of the mail server no longer ends "Remember me", and the page
+  offers to try again.
+- Open pages offer to reload after an update.
+- The mail list, dialogs, tabs and settings can be used with a screen reader and
+  the keyboard. Pale texts have more contrast.
+- Every button of the editor has its own icon, and narrow screens show the rare
+  ones on demand.
+- Dates, file names, priorities, links and unsubscribe addresses of unusual
+  messages are read correctly.
+- An incomplete address is named before sending. "Edit as new" keeps the sender,
+  empty files can be attached, and a failed upload says why.
+- A read receipt comes from the address that received the message.
+- All folders show their number of unread messages after one request, if the mail
+  server supports it.
+- New contacts with an unusual ID can be synchronized with CardDAV.
+- Problems with keys, filters, folders and settings are explained in the language
+  of the user.
+- Changes to settings, identities, folders and accounts that happen at the same
+  time are all kept.
+- The administration says why it refuses a value, and saves another storage for
+  contacts only after a successful test.
+- The tool for restored account storage says why it refuses and can write a draft
+  of the map, see `docs/account-storage.md`.
+
+### Removed
+
+- The option `APP_CONFIGURATION_NAME` for a second configuration file. It was
+  read for two-factor sign-in only.
+- Settings and server actions without any effect, and the offer to download
+  SnappyMail in the administration.
+
+### Security
+
+- OpenPGP signatures are only shown as valid when they are. Before, changed
+  messages and signatures of other people were also shown as valid. If you relied
+  on this mark, check important messages again.
+- A signature that could not be verified is now shown in red with the reason, for
+  OpenPGP, GnuPG and S/MIME.
+- For OpenPGP signatures petuja.email shows who signed the message and warns when
+  it was not the sender. If only a part of a message is signed, it says so.
+- Reopening an encrypted draft no longer stores it in plain text, and the readable
+  text is not sent to the server when the browser encrypts.
+- An answer to an encrypted message is encrypted too. When a key for such an
+  answer is missing, petuja.email says so and only sends it readable if you turn
+  off encryption.
+- Private key passphrases are forgotten after the time you chose.
+- OpenPGP.js includes the fixes of version 5.11.3 (CVE-2025-47934).
+- The green mark next to the sender only uses results of your own mail server and
+  only appears when they are about the domain of the sender. If your mail server
+  adds no results itself, a sender can still forge the mark.
+- Turning two-factor authentication on or off signs out all other sessions of the
+  account and forgets "Remember me" on other devices.
+- Adding an account has the same limit for wrong passwords as the sign-in page.
+- The list of senders whose images are always shown compares complete addresses
+  and domains.
+- A link that contains only an image can no longer cover the page or load images
+  without your consent, and a message can no longer disable the application.
+- Changing the password or the code of the administration ends its other sessions,
+  and a code works only once. You need to sign in to the administration again after
+  the update. A new password needs at least 8 characters.
+- The hash of the administration password and the password of the contacts database
+  are no longer sent to the browser.
+- Visitors who are not signed in no longer see internal addresses or paths in error
+  messages.
+- The domain `*.example.com` in the administration no longer matches other domains
+  that only contain this name.
+
 ## petuja.email 1.6.1 — 2026-12-25
 
 Based on SnappyMail 2.38.2.

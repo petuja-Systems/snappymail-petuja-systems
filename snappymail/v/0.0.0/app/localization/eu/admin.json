@@ -66,6 +66,7 @@
 		"LABEL_ENABLE_CONTACTS": "Gaitu kontaktuak",
 		"LABEL_ALLOW_SYNC": "Onartu kontaktuen sinkronizazioa (kanpoko CardDAV zerbitzaria)",
 		"LABEL_STORAGE_TYPE": "Mota",
+		"TYPE_SAVED_AFTER_TEST": "Mota proba arrakastatsu baten ondoren gordetzen da.",
 		"LABEL_STORAGE_DSN": "Dsn",
 		"LABEL_STORAGE_USER": "Erabiltzailea",
 		"LABEL_STORAGE_PASSWORD": "Pasahitza",
@@ -84,6 +85,7 @@
 		"HTML_DOMAINS_HELPER": "Webmail-a sartzera baimenduta dagoen domeinu zerrenda.\n<br>\nKlikatu izenean domeinua konfiguratzeko.\n"
 	},
 	"TAB_SECURITY": {
+		"BUTTON_GENERATE": "Sortu",
 		"LEGEND_SECURITY": "Segurtasuna",
 		"LABEL_USE_IMAGE_PROXY": "Erabili proxy lokala kanpoko irudientzat",
 		"LABEL_AUTO_VERIFY": "Verify signatures automatically",
@@ -93,20 +95,14 @@
 		"LABEL_CURRENT_PASSWORD": "Uneko pasahitza",
 		"LABEL_NEW_PASSWORD": "Pasahitz berria",
 		"LABEL_REPEAT_PASSWORD": "Errepikatu",
+		"PASSWORD_TOO_SHORT": "Pasahitz berriak gutxienez 8 karaktere izan behar ditu.",
+		"LABEL_TOTP_SECRET": "TOTP sekretua",
 		"LABEL_REQUIRE_VERIFICATION": "SSL ziurtagiriaren baliozkotzea eskatu",
 		"CRYPTO": "Crypto",
 		"LABEL_ALLOW_SELF_SIGNED": "Onartu norberak sinatutako ziurtagiriak"
 	},
 	"TAB_ABOUT": {
-		"LEGEND_ABOUT": "Honi buruz",
-		"LABEL_TAG_HINT": "Weban oinarritutako email-bezero erraz, moderno eta azkarra",
-		"LABEL_ALL_RIGHTS_RESERVED": "Eskubide guztiak gordeak.",
-		"HINT_READ_CHANGE_LOG": "Mesedez irakurri aldaketen informea eguneratu aurretik.",
-		"HINT_IS_UP_TO_DATE": "SnappyMail eguneratuta dago.",
-		"HTML_NEW_VERSION": "<b>%VERSION%<\/b> bertsio berria eskuragarri.",
-		"LABEL_UPDATING": "Eguneratzen",
-		"LABEL_CHECKING": "Eguneraketak dauden begiratzen",
-		"BUTTON_RELEASES": "Bertsioak"
+		"LEGEND_ABOUT": "Honi buruz"
 	},
 	"POPUPS_DOMAIN_ALIAS": {
 		"TITLE_ADD_DOMAIN_ALIAS": "Gehitu Aliasa",
@@ -114,6 +110,7 @@
 		"LABEL_DOMAIN": "Domeinua"
 	},
 	"POPUPS_DOMAIN": {
+		"BUTTON_AUTOCONFIG": "Detektatu ezarpenak",
 		"TITLE_ADD_DOMAIN": "Gehitu Domeinua",
 		"TITLE_ADD_DOMAIN_WITH_NAME": "Gehitu Domeinua \"%NAME%\"",
 		"TITLE_EDIT_DOMAIN": "Editatu Domeinua \"%NAME%\"",
@@ -161,6 +158,9 @@
 		"RequestTimeout": "Eskaeraren denbora-muga gainditu da",
 		"InvalidToken": "Ez-baliozko tokena",
 		"AuthError": "Autentikazioak huts egin du",
+		"InvalidInputArgument": "Ez-naliozko sarrera-argumentua",
+		"AccountNotAllowed": "Kontu ez baimendua",
+		"DomainNotAllowed": "Domeinu ez baimendua",
 		"DomainAlreadyExists": "Domeinua jadanik existitzen da",
 		"UnknownError": "Errore ezezaguna"
 	}

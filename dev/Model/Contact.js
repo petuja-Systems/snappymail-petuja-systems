@@ -80,6 +80,8 @@ export class ContactModel extends AbstractModel {
 		super();
 
 		this.jCard = ['vcard',[]];
+		// Tells the server which state of the contact the form shows
+		this.version = '';
 
 		addObservablesTo(this, {
 			// Also used by Selector
@@ -92,6 +94,9 @@ export class ContactModel extends AbstractModel {
 			readOnly: false,
 
 			id: 0,
+			// The name the card itself shows, it can exist without a first and last name
+			formattedName: '',
+			onlyFormattedName: false,
 			givenName:  '', // FirstName
 			surName:    '', // LastName
 			middleName: '', // MiddleName
@@ -106,8 +111,8 @@ export class ContactModel extends AbstractModel {
 			title: '',
 
 			// Crypto
-			encryptpref: '',
-			signpref: ''
+			encryptpref: 'Ask',
+			signpref: 'Ask'
 		});
 //		this.email = koArrayWithDestroy();
 		this.email = ko.observableArray();
@@ -122,7 +127,7 @@ export class ContactModel extends AbstractModel {
 				let a = this.fullName(),
 					b = this.email()[0]?.value(),
 					c = this.nickname();
-				return a || b || c;
+				return a || this.formattedName() || this.org() || b || c;
 			}
 /*
 			fullName: {
@@ -133,6 +138,8 @@ export class ContactModel extends AbstractModel {
 			}
 */
 		});
+
+		this.savedJSON = this.toJSON().jCard;
 	}
 
 	/**
@@ -144,10 +151,15 @@ export class ContactModel extends AbstractModel {
 		const contact = super.reviveFromJson(json);
 		if (contact) {
 			let jCard = new JCard(json.jCard),
-				props = jCard.getOne('n')?.value;
+				props = jCard.getOne('fn')?.value;
+			contact.formattedName(props ? String(props) : '');
+
+			props = jCard.getOne('n')?.value;
 			props && props.forEach((value, index) =>
 				value && contact[nProps[index]](value)
 			);
+
+			contact.onlyFormattedName(!contact.fullName());
 
 			['nickname', 'note', 'title'].forEach(field => {
 				props = jCard.getOne(field);
@@ -155,15 +167,18 @@ export class ContactModel extends AbstractModel {
 			});
 
 			if ((props = jCard.getOne('org')?.value)) {
+				props = [].concat(props);
 				contact.org(props[0]);
 				contact.department(props[1] || '');
 			}
 
 			['email', 'tel', 'url'].forEach(field => {
 				props = jCard.get(field);
-				props && props.forEach(prop => {
+				props && props.forEach((prop, index) => {
 					contact[field].push({
-						value: ko.observable(prop.value)
+						value: ko.observable(prop.value),
+						// Position in the jCard, to change this property and nothing else of it
+						index
 //						type: prop.params.type
 					});
 				});
@@ -189,7 +204,7 @@ export class ContactModel extends AbstractModel {
 			contact.encryptpref(props?.params.encryptpref || 'Ask');
 //			contact.encryptpref(props?.params.allowed || 'PGP/INLINE,PGP/MIME,S/MIME,S/MIMEOpaque');
 
-			contact.jCard = json.jCard;
+			contact.setSaved(json.jCard);
 		}
 		return contact;
 	}
@@ -232,47 +247,75 @@ export class ContactModel extends AbstractModel {
 
 	hasChanges()
 	{
-		return this.email().filter(v => v.length).length && this.toJSON().jCard != JSON.stringify(this.jCard);
+		return this.toJSON().jCard !== this.savedJSON;
+	}
+
+	setSaved(jCard)
+	{
+		this.jCard = jCard;
+		this.savedJSON = this.toJSON().jCard;
+	}
+
+	/**
+	 * The server has stored what toJSON() returned
+	 */
+	stored(json)
+	{
+		['email', 'tel', 'url'].forEach(field => this[field].forEach(item => item.index = item.nextIndex));
+		this.jCard = JSON.parse(json);
+		this.savedJSON = json;
+		this.formattedName(String(new JCard(this.jCard).getOne('fn')?.value || ''));
 	}
 
 	toJSON()
 	{
 		let jCard = new JCard(this.jCard);
-		jCard.set('n', [
-			this.surName(),
-			this.givenName(),
-			this.middleName(),
-			this.namePrefix(),
-			this.nameSuffix()
-		]/*, params, group*/);
-		jCard.parseFullName({set:true});
-
-		['nickname', 'note', 'title'].forEach(field =>
-			this[field]() ? jCard.set(field, this[field]()/*, params, group*/) : jCard.remove(field)
-		);
-
-		if (this.org()) {
-			let org = [this.org()];
-			if (this.department()) {
-				org.push(this.department());
+		// Only change what the user has changed, a card can hold more than this form shows
+		const setOne = (field, value) => {
+			const prop = jCard.getOne(field);
+			if (prop) {
+				value ? (prop.value = value) : jCard.remove(prop);
+			} else if (value) {
+				jCard.set(field, value/*, params, group*/);
 			}
-			let prop = jCard.getOne('org');
-			prop ? prop.value = org : jCard.set('org', org);
-		} else {
-			jCard.remove('');
+		};
+
+		let names = nProps.map(name => this[name]()),
+			old = [].concat(jCard.getOne('n')?.value ?? []);
+		if (names.some((name, i) => String(name ?? '') !== String(old[i] ?? ''))) {
+			setOne('n', names);
+			jCard.parseFullName({set:true});
+		} else if (this.formattedName() && this.formattedName() !== String(jCard.getOne('fn')?.value ?? '')) {
+			setOne('fn', this.formattedName());
+		}
+
+		['nickname', 'note', 'title'].forEach(field => setOne(field, this[field]()));
+
+		old = [].concat(jCard.getOne('org')?.value ?? []);
+		if (this.org() !== (old[0] || '') || this.department() !== (old[1] || '')) {
+			let org = [this.org(), this.department(), ...old.slice(2)];
+			while (org.length && !org[org.length - 1]) {
+				org.pop();
+			}
+			setOne('org', this.org() || this.department() ? org : null);
 		}
 
 		['email', 'tel', 'url'].forEach(field => {
-			let values = this[field].map(item => item.value());
-			jCard.get(field).forEach(prop => {
-				let i = values.indexOf(prop.value);
-				if (0 > i || !prop.value) {
-					jCard.remove(prop);
+			const props = [...jCard.get(field)];
+			let count = 0;
+			this[field].forEach(item => {
+				const value = item.value();
+				let prop = props[item.index];
+				if (!prop) {
+					prop = value && jCard.add(field, value);
+				} else if (value || !prop.value) {
+					prop.value = value;
 				} else {
-					values.splice(i, 1);
+					jCard.remove(prop);
+					prop = null;
 				}
+				item.nextIndex = prop && prop.notEmpty() ? count++ : null;
 			});
-			values.forEach(value => value && jCard.add(field, value));
 		});
 
 		jCard.set('x-crypto', '', {
@@ -286,6 +329,7 @@ export class ContactModel extends AbstractModel {
 
 		return {
 			uid: this.id,
+			version: this.version,
 			jCard: JSON.stringify(jCard)
 		};
 	}

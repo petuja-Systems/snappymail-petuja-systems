@@ -582,6 +582,33 @@ class Actions
 		}
 	}
 
+	/**
+	 * A session that cannot be checked just now has not ended, so the client must not leave the page
+	 */
+	public function TokenError(string $sMessage = '') : Exceptions\ClientException
+	{
+		return new Exceptions\ClientException(
+			\in_array($this->iAuthProblem, [0, Notifications::RequestAborted], true)
+				? Notifications::InvalidToken : $this->iAuthProblem,
+			null,
+			$sMessage
+		);
+	}
+
+	private function productMetadata() : ?array
+	{
+		$sPath = APP_VERSION_ROOT_PATH . 'app/petuja-product.json';
+		$sJson = \is_readable($sPath) ? @\file_get_contents($sPath) : false;
+		$aMetadata = \is_string($sJson) ? \json_decode($sJson, true) : null;
+		return \is_array($aMetadata)
+			&& 'petuja.email' === ($aMetadata['product'] ?? null)
+			&& \is_string($aMetadata['version'] ?? null)
+			&& '' !== \trim($aMetadata['version'])
+			&& \is_string($aMetadata['snappymailVersion'] ?? null)
+			&& '' !== \trim($aMetadata['snappymailVersion'])
+			? $aMetadata : null;
+	}
+
 	public function AppData(bool $bAdmin): array
 	{
 		$oAccount = null;
@@ -603,20 +630,8 @@ class Actions
 		);
 
 		if (!$bAdmin) {
-			$sProductMetadataPath = APP_VERSION_ROOT_PATH . 'app/petuja-product.json';
-			$sProductMetadataJson = \is_readable($sProductMetadataPath)
-				? @\file_get_contents($sProductMetadataPath)
-				: false;
-			$aProductMetadata = \is_string($sProductMetadataJson)
-				? \json_decode($sProductMetadataJson, true)
-				: null;
-
-			if (\is_array($aProductMetadata)
-				&& 'petuja.email' === ($aProductMetadata['product'] ?? null)
-				&& \is_string($aProductMetadata['version'] ?? null)
-				&& '' !== \trim($aProductMetadata['version'])
-				&& \is_string($aProductMetadata['snappymailVersion'] ?? null)
-				&& '' !== \trim($aProductMetadata['snappymailVersion'])) {
+			$aProductMetadata = $this->productMetadata();
+			if ($aProductMetadata) {
 				$aResult['System']['petujaEmailVersion'] = $aProductMetadata['version'];
 				$aResult['System']['petujaEmailSnappyMailVersion'] = $aProductMetadata['snappymailVersion'];
 			}
@@ -626,6 +641,9 @@ class Actions
 			ActionsAdmin::AdminAppData($this, $aResult);
 		} else {
 			$oAccount = $this->getAccountFromToken(false);
+			if (!$oAccount && $this->iAuthProblem) {
+				$aResult['authProblem'] = $this->iAuthProblem;
+			}
 			if ($oAccount) {
 				$aResult = \array_merge(
 					$aResult,
@@ -866,14 +884,11 @@ class Actions
 		}
 	}
 
-	public function DoPing(): array
-	{
-		return $this->DefaultResponse('Pong');
-	}
-
 	public function DoVersion(): array
 	{
-		return $this->DefaultResponse(APP_VERSION === (string)$this->GetActionParam('version', ''));
+		$sProduct = (string) $this->GetActionParam('product', '');
+		return $this->DefaultResponse(APP_VERSION === (string) $this->GetActionParam('version', '')
+			&& ('' === $sProduct || $sProduct === (string) ($this->productMetadata()['version'] ?? '')));
 	}
 
 	public function Upload(?array $aFile, int $iError): array

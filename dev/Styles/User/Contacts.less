@@ -21,7 +21,8 @@
 	/* Left */
 
 	.left {
-		max-width: 30%;
+		flex: 0 0 30%;
+		min-width: 0;
 	}
 
 	.b-list-toolbar {
@@ -226,5 +227,41 @@ html[data-appearance-scheme="dark"] #rl-app[data-admin="0"] #V-PopupsContacts {
 @media screen and (max-width: @maxMobileWidth) {
 	#V-PopupsContacts {
 		width: 100%;
+
+		.modal-body {
+			flex-direction: column;
+		}
+
+		.left {
+			flex: 0 0 35%;
+		}
+
+		.right {
+			border-left: 0;
+			border-top: 1px solid var(--border-color, #ddd);
+			flex: 1 1 0;
+			min-height: 0;
+		}
+
+		.b-view-content {
+			.tab-content {
+				padding: 20px 8px 0;
+			}
+
+			.control-group {
+				display: flex;
+			}
+
+			.control-group > div, .control-group > input, .control-group > select {
+				flex: 1 1 0;
+				min-width: 0;
+			}
+
+			input:not([type='checkbox']), textarea {
+				box-sizing: border-box;
+				height: auto;
+				width: 100%;
+			}
+		}
 	}
 }

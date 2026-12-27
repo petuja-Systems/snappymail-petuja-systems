@@ -6,8 +6,6 @@ abstract class AbstractConfig implements \ArrayAccess, \JsonSerializable
 {
 	private string $sFile;
 
-	private string $sAdditionalFile = '';
-
 	private array $aData;
 
 	private array $aPreservedData = array();
@@ -16,17 +14,9 @@ abstract class AbstractConfig implements \ArrayAccess, \JsonSerializable
 
 	private string $sFileHeader;
 
-	public function __construct(string $sFileName, string $sFileHeader = '', string $sAdditionalFileName = '')
+	public function __construct(string $sFileName, string $sFileHeader = '')
 	{
 		$this->sFile = \APP_PRIVATE_DATA.'configs/'.\trim($sFileName);
-
-		$sAdditionalFileName = \trim($sAdditionalFileName);
-		if ($sAdditionalFileName) {
-			$sAdditionalFileName = \APP_PRIVATE_DATA.'configs/'.$sAdditionalFileName;
-			if (\file_exists($this->sAdditionalFile)) {
-				$this->sAdditionalFile = $sAdditionalFileName;
-			}
-		}
 
 		$this->sFileHeader = $sFileHeader;
 		$this->aData = $this->defaultValues();
@@ -148,7 +138,7 @@ abstract class AbstractConfig implements \ArrayAccess, \JsonSerializable
 
 	private function cacheKey() : string
 	{
-		return 'config:'.\sha1($this->sFile).':'.\sha1($this->sAdditionalFile).':';
+		return 'config:'.\sha1($this->sFile).':';
 	}
 
 	private function loadDataFromCache() : bool
@@ -157,14 +147,11 @@ abstract class AbstractConfig implements \ArrayAccess, \JsonSerializable
 			$iMTime = \filemtime($this->sFile);
 			$iMTime = \is_int($iMTime) && 0 < $iMTime ? $iMTime : 0;
 
-			$iATime = $this->sAdditionalFile ? \filemtime($this->sAdditionalFile) : 0;
-			$iATime = \is_int($iATime) && 0 < $iATime ? $iATime : 0;
-
 			if (0 < $iMTime) {
 				$sKey = $this->cacheKey();
 
 				$sTimeHash = \apcu_fetch($sKey.'time');
-				if ($sTimeHash && $sTimeHash === \md5($iMTime.'/'.$iATime)) {
+				if ($sTimeHash && $sTimeHash === \md5((string) $iMTime)) {
 					$aFetchData = \apcu_fetch($sKey.'data');
 					if (\is_array($aFetchData)) {
 						$this->aData = $aFetchData;
@@ -183,13 +170,10 @@ abstract class AbstractConfig implements \ArrayAccess, \JsonSerializable
 			$iMTime = \filemtime($this->sFile);
 			$iMTime = \is_int($iMTime) && 0 < $iMTime ? $iMTime : 0;
 
-			$iATime = $this->sAdditionalFile ? \filemtime($this->sAdditionalFile) : 0;
-			$iATime = \is_int($iATime) && 0 < $iATime ? $iATime : 0;
-
 			if (0 < $iMTime) {
 				$sKey = $this->cacheKey();
 
-				\apcu_store($sKey.'time', \md5($iMTime.'/'.$iATime));
+				\apcu_store($sKey.'time', \md5((string) $iMTime));
 				\apcu_store($sKey.'data', $this->aData);
 
 				return true;
@@ -219,7 +203,11 @@ abstract class AbstractConfig implements \ArrayAccess, \JsonSerializable
 		if (!\file_exists($sFile) && \str_ends_with($sFile, '.json')) {
 			$sFile = \str_replace('.json', '.ini', $sFile);
 		}
-		if (\file_exists($sFile) && \is_readable($sFile)) {
+		if (\file_exists($sFile)) {
+			if (!\is_readable($sFile)) {
+				throw new \RuntimeException(\basename($sFile).' is not readable');
+			}
+
 			if ($this->loadDataFromCache()) {
 				return true;
 			}
@@ -240,29 +228,13 @@ abstract class AbstractConfig implements \ArrayAccess, \JsonSerializable
 
 				unset($aData);
 
-				if (\file_exists($this->sAdditionalFile) && \is_readable($this->sAdditionalFile)) {
-					if (\str_ends_with($this->sAdditionalFile, '.json')) {
-						$aData = \json_decode(\file_get_contents($this->sAdditionalFile), true);
-					} else {
-						$aData = \parse_ini_file($this->sAdditionalFile, true);
-					}
-					if ($aData && \count($aData)) {
-						foreach ($aData as $sSectionKey => $aSectionValue) {
-							if (\is_array($aSectionValue)) {
-								foreach ($aSectionValue as $sParamKey => $mParamValue) {
-									$this->Set($sSectionKey, $sParamKey, $mParamValue);
-								}
-							}
-						}
-					}
-
-					unset($aData);
-				}
-
 				$this->storeDataToCache();
 
 				return true;
 			}
+
+			// Defaults must never replace a configuration that only can not be read
+			throw new \RuntimeException(\basename($sFile).' is empty or not valid');
 		}
 
 		return $this->Save();
@@ -320,7 +292,8 @@ abstract class AbstractConfig implements \ArrayAccess, \JsonSerializable
 								break;
 							case 'string':
 							default:
-								$sValue = '"'.\addcslashes($mParamValue[0], '\\"').'"';
+								// "${" would start a variable
+								$sValue = '"'.\addcslashes($mParamValue[0], '\\"$').'"';
 								break;
 						}
 

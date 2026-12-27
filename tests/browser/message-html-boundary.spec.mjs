@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { popupResult, showImagesMethod, signatureMethod, senderFormatterSource } from '../fixtures/message-html-boundary.mjs';
+import { popupResult, imageRulesSource, showImagesMethod, signatureMethod, senderFormatterSource } from '../fixtures/message-html-boundary.mjs';
 
 const origin = 'http://127.0.0.1:8787';
 const imageOrigin = 'http://127.0.0.1:8788';
@@ -26,6 +26,7 @@ const sanitizerModule = dataModule([
 	// Markdown is not exercised. Every node, attribute and style uses the real browser DOM.
 	'const TurndownService = class {}, rl = {};',
 	html.replace(/^import[^\n]+\n/gm, '').replace(/^export \{ encodeHtml \};\n/m, ''),
+	imageRulesSource,
 	'export const fixtureShowImages = ({' + showImagesMethod + '}).showExternalImages;'
 ].join('\n'));
 

@@ -48,7 +48,6 @@ define('APP_VERSION_ROOT_PATH', __DIR__ . DIRECTORY_SEPARATOR);
 date_default_timezone_set('UTC');
 
 $sCustomDataPath = '';
-$sCustomConfiguration = '';
 
 if (is_file(APP_INDEX_ROOT_PATH.'include.php')) {
 	include_once APP_INDEX_ROOT_PATH.'include.php';
@@ -185,12 +184,6 @@ if ($petujaNativeMode) {
 			['.', '..', '.petuja-native-init.lock', '.petuja-native-install'])) $petujaFail();
 	}
 }
-
-if (!defined('APP_CONFIGURATION_NAME')) {
-	define('APP_CONFIGURATION_NAME', function_exists('__get_additional_configuration_name')
-		? trim(__get_additional_configuration_name()) : $sCustomConfiguration);
-}
-unset($sCustomConfiguration);
 
 //$sData = is_file(APP_DATA_FOLDER_PATH.'DATA.php') ? file_get_contents(APP_DATA_FOLDER_PATH.'DATA.php') : '';
 //define('APP_PRIVATE_DATA', APP_DATA_FOLDER_PATH.'_data_'.($sData ? md5($sData) : '').'/'.APP_PRIVATE_DATA_NAME.'/');

@@ -64,6 +64,7 @@ trait User
 			return;
 		}
 
+		$mLock = $this->lockAccountConfig($oAccount);
 		$oSettings = $this->SettingsProvider()->Load($oAccount);
 		if ($oSettings) {
 			$sLanguage = $this->ValidateLanguage($sLanguage);
@@ -127,7 +128,8 @@ trait User
 			$this->logWrite('Storage GC: Begin');
 			$this->StorageProvider()->GC();
 			$this->logWrite('Storage GC: End');
-		} else if ($bFilesCache) {
+		}
+		if ($bFilesCache) {
 			$this->logWrite('Files GC: Begin');
 			$this->FilesProvider()->GC(48);
 			$this->logWrite('Files GC: End');
@@ -153,6 +155,7 @@ trait User
 		$self = $this;
 		$oConfig = $this->Config();
 
+		$mLock = $this->lockAccountConfig($oAccount);
 		$oSettings = $this->SettingsProvider()->Load($oAccount);
 		$oSettingsLocal = $this->SettingsProvider(true)->Load($oAccount);
 		if ($bHasAppearance) {
@@ -203,7 +206,7 @@ trait User
 		$this->setSettingsFromParams($oSettings, 'NotificationSound', 'string');
 		$this->setSettingsFromParams($oSettings, 'UseCheckboxesInList', 'bool');
 		$this->setSettingsFromParams($oSettings, 'AllowDraftAutosave', 'bool');
-		$this->setSettingsFromParams($oSettings, 'AutoLogout', 'int');
+		$this->setSettingsFromParams($oSettings, 'AutoLogout', 'int', fn($iValue) => \max(0, $iValue));
 		$this->setSettingsFromParams($oSettings, 'keyPassForget', 'int');
 		$this->setSettingsFromParams($oSettings, 'messageNewWindow', 'bool');
 		$this->setSettingsFromParams($oSettings, 'messageReadAuto', 'bool');
@@ -226,19 +229,6 @@ trait User
 		$this->setSettingsFromParams($oSettingsLocal, 'CheckMailInterval', 'int');
 
 		return $this->DefaultResponse($oSettings->save() && $oSettingsLocal->save());
-	}
-
-	public function DoQuota() : array
-	{
-		$oAccount = $this->initMailClientConnection();
-		try
-		{
-			return $this->DefaultResponse($this->ImapClient()->QuotaRoot() ?: [0, 0, 0, 0]);
-		}
-		catch (\Throwable $oException)
-		{
-			throw new ClientException(Notifications::MailServerError, $oException);
-		}
 	}
 
 	public function DoSuggestions() : array
@@ -275,7 +265,7 @@ trait User
 				case 'int':
 					$iValue = (int) $sValue;
 					if ($cCallback) {
-						$sValue = $cCallback($iValue);
+						$iValue = $cCallback($iValue);
 					}
 					$oSettings->SetConf($sConfigName, $iValue);
 					break;

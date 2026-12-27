@@ -66,6 +66,7 @@
 		"LABEL_ENABLE_CONTACTS": "Permitir contactos",
 		"LABEL_ALLOW_SYNC": "Permitir sincronización de contactos (servidor externo de CardDAV)",
 		"LABEL_STORAGE_TYPE": "Tip",
+		"TYPE_SAVED_AFTER_TEST": "El tipo se guarda después de una prueba correcta.",
 		"LABEL_STORAGE_DSN": "Dsn",
 		"LABEL_STORAGE_USER": "Usuario",
 		"LABEL_STORAGE_PASSWORD": "Contraseña",
@@ -84,6 +85,7 @@
 		"HTML_DOMAINS_HELPER": "Lista de los dominios de correo al que se permite ingresar.\n<br>\nHaz click en el nombre de un dominio para modificarlo.\n"
 	},
 	"TAB_SECURITY": {
+		"BUTTON_GENERATE": "Generar",
 		"LEGEND_SECURITY": "Seguridad",
 		"LABEL_USE_IMAGE_PROXY": "Utilizar un proxy local para mostrar imágenes externas",
 		"LABEL_AUTO_VERIFY": "Verify signatures automatically",
@@ -93,20 +95,14 @@
 		"LABEL_CURRENT_PASSWORD": "Contraseña actual",
 		"LABEL_NEW_PASSWORD": "Nueva contraseña",
 		"LABEL_REPEAT_PASSWORD": "Re-ingresar",
+		"PASSWORD_TOO_SHORT": "La nueva contraseña debe tener al menos 8 caracteres.",
+		"LABEL_TOTP_SECRET": "Secreto TOTP",
 		"LABEL_REQUIRE_VERIFICATION": "Requerir verificación del certificado SSL",
 		"CRYPTO": "Crypto",
 		"LABEL_ALLOW_SELF_SIGNED": "Permitir certificados auto-firmados"
 	},
 	"TAB_ABOUT": {
-		"LEGEND_ABOUT": "Acerca",
-		"LABEL_TAG_HINT": "Moderno, simple y rápido cliente web de correo electrónico",
-		"LABEL_ALL_RIGHTS_RESERVED": "Todos los Derechos Reservados.",
-		"HINT_READ_CHANGE_LOG": "Revisa la lista de cambios antes de actualizar.",
-		"HINT_IS_UP_TO_DATE": "SnappyMail está actualizado.",
-		"HTML_NEW_VERSION": "Nueva versión ( <b>%VERSION%<\/b> ) está disponible.",
-		"LABEL_UPDATING": "Actualizando",
-		"LABEL_CHECKING": "Buscando actualizaciones",
-		"BUTTON_RELEASES": "Releases"
+		"LEGEND_ABOUT": "Acerca"
 	},
 	"POPUPS_DOMAIN_ALIAS": {
 		"TITLE_ADD_DOMAIN_ALIAS": "Agregar alias",
@@ -114,6 +110,7 @@
 		"LABEL_DOMAIN": "Dominio"
 	},
 	"POPUPS_DOMAIN": {
+		"BUTTON_AUTOCONFIG": "Detectar configuración",
 		"TITLE_ADD_DOMAIN": "Agregar dominio",
 		"TITLE_ADD_DOMAIN_WITH_NAME": "Agregar \"%NAME%\" como dominio",
 		"TITLE_EDIT_DOMAIN": "Editar \"%NAME%\"",
@@ -161,6 +158,9 @@
 		"RequestTimeout": "Request timed out",
 		"InvalidToken": "Token inválido",
 		"AuthError": "Autenticación fallida",
+		"InvalidInputArgument": "Argumento no válido",
+		"AccountNotAllowed": "La cuenta no está permitida",
+		"DomainNotAllowed": "Dominio no permitido",
 		"DomainAlreadyExists": "El Dominio ya existe",
 		"UnknownError": "Error desconocido"
 	}

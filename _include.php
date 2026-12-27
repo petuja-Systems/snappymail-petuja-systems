@@ -23,13 +23,3 @@
 // For a fresh Linux installation, see docs/FRESH_INSTALLATION.md before setting
 // this flag. The private data directory must already exist outside the webroot.
 //define('PETUJA_NATIVE_STORAGE_ONLY', true);
-
-/**
- * Additional configuration file name
- */
-//define('APP_CONFIGURATION_NAME', $_SERVER['HTTP_HOST'].'.ini');
-
-/**
- * Also update extensions on upgrade
- */
-//define('SNAPPYMAIL_UPDATE_PLUGINS', 1);

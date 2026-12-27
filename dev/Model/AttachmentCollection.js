@@ -37,6 +37,14 @@ export class AttachmentCollectionModel extends AbstractCollectionModel
 	 */
 	findByCid(cId) {
 		cId = cId.replace(/^<+|>+$/g, '');
-		return this.find(item => cId === item.contentId());
+		const find = id => this.find(item => id === item.contentId());
+		let result = find(cId);
+		// RFC 2392, the address can be encoded
+		if (!result) try {
+			result = find(decodeURIComponent(cId));
+		} catch {
+			// Not encoded
+		}
+		return result;
 	}
 }

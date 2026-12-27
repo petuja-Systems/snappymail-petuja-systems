@@ -41,6 +41,7 @@ export class UserSettingsSecurity extends AbstractViewSettings {
 		this.twoFactorCanDisable = koComputable(() => this.twoFactorEnabled() && !this.twoFactorRequired);
 
 		this.autoLogout = SettingsUserStore.autoLogout;
+		this.staysSignedIn = !!SettingsGet('accountSignMe');
 		this.autoLogoutOptions = koComputable(() => {
 			translateTrigger();
 			return [

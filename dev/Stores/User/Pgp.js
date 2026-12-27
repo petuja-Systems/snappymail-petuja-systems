@@ -11,9 +11,11 @@ import { OpenPGPUserStore } from 'Stores/User/OpenPGP';
 import { MailvelopeUserStore } from 'Stores/User/Mailvelope';
 
 import Remote from 'Remote/User/Fetch';
+import { i18n } from 'Common/Translator';
 
 export const
 	BEGIN_PGP_MESSAGE = '-----BEGIN PGP MESSAGE-----',
+	END_PGP_MESSAGE = '-----END PGP MESSAGE-----',
 //	BEGIN_PGP_SIGNATURE = '-----BEGIN PGP SIGNATURE-----',
 //	BEGIN_PGP_SIGNED = '-----BEGIN PGP SIGNED MESSAGE-----',
 //	BEGIN_PGP_PUBLIC_KEY = '-----BEGIN PGP PUBLIC KEY BLOCK-----',
@@ -54,20 +56,26 @@ export const
 			return 0 === text.trim().indexOf(BEGIN_PGP_MESSAGE);
 		}
 
-		importKey(key, gnuPG, backup) {
-			if (gnuPG || backup) {
-				Remote.request('PgpImportKey',
-					(iError, oData) => {
-						if (gnuPG && oData?.Result/* && (oData.Result.imported || oData.Result.secretimported)*/) {
-							GnuPGUserStore.loadKeyrings();
-						}
-						iError && alert(oData.message);
-					}, {
-						key, gnuPG, backup
-					}
-				);
+		/**
+		 * @returns {Promise<string>} what went wrong, empty when the key is stored
+		 */
+		async importKey(key, gnuPG, backup) {
+			const inBrowser = OpenPGPUserStore.isSupported(),
+				error = inBrowser ? await OpenPGPUserStore.importKey(key) : '';
+			let stored = inBrowser && !error;
+			// GnuPG knows some keys that OpenPGP.js does not, but a backup of an unknown key is of no use
+			if (gnuPG || (backup && !error)) try {
+				const params = { key, gnuPG, backup: backup && !error },
+					result = (await Remote.post('PgpImportKey', null, params))?.Result;
+				gnuPG && GnuPGUserStore.loadKeyrings();
+				if ((gnuPG && !result?.gnuPG) || (params.backup && !result?.backup)) {
+					return i18n('OPENPGP/IMPORT_FAILED');
+				}
+				stored = true;
+			} catch (e) {
+				return e.message || i18n('OPENPGP/IMPORT_FAILED');
 			}
-			OpenPGPUserStore.importKey(key);
+			return stored ? '' : (error || i18n('OPENPGP/IMPORT_FAILED'));
 		}
 
 		/**
@@ -87,9 +95,13 @@ export const
 		}
 
 		async decrypt(message) {
-			const armoredText = message.plain();
-			if (!this.isEncrypted(armoredText)) {
-				throw Error('Not armored text');
+			// There can be text around the encrypted block
+			const text = message.plain(),
+				start = text.indexOf(BEGIN_PGP_MESSAGE),
+				end = text.indexOf(END_PGP_MESSAGE, start),
+				armoredText = text.slice(start, end + END_PGP_MESSAGE.length);
+			if (0 > start || 0 > end) {
+				throw Error(i18n('OPENPGP/DECRYPT_FAILED'));
 			}
 
 			// Try OpenPGP.js

@@ -101,6 +101,16 @@ class Storage extends \RainLoop\Providers\AbstractProvider
 	}
 
 	/**
+	 * Delete all records of an account and type except the named ones
+	 */
+	public function ClearOthers($mAccount, int $iStorageType, array $aKeep) : bool
+	{
+		return $this->verifyAccount($mAccount, $iStorageType)
+			&& \method_exists($this->oDriver, 'ClearOthers')
+			&& $this->oDriver->ClearOthers($mAccount, $iStorageType, $aKeep);
+	}
+
+	/**
 	 * Locking is an optional storage capability. Callers that require it must
 	 * fail closed when an installed driver does not provide this interface.
 	 *

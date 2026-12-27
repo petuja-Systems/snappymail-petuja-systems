@@ -1,6 +1,6 @@
 import { RFC822 } from 'Common/File';
 import { getFolderInboxName, getFolderFromCacheList } from 'Common/Cache';
-import { baseCollator } from 'Common/Translator';
+import { baseCollator, i18n } from 'Common/Translator';
 import { SettingsGet } from 'Common/Globals';
 import { isArray, arrayLength, pInt } from 'Common/Utils';
 import { SettingsUserStore } from 'Stores/User/Settings';
@@ -26,6 +26,20 @@ setRefreshFoldersInterval = minutes => {
 		folderInformationMultiply();
 	}, refreshFoldersInterval);
 },
+
+/**
+ * With its separator in the name a server creates a folder and a subfolder.
+ * Before the binding of the input, that ignores a value which is not valid.
+ */
+checkFolderName = (dom, delimiter) => dom.addEventListener('input', ({ target }) => {
+	if ('folder' === target.name) {
+		const char = delimiter();
+		target.setCustomValidity(char && target.value.includes(char)
+			? i18n('POPUPS_CREATE_FOLDER/NAME_DELIMITER', { CHAR: char })
+			: ''
+		);
+	}
+}, true),
 
 sortFolders = folders => {
 	try {
@@ -154,14 +168,17 @@ folderInformation = (folder, list) => {
  * @param {boolean=} boot = false
  */
 folderInformationMultiply = (boot = false) => {
-	const folders = FolderUserStore.getNextFolderNames(refreshFoldersInterval);
-	if (arrayLength(folders)) {
+	// With LIST-STATUS one command returns the counters of all folders
+	const all = FolderUserStore.hasCapability('LIST-STATUS'),
+		folders = all ? [] : FolderUserStore.getNextFolderNames(refreshFoldersInterval);
+	if (all || arrayLength(folders)) {
 		Remote.request('FolderInformationMultiply', (iError, oData) => {
 			if (!iError && arrayLength(oData.Result)) {
 				const utc = Date.now();
 				oData.Result.forEach(item => {
 					const folder = getFolderFromCacheList(item.name);
-					if (folder) {
+					// folderInformation() asks for the inbox and the open folder
+					if (folder && !(all && [getFolderInboxName(), FolderUserStore.currentFolderFullName()].includes(item.name))) {
 						const oldHash = folder.etag,
 							unreadCountChange = folder.unreadEmails() !== item.unreadEmails;
 
@@ -185,9 +202,7 @@ folderInformationMultiply = (boot = false) => {
 
 				boot && setTimeout(() => folderInformationMultiply(true), 2000);
 			}
-		}, {
-			folders: folders
-		});
+		}, all ? { all: 1 } : { folders: folders });
 	}
 },
 

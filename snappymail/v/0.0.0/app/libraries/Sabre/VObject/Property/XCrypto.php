@@ -39,7 +39,6 @@ class XCrypto extends Property
      */
     public function setRawMimeDirValue($val): void
     {
-        error_log("setRawMimeDirValue({$val})");
 //        $this->setValue(MimeDir::unescapeValue($val, $this->delimiter));
     }
 

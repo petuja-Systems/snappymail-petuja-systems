@@ -30,13 +30,10 @@ abstract class L10n
 	public static function validLanguage(string $sLanguage, bool $bAdmin) : ?string
 	{
 		$aLang = static::getLanguages($bAdmin);
-		$sLanguage = \strtr($sLanguage, '_', '-');
-		if (!\in_array($sLanguage, $aLang)) {
-			if (\str_contains($sLanguage, '-')) {
-				$sLanguage = \strtok($sLanguage, '-');
-			}
-		}
-		return \in_array($sLanguage, $aLang) ? $sLanguage : null;
+		// Browsers and users write "pt-br", the directory is "pt-BR"
+		$aLang = \array_combine(\array_map('strtolower', $aLang), $aLang);
+		$sLanguage = \strtolower(\strtr($sLanguage, '_', '-'));
+		return $aLang[$sLanguage] ?? $aLang[\explode('-', $sLanguage)[0]] ?? null;
 	}
 
 	/**

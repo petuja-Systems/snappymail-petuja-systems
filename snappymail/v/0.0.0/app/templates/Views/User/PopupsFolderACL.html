@@ -4,8 +4,8 @@
 </header>
 <form id="folderaclform" class="modal-body form-horizontal" autocomplete="off" spellcheck="false" data-bind="submit: submitForm">
 	<div class="control-group">
-		<label data-i18n="GLOBAL/EMAIL"></label>
-		<input name="identifier" class="input-xlarge" autofocus=""
+		<label for="folder-acl-identifier" data-i18n="GLOBAL/EMAIL"></label>
+		<input id="folder-acl-identifier" name="identifier" class="input-xlarge" autofocus=""
 			autocomplete="off" autocorrect="off" autocapitalize="off"
 			data-bind="visible: create, value: identifier" required="">
 		<span data-bind="visible: !create(), text: identifier"></span>

@@ -207,9 +207,10 @@ trait Folders
 	protected function SetFolderCheckable(string $sFolderFullName, bool $bCheckable) : bool
 	{
 		$oAccount = $this->getAccountFromToken();
+		$mLock = $this->lockAccountConfig($oAccount);
 		$oSettingsLocal = $this->SettingsProvider(true)->Load($oAccount);
 
-		$aCheckableFolders = \json_decode($oSettingsLocal->GetConf('CheckableFolder', '[]'));
+		$aCheckableFolders = \json_decode($oSettingsLocal->GetConf('CheckableFolder', '[]'), true);
 		if (!\is_array($aCheckableFolders)) {
 			$aCheckableFolders = array();
 		}
@@ -217,10 +218,11 @@ trait Folders
 		if ($bCheckable) {
 			$aCheckableFolders[] = $sFolderFullName;
 		} else if (($key = \array_search($sFolderFullName, $aCheckableFolders)) !== false) {
-			\array_splice($aCheckableFolders, $key, 1);
+			unset($aCheckableFolders[$key]);
 		}
 
-		$oSettingsLocal->SetConf('CheckableFolder', \json_encode(\array_unique($aCheckableFolders)));
+		// With gaps in the keys it is not a list in JSON
+		$oSettingsLocal->SetConf('CheckableFolder', \json_encode(\array_values(\array_unique($aCheckableFolders))));
 
 		return $oSettingsLocal->save();
 	}
@@ -262,8 +264,9 @@ trait Folders
 
 			// DoFolderCheckable
 			$oAccount = $this->getAccountFromToken();
+			$mLock = $this->lockAccountConfig($oAccount);
 			$oSettingsLocal = $this->SettingsProvider(true)->Load($oAccount);
-			$aCheckableFolders = \json_decode($oSettingsLocal->GetConf('CheckableFolder', '[]'));
+			$aCheckableFolders = \json_decode($oSettingsLocal->GetConf('CheckableFolder', '[]'), true);
 			$aRemoveFolders = [];
 			if (\is_array($aCheckableFolders)) {
 				foreach ($aCheckableFolders as $sFolder) {
@@ -281,8 +284,9 @@ trait Folders
 			if ($this->GetActionParam('checkable')) {
 				$aCheckableFolders[] = $sNewName;
 			}
-			$oSettingsLocal->SetConf('CheckableFolder', \json_encode(\array_unique($aCheckableFolders)));
+			$oSettingsLocal->SetConf('CheckableFolder', \json_encode(\array_values(\array_unique($aCheckableFolders))));
 			$oSettingsLocal->save();
+			unset($mLock);
 
 			// DoFolderSetMetadata
 			try
@@ -377,7 +381,17 @@ trait Folders
 		$aResult = array();
 
 		$aActionParams = $this->GetActionParams();
-		if (\array_key_exists('folders', $aActionParams)) {
+		if (!empty($aActionParams['all'])) {
+			$this->initMailClientConnection();
+			try
+			{
+				$aResult = $this->ImapClient()->FolderStatusAll();
+			}
+			catch (\Throwable $oException)
+			{
+				throw new ClientException(Notifications::MailServerError, $oException);
+			}
+		} else if (\array_key_exists('folders', $aActionParams)) {
 			// Preserve the action's authentication behavior without opening IMAP until
 			// the caller-provided work has been validated and bounded.
 			$this->getAccountFromToken();
@@ -425,6 +439,7 @@ trait Folders
 	{
 		$oAccount = $this->getAccountFromToken();
 
+		$mLock = $this->lockAccountConfig($oAccount);
 		$oSettingsLocal = $this->SettingsProvider(true)->Load($oAccount);
 
 		$oSettingsLocal->SetConf('SentFolder', $this->GetActionParam('sent', ''));

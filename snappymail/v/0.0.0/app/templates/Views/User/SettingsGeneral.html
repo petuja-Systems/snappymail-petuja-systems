@@ -27,22 +27,23 @@
 		</div>
 	</div>
 	<div class="control-group">
-		<label data-i18n="SETTINGS_GENERAL/HOUR_FORMAT"></label>
+		<label for="settings-general-hourcycle" data-i18n="SETTINGS_GENERAL/HOUR_FORMAT"></label>
 		<div>
-			<select data-bind="value: hourCycle">
+			<select id="settings-general-hourcycle" data-bind="value: hourCycle">
 				<option value="" data-i18n="GLOBAL/DEFAULT">default</option>
-				<option value="h11">00:00 AM</option>
-				<option value="h12">12:00 AM</option>
-				<option value="h23">00:00 (24 hour)</option>
-				<option value="h24">24:00 (24 hour)</option>
+				<option value="h11">0:00 – 11:59 AM/PM</option>
+				<option value="h12">12:00 – 11:59 AM/PM</option>
+				<option value="h23">0:00 – 23:59</option>
+				<option value="h24">1:00 – 24:59</option>
 			</select>
 		</div>
 	</div>
 	<div class="control-group">
-		<label data-i18n="SETTINGS_GENERAL/LAYOUT"></label>
+		<label id="settings-general-layout-label" data-i18n="SETTINGS_GENERAL/LAYOUT"></label>
 		<div data-bind="component: {
 			name: 'Select',
 			params: {
+				labelledby: 'settings-general-layout-label',
 				options: layoutTypes,
 				value: layout,
 				trigger: layoutTrigger,
@@ -73,10 +74,11 @@
 
 	<div class="legend" data-i18n="SHORTCUTS_HELP/TAB_MESSAGE_LIST"></div>
 	<div class="control-group">
-		<label data-i18n="SETTINGS_GENERAL/MESSAGE_PER_PAGE"></label>
+		<label for="settings-general-messagesperpage" data-i18n="SETTINGS_GENERAL/MESSAGE_PER_PAGE"></label>
 		<div>
-			<input type="number" min="10" max="50" step="1" class="span1" data-bind="textInput: messagesPerPage">
+			<input id="settings-general-messagesperpage" type="number" min="10" max="50" step="1" class="span1" aria-describedby="settings-general-messagesperpage-range" data-bind="textInput: messagesPerPage">
 			&nbsp;
+			<span id="settings-general-messagesperpage-range">10–50</span>
 			<span data-bind="saveTrigger: messagesPerPageTrigger"></span>
 		</div>
 	</div>
@@ -113,8 +115,8 @@
 		</div>
 	</div>
 	<div class="control-group" data-bind="visible: threadsAllowed() && useThreads()">
-		<label data-i18n="SETTINGS_GENERAL/THREAD_ALGORITHM"></label>
-		<select data-bind="options: threadAlgorithms, value: threadAlgorithm"></select>
+		<label for="settings-general-threadalgorithm" data-i18n="SETTINGS_GENERAL/THREAD_ALGORITHM"></label>
+		<select id="settings-general-threadalgorithm" data-bind="options: threadAlgorithms, value: threadAlgorithm"></select>
 	</div>
 
 	<div class="legend" data-i18n="SHORTCUTS_HELP/TAB_MESSAGE_VIEW"></div>
@@ -127,17 +129,18 @@
 			}
 		}"></div>
 		<div>
-			<input type="number" min="0" step="1" class="span1" data-bind="textInput: messageReadDelay">
+			<input type="number" min="0" step="1" class="span1" data-i18n="[aria-label]SETTINGS_GENERAL/MARK_MESSAGE_READ_AFTER" data-bind="textInput: messageReadDelay">
 			&nbsp;
 			<span data-i18n="SETTINGS_GENERAL/SECONDS"></span>
 			<span data-bind="saveTrigger: messageReadDelayTrigger"></span>
 		</div>
 	</div>
 	<div class="control-group">
-		<label data-i18n="SETTINGS_GENERAL/MSG_DEFAULT_ACTION"></label>
+		<label id="settings-general-msgdefaultaction-label" data-i18n="SETTINGS_GENERAL/MSG_DEFAULT_ACTION"></label>
 		<div data-bind="component: {
 			name: 'Select',
 			params: {
+				labelledby: 'settings-general-msgdefaultaction-label',
 				options: msgDefaultActions,
 				value: msgDefaultAction,
 				trigger: msgDefaultActionTrigger,
@@ -201,18 +204,18 @@
 		</div>
 	</div>
 	<div class="control-group">
-		<label data-i18n="SETTINGS_GENERAL/MAX_QUOTE_LEVEL"></label>
+		<label for="settings-general-maxblockquoteslevel" data-i18n="SETTINGS_GENERAL/MAX_QUOTE_LEVEL"></label>
 		<div>
-			<input type="number" min="0" step="1" class="span1" data-bind="textInput: maxBlockquotesLevel">
+			<input id="settings-general-maxblockquoteslevel" type="number" min="0" step="1" class="span1" data-bind="textInput: maxBlockquotesLevel">
 			&nbsp;
 			<span data-bind="saveTrigger: maxBlockquotesLevelTrigger"></span>
 		</div>
 	</div>
 
 	<div class="control-group">
-		<label data-i18n="SETTINGS_GENERAL/EXTERNAL_IMAGES"></label>
+		<label for="settings-general-viewimages" data-i18n="SETTINGS_GENERAL/EXTERNAL_IMAGES"></label>
 		<div>
-			<select data-bind="value: viewImages">
+			<select id="settings-general-viewimages" data-bind="value: viewImages">
 				<option value="ask" data-i18n="SETTINGS_GENERAL/IMAGES_OPTION_ASK"></option>
 				<option value="match" data-i18n="SETTINGS_GENERAL/IMAGES_OPTION_WHITELIST"></option>
 				<option value="always" data-i18n="SETTINGS_GENERAL/IMAGES_OPTION_ALWAYS"></option>
@@ -220,18 +223,19 @@
 		</div>
 	</div>
 	<div class="control-group">
-		<label data-i18n="SETTINGS_GENERAL/IMAGES_WHITELIST"></label>
+		<label for="settings-general-viewimageswhitelist" data-i18n="SETTINGS_GENERAL/IMAGES_WHITELIST"></label>
 		<div>
-			<textarea data-bind="textInput: viewImagesWhitelist"></textarea>
+			<textarea id="settings-general-viewimageswhitelist" data-bind="textInput: viewImagesWhitelist"></textarea>
 		</div>
 	</div>
 
 	<div class="legend" data-i18n="SHORTCUTS_HELP/TAB_COMPOSE"></div>
 	<div class="control-group">
-		<label data-i18n="SETTINGS_GENERAL/EDITOR"></label>
+		<label id="settings-general-editordefaulttype-label" data-i18n="SETTINGS_GENERAL/EDITOR"></label>
 		<div data-bind="component: {
 			name: 'Select',
 			params: {
+				labelledby: 'settings-general-editordefaulttype-label',
 				options: editorDefaultTypes,
 				value: editorDefaultType,
 				trigger: editorDefaultTypeTrigger,
@@ -241,10 +245,11 @@
 		}"></div>
 	</div>
 	<div class="control-group" data-bind="visible: hasWysiwygs">
-		<label>WYSIWYG</label>
+		<label id="settings-general-editorwysiwyg-label">WYSIWYG</label>
 		<div data-bind="component: {
 			name: 'Select',
 			params: {
+				labelledby: 'settings-general-editorwysiwyg-label',
 				options: wysiwygs,
 				value: editorWysiwyg,
 				trigger: editorWysiwygTrigger,
@@ -330,7 +335,7 @@
 					}
 				}"></div>
 				&nbsp;
-				<span data-bind="visible: !isDesktopNotificationAllowed()" style="color: #999" data-i18n="SETTINGS_GENERAL/CHROME_NOTIFICATION_DESC_DENIED"></span>
+				<span data-bind="visible: !isDesktopNotificationAllowed()" style="opacity: 0.8" data-i18n="SETTINGS_GENERAL/CHROME_NOTIFICATION_DESC_DENIED"></span>
 				<button type="button" class="ui-icon ui-icon-only" data-bind="click: testSystemNotification" style="color:green" data-ui-icon="play" data-i18n="[aria-label]GLOBAL/TEST"></button>
 			</div>
 			<div>
@@ -342,7 +347,7 @@
 					}
 				}"></div>
 				&nbsp;
-				<select data-bind="options: notificationSounds, value: notificationSound"></select>
+				<select data-i18n="[aria-label]SETTINGS_GENERAL/SOUND_NOTIFICATION" data-bind="options: notificationSounds, value: notificationSound"></select>
 				&nbsp;
 				<button type="button" class="ui-icon ui-icon-only" data-bind="click: testSoundNotification" style="color:green" data-ui-icon="play" data-i18n="[aria-label]GLOBAL/TEST"></button>
 			</div>

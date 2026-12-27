@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect, fixtureContact } from './authenticated-ui-fixture.mjs';
+import { iconSource } from './icon-source.mjs';
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const geometryTolerance = 0.01;
@@ -141,6 +142,15 @@ test('compose editor exposes its message body and formatting to keyboard users',
 	// Compose places its initial focus on the recipient after a short delay; wait for it so that
 	// it cannot move focus away from the toolbar in the middle of the keyboard sequence.
 	await expect(compose.getByRole('combobox', { name: 'An', exact: true })).toBeFocused();
+	await mode.focus();
+	await page.keyboard.press('Tab');
+	await expect(bold).toBeFocused();
+	// The narrow toolbar shows the other groups on demand
+	const more = toolbar.getByRole('button', { name: 'Mehr', exact: true });
+	await expect(font).toBeHidden();
+	await more.focus();
+	await page.keyboard.press('Enter');
+	await expect(more).toHaveAttribute('aria-expanded', 'true');
 	await mode.focus();
 	await page.keyboard.press('Tab');
 	await expect(font).toBeFocused();
@@ -446,9 +456,9 @@ test('message list read-state menu icons stay local and actions remain keyboard 
 		const style = getComputedStyle(anchor, '::before');
 		return [style.maskImage, style.webkitMaskImage].filter(value => value && value !== 'none').join(' ');
 	});
-	expect(await iconMask(unread)).toContain('mail.svg');
-	expect(await iconMask(read)).toContain('mail-open.svg');
-	expect(await iconMask(allSeen)).toContain('check-check.svg');
+	expect(await iconMask(unread)).toContain(iconSource('mail'));
+	expect(await iconMask(read)).toContain(iconSource('mail-open'));
+	expect(await iconMask(allSeen)).toContain(iconSource('check-check'));
 
 	await page.keyboard.press('ArrowDown');
 	await expect(unread).toBeFocused();
@@ -535,7 +545,11 @@ test('contacts create, display, and delete using only the synthetic in-memory se
 
 	await contacts.locator('.e-contact-item').click();
 	await contacts.locator('.b-header-toolbar button[data-ui-icon="trash-2"]').click();
+	await expect(page.locator('#V-PopupsAsk')).toContainText('Delete contacts (1)?');
+	expect(actions).not.toContain('ContactsDelete');
+	await page.locator('#V-PopupsAsk .buttonYes').click();
 	await expect(contacts.locator('.listEmptyList')).toBeVisible();
+	await expect(contacts.locator('.b-contact-view-desc')).toBeVisible();
 	await expect.poll(() => actions.filter(action => 'ContactsDelete' === action).length).toBe(1);
 	await expect(actions).not.toContain('ContactsSync');
 });
@@ -1209,8 +1223,8 @@ for (const appearance of ['light', 'dark']) {
 				for (let index = 1; index < ordered.length; index++) {
 					expect(ordered[index - 1].right).toBeLessThanOrEqual(ordered[index].x);
 				}
-				expect(controls[2].mask).toContain('/images/ui-icons/minus.svg');
-				expect(controls[3].mask).toContain('/images/ui-icons/x.svg');
+				expect(controls[2].mask).toContain(iconSource('minus'));
+				expect(controls[3].mask).toContain(iconSource('x'));
 			}
 		}
 		await page.locator('html').evaluate(root => { root.dir = 'ltr'; });

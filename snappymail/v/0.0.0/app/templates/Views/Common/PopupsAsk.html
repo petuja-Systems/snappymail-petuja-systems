@@ -1,13 +1,13 @@
 <div class="modal-body">
-	<div data-bind="html: askDesc"></div>
+	<div class="dialog-title" data-bind="html: askDesc"></div>
 	<form class="form-horizontal" data-bind="visible: askPass() || askUsername(), submit: yesClick" style="margin: 2em 0 0" id="AskForm">
 	<div class="control-group" data-bind="visible: askUsername">
-		<label data-i18n="GLOBAL/USERNAME"></label>
-		<input type="text" data-bind="value: username">
+		<label for="ask-username" data-i18n="GLOBAL/USERNAME"></label>
+		<input type="text" id="ask-username" data-bind="value: username">
 	</div>
 	<div class="control-group" data-bind="visible: askPass">
-		<label data-i18n="GLOBAL/PASSWORD"></label>
-		<input type="password" data-bind="value: passphrase">
+		<label for="ask-password" data-i18n="GLOBAL/PASSWORD"></label>
+		<input type="password" id="ask-password" data-bind="value: passphrase">
 	</div>
 	<div data-bind="visible: askRemeber, component: {
 		name: 'Checkbox',

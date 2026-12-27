@@ -75,12 +75,7 @@ trait Messages
 
 		if ($sHash) {
 			$oInfo = $this->ImapClient()->FolderStatusAndSelect($oParams->sFolderName);
-			$aRequestHash = \explode('-', $sHash);
-			$sNewHash = $oParams->hash() . '-' . $oInfo->etag;
-			if ($aRequestHash[1] == $oInfo->etag) {
-				$this->verifyCacheByKey($sNewHash);
-			}
-			$sHash = $sNewHash;
+			$sHash = $oParams->hash() . '-' . $oInfo->etag;
 		}
 
 		try
@@ -318,11 +313,8 @@ trait Messages
 		{
 			if ($oMessage && $this->AddressBookProvider($oAccount)->IsActive()) {
 				$aArrayToFrec = array();
-				$oToCollection = $oMessage->GetTo();
-				if ($oToCollection) {
-					foreach ($oToCollection as /* @var $oEmail \MailSo\Mime\Email */ $oEmail) {
-						$aArrayToFrec[$oEmail->GetEmail(true)] = $oEmail->ToString(false, true);
-					}
+				foreach ($oMessage->GetRcpt() as /* @var $oEmail \MailSo\Mime\Email */ $oEmail) {
+					$aArrayToFrec[$oEmail->GetEmail(true)] = $oEmail->ToString(false, true);
 				}
 
 				if (\count($aArrayToFrec)) {
@@ -413,6 +405,7 @@ trait Messages
 
 		try
 		{
+			$sThreadUids && $this->checkUidValidity($this->GetActionParam('folder', ''));
 			$this->MailClient()->MessageSetFlag(
 				$this->GetActionParam('folder', ''),
 				empty($sThreadUids) ? new SequenceSet('1:*', false) : new SequenceSet(\explode(',', $sThreadUids)),
@@ -480,7 +473,8 @@ trait Messages
 				$result = (new \SnappyMail\SMime\OpenSSL(''))->verify($sBody, null, $bOpaque);
 				if ($result) {
 					if ($bOpaque) {
-						$oMessage->smimeSigned['body'] = $result['body'];
+						// Preserve raw MIME bytes through JSON until the client applies each part's charset.
+						$oMessage->smimeSigned['body'] = \base64_encode((string) $result['body']);
 					}
 					$oMessage->smimeSigned['success'] = $result['success'];
 				}
@@ -519,8 +513,10 @@ trait Messages
 						$info = $info[0];
 						$oMessage->pgpSigned = [
 							'fingerprint' => $info['fingerprint'],
+							'keyid' => $info['keyid'] ?? '',
+							'uid' => $info['uid'] ?? '',
 							'success' => true
-						];
+						] + $oMessage->pgpSigned;
 					}
 				}
 			} catch (\Throwable $e) {
@@ -577,6 +573,7 @@ trait Messages
 
 		try
 		{
+			$this->checkUidValidity($sFolder);
 			$this->ImapClient()->MessageDelete($sFolder, new SequenceSet($aUids), true);
 		}
 		catch (\Throwable $oException)
@@ -601,9 +598,21 @@ trait Messages
 
 		$oUids = new SequenceSet(\explode(',', (string) $this->GetActionParam('uids', '')));
 
+		try
+		{
+			$this->checkUidValidity($sFromFolder);
+		}
+		catch (\Throwable $oException)
+		{
+			throw new ClientException(Notifications::CantMoveMessage, $oException);
+		}
+
+		$aUnseen = [];
 		if (!empty($this->GetActionParam('markAsRead', '0'))) {
 			try
 			{
+				$this->ImapClient()->FolderSelect($sFromFolder);
+				$aUnseen = $this->ImapClient()->MessageSearch("UNSEEN UID {$oUids}");
 				$this->MailClient()->MessageSetFlag($sFromFolder, $oUids, MessageFlag::SEEN);
 			}
 			catch (\Throwable $oException)
@@ -638,6 +647,17 @@ trait Messages
 		}
 		catch (\Throwable $oException)
 		{
+			if ($aUnseen) {
+				try
+				{
+					// The messages are still here, so they are still unread
+					$this->MailClient()->MessageSetFlag($sFromFolder, new SequenceSet($aUnseen), MessageFlag::SEEN, false);
+				}
+				catch (\Throwable $oFlagException)
+				{
+					$this->logException($oFlagException);
+				}
+			}
 			throw new ClientException(Notifications::CantMoveMessage, $oException);
 		}
 
@@ -657,6 +677,7 @@ trait Messages
 
 		try
 		{
+			$this->checkUidValidity($this->GetActionParam('fromFolder', ''));
 			$this->ImapClient()->MessageCopy(
 				$this->GetActionParam('fromFolder', ''),
 				$sToFolder,
@@ -805,8 +826,10 @@ trait Messages
 					throw new ClientException(Notifications::CantSendMessage);
 				}
 			} else if ($oSmtpClient->IsConnected()) {
-				if ($iMessageStreamSize && $oSmtpClient->maxSize() && $iMessageStreamSize * 1.33 > $oSmtpClient->maxSize()) {
-					throw new ClientException(Notifications::ClientViewError, null, 'Message size '. ($iMessageStreamSize * 1.33) . ' bigger then max ' . $oSmtpClient->maxSize());
+				if ($iMessageStreamSize && $oSmtpClient->maxSize() && $iMessageStreamSize > $oSmtpClient->maxSize()) {
+					throw new ClientException(Notifications::MessageTooBig, null, \sprintf(
+						'%.1f MB > %.1f MB', $iMessageStreamSize / 1048576, $oSmtpClient->maxSize() / 1048576
+					));
 				}
 
 				if (!empty($sFrom)) {
@@ -842,12 +865,28 @@ trait Messages
 		}
 	}
 
+	/**
+	 * RFC 3501: a uid is only valid together with the UIDVALIDITY of its folder.
+	 * After a restore or a migration the same uid can be another message.
+	 */
+	private function checkUidValidity(string $sFolder) : void
+	{
+		$iKnown = (int) $this->GetActionParam('uidValidity', 0);
+		if ($iKnown) {
+			$iCurrent = (int) $this->ImapClient()->FolderSelect($sFolder)->UIDVALIDITY;
+			if ($iCurrent && $iCurrent !== $iKnown) {
+				throw new \RuntimeException('The mail server has renumbered the messages of this folder');
+			}
+		}
+	}
+
 	private function messageSetFlag(string $sMessageFlag, bool $bSkipUnsupportedFlag = false) : array
 	{
 		$this->initMailClientConnection();
 
 		try
 		{
+			$this->checkUidValidity($this->GetActionParam('folder', ''));
 			$this->MailClient()->MessageSetFlag(
 				$this->GetActionParam('folder', ''),
 				new SequenceSet(\explode(',', (string) $this->GetActionParam('uids', ''))),
@@ -883,7 +922,7 @@ trait Messages
 		$sSubject = $this->GetActionParam('subject', '');
 		$sText = $this->GetActionParam('plain', '');
 
-		$oIdentity = $this->GetIdentityByID($oAccount, '', true);
+		$oIdentity = $this->GetIdentityByID($oAccount, (string) $this->GetActionParam('identityID', ''), true);
 
 		if (empty($sReadReceipt) || empty($sSubject) || empty($sText) || !$oIdentity) {
 			throw new ClientException(Notifications::UnknownError);
@@ -922,7 +961,22 @@ trait Messages
 			\MailSo\Base\ResourceRegistry::CreateMemoryResourceFromString(\preg_replace('/\\r?\\n/su', "\r\n", \trim($sText))),
 			'convert.quoted-printable-encode'
 		);
-		$oMessage->SubParts->append($oPart);
+
+		// RFC 8098, the program of the sender finds the original with it
+		$sMessageId = \preg_replace('/[^\\x21-\\x7e]+/', '', $this->GetActionParam('messageId', ''));
+		$oReportPart = new MimePart;
+		$oReportPart->Headers->AddByName(MimeEnumHeader::CONTENT_TYPE, 'message/disposition-notification');
+		$oReportPart->Body = \MailSo\Base\ResourceRegistry::CreateMemoryResourceFromString(
+			"Final-Recipient: rfc822;{$oFrom->GetEmail()}\r\n"
+			. (\strlen($sMessageId) ? "Original-Message-ID: {$sMessageId}\r\n" : '')
+			. "Disposition: manual-action/MDN-sent-manually; displayed\r\n"
+		);
+
+		$oRootPart = new MimePart;
+		$oRootPart->Headers->AddByName(MimeEnumHeader::CONTENT_TYPE, 'multipart/report; report-type=disposition-notification');
+		$oRootPart->SubParts->append($oPart);
+		$oRootPart->SubParts->append($oReportPart);
+		$oMessage->SubParts->append($oRootPart);
 
 		return $oMessage;
 	}
@@ -979,6 +1033,13 @@ trait Messages
 		$oMessage->SetTo(new \MailSo\Mime\EmailCollection($this->GetActionParam('to', '')));
 		$oMessage->SetCc(new \MailSo\Mime\EmailCollection($this->GetActionParam('cc', '')));
 		$oMessage->SetBcc(new \MailSo\Mime\EmailCollection($this->GetActionParam('bcc', '')));
+
+		if ($bWithDraftInfo) {
+			// Else a reopened draft gets the default options again
+			$oMessage->SetCustomHeader(MimeEnumHeader::X_DRAFT_OPTIONS, \sprintf('dsn=%d; tls=%d',
+				!empty($this->GetActionParam('dsn', 0)), !empty($this->GetActionParam('requireTLS', 0))
+			));
+		}
 
 		$aDraftInfo = $this->GetActionParam('draftInfo', null);
 		if ($bWithDraftInfo && \is_array($aDraftInfo) && !empty($aDraftInfo[0]) && !empty($aDraftInfo[1]) && !empty($aDraftInfo[2])) {
@@ -1102,6 +1163,8 @@ trait Messages
 							$sCID, array(), $sContentLocation, $sMimeType
 						)
 					);
+				} else {
+					throw new ClientException(Notifications::ClientViewError, null, "Attachment is not available anymore: {$sFileName}");
 				}
 			}
 		}
@@ -1218,7 +1281,7 @@ trait Messages
 					 && ($oIdentity->Id() === $sID || $oIdentity->Email() === $oFrom->GetEmail())
 					) {
 						$sCertificate = $oIdentity->smimeCertificate;
-						$sPrivateKey = $oIdentity->smimeKey;
+						$sPrivateKey = (string) $oIdentity->smimeKey;
 						break;
 					}
 				}

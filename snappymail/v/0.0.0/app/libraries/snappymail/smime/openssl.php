@@ -69,6 +69,10 @@ class OpenSSL
 		$result = (!$force && \file_exists($cacheFile))
 			? \json_decode(\file_get_contents($cacheFile), true)
 			: null;
+		// Older versions only knew the address of the subject
+		if (\is_array($result) && \in_array(null, \array_column($result, 'emailAddress'), true)) {
+			$result = null;
+		}
 		if (!\is_array($result)) {
 			$keys = [];
 			foreach (\glob("{$this->homedir}/*.key") as $file) {
@@ -88,12 +92,20 @@ class OpenSSL
 					if ($key.'.crt' !== $filename) {
 						continue;
 					}
+					// Certificates of public authorities have the address only in the extension
+					\preg_match_all('/(?:^|,\s*)email:([^,\s]+)/', $data['extensions']['subjectAltName'] ?? '', $matches);
+					$emails = \array_values(\array_unique(\array_map('strtolower', \array_merge(
+						(array) ($data['subject']['emailAddress'] ?? []),
+						$matches[1]
+					))));
+					$name = (array) ($data['subject']['CN'] ?? $emails);
 //					Use $data['extensions']['authorityKeyIdentifier'] to bundle parent certificate
 					$short = [
 						'file' => $filename,
 						'id' => $key,
-						'CN' => $data['subject']['CN'],
-						'emailAddress' => $data['subject']['emailAddress'],
+						'CN' => $name[0] ?? '',
+						'emailAddress' => $emails[0] ?? '',
+						'emails' => $emails,
 //						'validTo' => \gmdate('Y-m-d\\TH:i:s\\Z', $data['validTo_time_t']),
 						'validTo_time_t' => $data['validTo_time_t'],
 						'smimesign' => false,

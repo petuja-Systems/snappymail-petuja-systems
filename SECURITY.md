@@ -22,11 +22,8 @@ security fixes.
 
 | Version | Status |
 | --- | --- |
-| 1.1.x | Latest released and maintained line |
-| 1.0.x | Not maintained |
-| Earlier versions | Not maintained as petuja.email releases |
-
-The 1.1.0 rollout failed; the 1.1.1 stabilization release is being prepared.
+| The latest release in [CHANGELOG.md](CHANGELOG.md) | Maintained |
+| Every earlier version | Not maintained, please update |
 
 ## Reporting a vulnerability
 

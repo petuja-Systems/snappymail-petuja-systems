@@ -167,191 +167,184 @@ class SearchCriterias
 				? static::parseSearchString($sSearch)
 				: static::parseQueryString($sSearch);
 
-			if (!$aLines) {
-				$sValue = static::escapeSearchString($oImapClient, $sSearch);
+			// Nothing may be ignored silently, so everything else is a text to search for
+			$aLines = $aLines ?: [['PLAIN', $sSearch]];
+			foreach ($aLines as [$sName, $sRawValue]) {
+				switch ($sName) {
+					case 'IN':
+						if ('all' !== $sRawValue && $oImapClient->hasCapability('MULTISEARCH')) {
+							\array_unshift($aCriteriasResult, "IN ({$sRawValue} " . $oImapClient->EscapeFolderName($sFolderName) . ')');
+						}
+						break;
 
-				if ($oImapClient->Settings->fast_simple_search) {
-					$aCriteriasResult[] = 'OR OR OR';
-					$aCriteriasResult[] = 'FROM';
-					$aCriteriasResult[] = $sValue;
-					$aCriteriasResult[] = 'TO';
-					$aCriteriasResult[] = $sValue;
-					$aCriteriasResult[] = 'CC';
-					$aCriteriasResult[] = $sValue;
-					$aCriteriasResult[] = 'SUBJECT';
-					$aCriteriasResult[] = $sValue;
-				} else {
-					$aCriteriasResult[] = 'TEXT';
-					$aCriteriasResult[] = $sValue;
-				}
-			} else {
-				if (isset($aLines['IN']) && $oImapClient->hasCapability('MULTISEARCH') && \in_array($aLines['IN'], ['subtree','subtree-one','mailboxes'])) {
-					$aCriteriasResult[] = "IN ({$aLines['IN']} " . $oImapClient->EscapeFolderName($sFolderName) . ')';
-				}
-
-				if (isset($aLines['EMAIL'])) {
-					$sValue = static::escapeSearchString($oImapClient, $aLines['EMAIL']);
-
-					$aCriteriasResult[] = 'OR OR';
-					$aCriteriasResult[] = 'FROM';
-					$aCriteriasResult[] = $sValue;
-					$aCriteriasResult[] = 'TO';
-					$aCriteriasResult[] = $sValue;
-					$aCriteriasResult[] = 'CC';
-					$aCriteriasResult[] = $sValue;
-
-					unset($aLines['EMAIL']);
-					unset($aLines['FROM']);
-					unset($aLines['TO']);
-				}
-
-				foreach ($aLines as $sName => $sRawValue) {
-					if (\is_string($sRawValue) && '' === \trim($sRawValue)) {
-						continue;
-					}
-					switch ($sName) {
-						case 'FROM':
-						case 'SUBJECT':
-						case 'BODY': // $sValue = \trim(\MailSo\Base\Utils::StripSpaces($sValue), '"');
-							$aCriteriasResult[] = $sName;
-							$aCriteriasResult[] = static::escapeSearchString($oImapClient, $sRawValue);
-							break;
-						case 'KEYWORD':
-							$aCriteriasResult[] = $sName;
-							$aCriteriasResult[] = static::escapeSearchString(
-								$oImapClient,
-								\MailSo\Base\Utils::Utf8ToUtf7Modified($sRawValue)
-							);
-							break;
-
-						case 'TO':
-							$sValue = static::escapeSearchString($oImapClient, $sRawValue);
-							$aCriteriasResult[] = 'OR';
+					case 'PLAIN':
+						$sValue = static::escapeSearchString($oImapClient, $sRawValue);
+						if ($oImapClient->Settings->fast_simple_search) {
+							$aCriteriasResult[] = 'OR OR OR';
+							$aCriteriasResult[] = 'FROM';
+							$aCriteriasResult[] = $sValue;
 							$aCriteriasResult[] = 'TO';
 							$aCriteriasResult[] = $sValue;
 							$aCriteriasResult[] = 'CC';
 							$aCriteriasResult[] = $sValue;
-							break;
+							$aCriteriasResult[] = 'SUBJECT';
+							$aCriteriasResult[] = $sValue;
+						} else {
+							$aCriteriasResult[] = 'TEXT';
+							$aCriteriasResult[] = $sValue;
+						}
+						break;
 
-						case 'ATTACHMENT':
-							// Simple, is not detailed search (Sometimes doesn't work)
-							$aCriteriasResult[] = 'OR OR OR';
-							$aCriteriasResult[] = 'HEADER Content-Type application/';
-							$aCriteriasResult[] = 'HEADER Content-Type multipart/m';
-							$aCriteriasResult[] = 'HEADER Content-Type multipart/signed';
-							$aCriteriasResult[] = 'HEADER Content-Type multipart/report';
-							break;
+					case 'EMAIL':
+						$sValue = static::escapeSearchString($oImapClient, $sRawValue);
+						$aCriteriasResult[] = 'OR OR';
+						$aCriteriasResult[] = 'FROM';
+						$aCriteriasResult[] = $sValue;
+						$aCriteriasResult[] = 'TO';
+						$aCriteriasResult[] = $sValue;
+						$aCriteriasResult[] = 'CC';
+						$aCriteriasResult[] = $sValue;
+						break;
 
-						case 'HEADER':
-							$aValue = \explode(' ', $sRawValue, 2);
-							$aCriteriasResult[] = 'HEADER '
-								. static::escapeSearchString($oImapClient, $aValue[0])
-								. ' '
-								. static::escapeSearchString($oImapClient, $aValue[1]);
-							break;
+					case 'FROM':
+					case 'SUBJECT':
+					case 'BODY': // $sValue = \trim(\MailSo\Base\Utils::StripSpaces($sValue), '"');
+						$aCriteriasResult[] = $sName;
+						$aCriteriasResult[] = static::escapeSearchString($oImapClient, $sRawValue);
+						break;
+					case 'KEYWORD':
+						$aCriteriasResult[] = $sName;
+						$aCriteriasResult[] = static::escapeSearchString(
+							$oImapClient,
+							\MailSo\Base\Utils::Utf8ToUtf7Modified($sRawValue)
+						);
+						break;
 
-						case 'FLAGGED':
-						case 'UNFLAGGED':
-						case 'SEEN':
-						case 'UNSEEN':
-						case 'ANSWERED':
-						case 'UNANSWERED':
-						case 'DELETED':
-						case 'UNDELETED':
+					case 'TO':
+						$sValue = static::escapeSearchString($oImapClient, $sRawValue);
+						$aCriteriasResult[] = 'OR';
+						$aCriteriasResult[] = 'TO';
+						$aCriteriasResult[] = $sValue;
+						$aCriteriasResult[] = 'CC';
+						$aCriteriasResult[] = $sValue;
+						break;
+
+					case 'ATTACHMENT':
+						// Simple, is not detailed search (Sometimes doesn't work)
+						$aCriteriasResult[] = 'OR OR OR';
+						$aCriteriasResult[] = 'HEADER Content-Type application/';
+						$aCriteriasResult[] = 'HEADER Content-Type multipart/m';
+						$aCriteriasResult[] = 'HEADER Content-Type multipart/signed';
+						$aCriteriasResult[] = 'HEADER Content-Type multipart/report';
+						break;
+
+					case 'HEADER':
+						$aValue = \explode(' ', $sRawValue, 2);
+						$aCriteriasResult[] = 'HEADER '
+							. static::escapeSearchString($oImapClient, $aValue[0])
+							. ' '
+							. static::escapeSearchString($oImapClient, $aValue[1] ?? '');
+						break;
+
+					case 'FLAGGED':
+					case 'UNFLAGGED':
+					case 'SEEN':
+					case 'UNSEEN':
+					case 'ANSWERED':
+					case 'UNANSWERED':
+					case 'DELETED':
+					case 'UNDELETED':
+						$aCriteriasResult[] = $sName;
+						$bUseCache = false;
+						break;
+
+					case 'LARGER':
+					case 'SMALLER':
+						$aCriteriasResult[] = $sName;
+						$aCriteriasResult[] = static::parseFriendlySize($sRawValue);
+						break;
+
+					case 'SINCE':
+						$iTimeFilter = \max($iTimeFilter, static::parseSearchDate($sRawValue));
+						break;
+					case 'ON':
+					case 'SENTON':
+					case 'SENTSINCE':
+					case 'SENTBEFORE':
+					case 'BEFORE':
+						$aCriteriasResult[] = $sName;
+						$aCriteriasResult[] = \gmdate('j-M-Y', static::parseSearchDate($sRawValue));
+						break;
+
+					case 'DATE':
+						$iDateStampFrom = $iDateStampTo = 0;
+						$aDate = \explode('/', $sRawValue);
+						if (2 === \count($aDate)) {
+							if (\strlen($aDate[0])) {
+								$iDateStampFrom = static::parseSearchDate($aDate[0]);
+							}
+							if (\strlen($aDate[1])) {
+								$iDateStampTo = static::parseSearchDate($aDate[1]);
+								$iDateStampTo += 60 * 60 * 24;
+							}
+						} else if (\strlen($sRawValue)) {
+							$iDateStampFrom = static::parseSearchDate($sRawValue);
+							$iDateStampTo = $iDateStampFrom + 60 * 60 * 24;
+						}
+
+						if (0 < $iDateStampFrom) {
+							$iTimeFilter = \max($iTimeFilter, $iDateStampFrom);
+						}
+
+						if (0 < $iDateStampTo) {
+							$aCriteriasResult[] = 'BEFORE';
+							$aCriteriasResult[] = \gmdate('j-M-Y', $iDateStampTo);
+						}
+						break;
+
+					// https://www.rfc-editor.org/rfc/rfc5032.html
+					case 'OLDER':
+					case 'YOUNGER':
+						// time interval in seconds
+						if ($oImapClient->hasCapability('WITHIN')) {
 							$aCriteriasResult[] = $sName;
-							$bUseCache = false;
-							break;
+							$aCriteriasResult[] = (int) $sRawValue;
+						} else if ('OLDER' === $sName) {
+							$aCriteriasResult[] = 'BEFORE';
+							$aCriteriasResult[] = \gmdate('j-M-Y', \time() - (int) $sRawValue);
+						} else {
+							$iTimeFilter = \max($iTimeFilter, \time() - (int) $sRawValue);
+						}
+						break;
 
-						case 'LARGER':
-						case 'SMALLER':
-							$aCriteriasResult[] = $sName;
-							$aCriteriasResult[] = static::parseFriendlySize($sRawValue);
-							break;
-
-						case 'SINCE':
-							$sValue = static::parseSearchDate($sRawValue);
-							if ($sValue) {
-								$iTimeFilter = \max($iTimeFilter, $sValue);
-							}
-							break;
-						case 'ON':
-						case 'SENTON':
-						case 'SENTSINCE':
-						case 'SENTBEFORE':
-						case 'BEFORE':
-							$sValue = static::parseSearchDate($sRawValue);
-							if ($sValue) {
-								$aCriteriasResult[] = $sName;
-								$aCriteriasResult[] = \gmdate('j-M-Y', $sValue);
-							}
-							break;
-
-						case 'DATE':
-							$iDateStampFrom = $iDateStampTo = 0;
-							$aDate = \explode('/', $sRawValue);
-							if (2 === \count($aDate)) {
-								if (\strlen($aDate[0])) {
-									$iDateStampFrom = static::parseSearchDate($aDate[0]);
-								}
-								if (\strlen($aDate[1])) {
-									$iDateStampTo = static::parseSearchDate($aDate[1]);
-									$iDateStampTo += 60 * 60 * 24;
-								}
-							} else if (\strlen($sRawValue)) {
-								$iDateStampFrom = static::parseSearchDate($sRawValue);
-								$iDateStampTo = $iDateStampFrom + 60 * 60 * 24;
-							}
-
-							if (0 < $iDateStampFrom) {
-								$iTimeFilter = \max($iTimeFilter, $iDateStampFrom);
-							}
-
-							if (0 < $iDateStampTo) {
-								$aCriteriasResult[] = 'BEFORE';
-								$aCriteriasResult[] = \gmdate('j-M-Y', $iDateStampTo);
-							}
-							break;
-
-						// https://www.rfc-editor.org/rfc/rfc5032.html
-						case 'OLDER':
-						case 'YOUNGER':
-							// time interval in seconds
-							$sValue = \intval($sRawValue);
-							if (0 < $sValue && $oImapClient->hasCapability('WITHIN')) {
-								$aCriteriasResult[] = $sName;
-								$aCriteriasResult[] = $sValue;
-							}
-							break;
-
-						// https://github.com/the-djmaze/snappymail/issues/625
-						case 'READ':
-						case 'UNREAD':
-							$aCriteriasResult[] = \str_replace('READ', 'SEEN', $sName);
-							$bUseCache = false;
-							break;
-						case 'OLDER_THAN':
-							$oDate = (new \DateTime())->sub(new \DateInterval("P{$sRawValue}"));
-							if ($oImapClient->hasCapability('WITHIN')) {
-								$aCriteriasResult[] = 'OLDER';
-								$aCriteriasResult[] = \time() - $oDate->getTimestamp();
-							} else {
-								$aCriteriasResult[] = 'BEFORE';
-								$aCriteriasResult[] = $oDate->format('j-M-Y');
-							}
-							break;
-						case 'NEWER_THAN':
-							$oDate = (new \DateTime())->sub(new \DateInterval("P{$sRawValue}"));
-							if ($oImapClient->hasCapability('WITHIN')) {
-								$aCriteriasResult[] = 'YOUNGER';
-								$aCriteriasResult[] = \time() - $oDate->getTimestamp();
-							} else {
-								$iTimeFilter = \max(
-									$iTimeFilter,
-									(new \DateTime())->sub(new \DateInterval("P{$sRawValue}"))->getTimestamp()
-								);
-							}
-							break;
-					}
+					// https://github.com/the-djmaze/snappymail/issues/625
+					case 'READ':
+					case 'UNREAD':
+						$aCriteriasResult[] = \str_replace('READ', 'SEEN', $sName);
+						$bUseCache = false;
+						break;
+					case 'OLDER_THAN':
+						$oDate = (new \DateTime())->sub(new \DateInterval('P' . \strtoupper($sRawValue)));
+						if ($oImapClient->hasCapability('WITHIN')) {
+							$aCriteriasResult[] = 'OLDER';
+							$aCriteriasResult[] = \time() - $oDate->getTimestamp();
+						} else {
+							$aCriteriasResult[] = 'BEFORE';
+							$aCriteriasResult[] = $oDate->format('j-M-Y');
+						}
+						break;
+					case 'NEWER_THAN':
+						$oDate = (new \DateTime())->sub(new \DateInterval('P' . \strtoupper($sRawValue)));
+						if ($oImapClient->hasCapability('WITHIN')) {
+							$aCriteriasResult[] = 'YOUNGER';
+							$aCriteriasResult[] = \time() - $oDate->getTimestamp();
+						} else {
+							$iTimeFilter = \max(
+								$iTimeFilter,
+								(new \DateTime())->sub(new \DateInterval('P' . \strtoupper($sRawValue)))->getTimestamp()
+							);
+						}
+						break;
 				}
 			}
 		}
@@ -392,172 +385,168 @@ class SearchCriterias
 			: '{'.\strlen($sSearch).'}'."\r\n{$sSearch}";
 	}
 
+	/**
+	 * Timestamp of 2026-01-31, 2026/01/31 or 31.01.2026, else 0
+	 */
 	private static function parseSearchDate(string $sDate) : int
 	{
-		if (\strlen($sDate)) {
-			$oDateTime = \DateTime::createFromFormat('Y-m-d', $sDate, \MailSo\Base\DateTimeHelper::GetUtcTimeZoneObject());
-			return $oDateTime ? $oDateTime->getTimestamp() : 0;
+		$sDate = \trim($sDate);
+		if (\preg_match('#^(\d{4})([-/.])(\d{1,2})\2(\d{1,2})$#D', $sDate, $aMatch)) {
+			[, $iYear, , $iMonth, $iDay] = $aMatch;
+		} else if (\preg_match('#^(\d{1,2})([-.])(\d{1,2})\2(\d{4})$#D', $sDate, $aMatch)) {
+			[, $iDay, , $iMonth, $iYear] = $aMatch;
+		} else {
+			return 0;
 		}
-		return 0;
-	}
-
-	private static function parseFriendlySize(string $sSize) : int
-	{
-		$sSize = \preg_replace('/[^0-9KM]/', '', \strtoupper($sSize));
-		$iResult = \intval($sSize);
-		switch (\substr($sSize, -1)) {
-			case 'M':
-				$iResult *= 1024;
-			case 'K':
-				$iResult *= 1024;
-		}
-		return $iResult;
+		return \checkdate((int) $iMonth, (int) $iDay, (int) $iYear)
+			? \gmmktime(0, 0, 0, (int) $iMonth, (int) $iDay, (int) $iYear)
+			: 0;
 	}
 
 	/**
-	 * SnappyMail search like: 'from=foo&to=test&is[]=unseen&is[]=flagged'
+	 * Bytes of 500, 20K, 1.5M or 1 GB, else -1
+	 */
+	private static function parseFriendlySize(string $sSize) : int
+	{
+		return \preg_match('/^(\d{1,12}(?:[.,]\d+)?)\s*([KMG]?)B?$/Di', \trim($sSize), $aMatch)
+			? (int) \min(2 ** 53, \round(\strtr($aMatch[1], ',', '.') * 1024 ** \strpos(' KMG', \strtoupper($aMatch[2]) ?: ' ')))
+			: -1;
+	}
+
+	/**
+	 * One condition as [name, value], or null when it is not known or the value makes no sense
+	 */
+	private static function condition(string $sName, string $sValue) : ?array
+	{
+		$sName = \strtoupper($sName);
+		$sName = [
+			'MAIL' => 'EMAIL',
+			'TEXT' => 'BODY',
+			'SIZE' => 'LARGER',
+			'BIGGER' => 'LARGER',
+			'MINSIZE' => 'LARGER',
+			'MAXSIZE' => 'SMALLER'
+		][$sName] ?? $sName;
+		$sValue = \trim($sValue);
+		switch ($sName) {
+			case 'BODY':
+			case 'EMAIL':
+			case 'FROM':
+			case 'TO':
+			case 'SUBJECT':
+			case 'KEYWORD':
+			case 'HEADER':
+				$bValid = \strlen($sValue);
+				break;
+			case 'IN':
+				$sValue = \strtolower($sValue);
+				$bValid = \in_array($sValue, ['all', 'subtree', 'subtree-one', 'mailboxes'], true);
+				break;
+			case 'SMALLER':
+			case 'LARGER':
+				$bValid = 0 <= static::parseFriendlySize($sValue);
+				break;
+			case 'SINCE':
+			case 'ON':
+			case 'SENTON':
+			case 'SENTSINCE':
+			case 'SENTBEFORE':
+			case 'BEFORE':
+				$bValid = static::parseSearchDate($sValue);
+				break;
+			case 'DATE':
+				// One day or from/to
+				$aDate = \explode('/', $sValue);
+				$bValid = static::parseSearchDate($sValue) || (2 === \count($aDate) && \strlen($sValue) > 1
+					&& (!\strlen($aDate[0]) || static::parseSearchDate($aDate[0]))
+					&& (!\strlen($aDate[1]) || static::parseSearchDate($aDate[1])));
+				break;
+			case 'OLDER':
+			case 'YOUNGER':
+				$bValid = \ctype_digit($sValue) && 0 < (int) $sValue;
+				break;
+			case 'OLDER_THAN':
+			case 'NEWER_THAN':
+				$bValid = \preg_match('/^(?=\d)(\d{1,5}Y)?(\d{1,5}M)?(\d{1,5}W)?(\d{1,5}D)?$/Di', $sValue);
+				break;
+			case 'ATTACHMENT':
+			case 'FLAGGED':
+			case 'UNFLAGGED':
+			case 'SEEN':
+			case 'UNSEEN':
+			case 'READ':
+			case 'UNREAD':
+			case 'ANSWERED':
+			case 'UNANSWERED':
+			case 'DELETED':
+			case 'UNDELETED':
+				$bValid = true;
+				break;
+			default:
+				$bValid = false;
+		}
+		return $bValid ? [$sName, $sValue] : null;
+	}
+
+	/**
+	 * SnappyMail search like: 'from=foo&to=test&unseen&flagged'
+	 * Empty when the search is a text, like 'AT&T' or a single word
 	 */
 	private static function parseQueryString(string $sSearch) : array
 	{
-		$aResult = array();
-		$aParams = array();
-		\parse_str($sSearch, $aParams);
-		foreach ($aParams as $sName => $mValue) {
-			if (\is_array($mValue)) {
-				$mValue = \implode(',', $mValue);
+		if ('unseen' !== \strtolower($sSearch) && !\strpbrk($sSearch, '&=')) {
+			return [];
+		}
+		$aResult = [];
+		foreach (\explode('&', $sSearch) as $sParam) {
+			[$sName, $sValue] = \array_map('urldecode', \explode('=', $sParam, 2)) + ['', ''];
+			if ('' === $sParam || ('' === \trim($sValue) && \str_contains($sParam, '='))) {
+				continue;
 			}
-			$sName = \strtoupper($sName);
-			if ('MAIL' === $sName) {
-				$sName = 'EMAIL';
-			} else if ('TEXT' === $sName) {
-				$sName = 'BODY';
-			} else if ('SIZE' === $sName || 'BIGGER' === $sName || 'MINSIZE' === $sName) {
-				$sName = 'LARGER';
-			} else if ('MAXSIZE' === $sName) {
-				$sName = 'SMALLER';
+			if ('DATE' === \strtoupper($sName) && !\str_contains($sValue, '/')) {
+				$sValue .= '/';
 			}
-			switch ($sName) {
-				case 'DATE':
-					$mValue = \rtrim($mValue,'/') . '/';
-				case 'BODY':
-				case 'EMAIL':
-				case 'FROM':
-				case 'TO':
-				case 'SUBJECT':
-				case 'KEYWORD':
-				case 'IN':
-				case 'SMALLER':
-				case 'LARGER':
-				case 'SINCE':
-				case 'ON':
-				case 'SENTON':
-				case 'SENTSINCE':
-				case 'SENTBEFORE':
-				case 'BEFORE':
-				case 'OLDER':
-				case 'YOUNGER':
-				case 'HEADER':
-					if (\strlen($mValue)) {
-						$aResult[$sName] = $mValue;
-					}
-					break;
-
-				case 'ATTACHMENT':
-				case 'FLAGGED':
-				case 'UNFLAGGED':
-				case 'SEEN':
-				case 'UNSEEN':
-				case 'ANSWERED':
-				case 'UNANSWERED':
-				case 'DELETED':
-				case 'UNDELETED':
-					$aResult[$sName] = true;
-					break;
+			$aCondition = static::condition($sName, $sValue);
+			if (!$aCondition) {
+				return [];
 			}
+			$aResult[] = $aCondition;
 		}
 		return $aResult;
 	}
 
 	/**
 	 * RainLoop search like: 'from:"foo" to:"test" is:unseen,flagged'
+	 * All that is no condition is a text to search for
 	 */
 	private static function parseSearchString(string $sSearch) : array
 	{
-		$aResult = array();
-
-		$aCache = array();
-
-		$sSearch = \MailSo\Base\Utils::StripSpaces($sSearch);
-		$sSearch = \trim(\preg_replace('/('.static::RegEx.'):\\s+/i', '\\1:', $sSearch));
-
-		$mMatch = array();
-		if (\preg_match_all('/".*?(?<!\\\)"/', $sSearch, $mMatch)) {
-			foreach ($mMatch[0] as $sItem) {
-				do {
-					$sKey = \MailSo\Base\Utils::Sha1Rand();
-				}
-				while (isset($aCache[$sKey]));
-
-				$aCache[$sKey] = \stripcslashes($sItem);
-				$sSearch = \str_replace($sItem, $sKey, $sSearch);
+		$sQuoted = '"(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\'';
+		\preg_match_all('/(?:('.static::RegEx.'):\s*)?('.$sQuoted.'|\S+)/i', $sSearch, $aMatches, PREG_SET_ORDER);
+		$aResult = [];
+		$aText = [];
+		foreach ($aMatches as [$sToken, $sName, $sValue]) {
+			$aConditions = [null];
+			if (\preg_match('/^(?:'.$sQuoted.')$/Ds', $sValue)) {
+				$sValue = \preg_replace('/\\\\(.)/s', '$1', \substr($sValue, 1, -1));
+			}
+			$sName = \strtoupper($sName);
+			if ('HAS' === $sName) {
+				$aConditions = [\preg_match('/^(files?|attachments?)$/Di', $sValue) ? ['ATTACHMENT', ''] : null];
+			} else if ('IS' === $sName) {
+				$aConditions = \array_map(fn($sFlag) => static::condition(\trim($sFlag), ''), \explode(',', $sValue));
+			} else if ($sName) {
+				$aConditions = [static::condition($sName, $sValue)];
+			}
+			if (\in_array(null, $aConditions, true)) {
+				$aText[] = $sName ? $sToken : $sValue;
+			} else {
+				$aText && $aResult[] = ['PLAIN', \implode(' ', $aText)];
+				$aText = [];
+				\array_push($aResult, ...$aConditions);
 			}
 		}
-
-		if (\preg_match_all('/\'.*?(?<!\\\)\'/', $sSearch, $mMatch)) {
-			foreach ($mMatch[0] as $sItem) {
-				do {
-					$sKey = \MailSo\Base\Utils::Sha1Rand();
-				}
-				while (isset($aCache[$sKey]));
-
-				$aCache[$sKey] = \stripcslashes($sItem);
-				$sSearch = \str_replace($sItem, $sKey, $sSearch);
-			}
-		}
-
-		if (\preg_match_all('/('.static::RegEx.'):([^\\s]*)/i', $sSearch, $mMatch)) {
-			if (\is_array($mMatch[0])) {
-				foreach ($mMatch[0] as $sToken) {
-					$sSearch = \str_replace($sToken, '', $sSearch);
-				}
-
-				$sSearch = \MailSo\Base\Utils::StripSpaces($sSearch);
-			}
-
-			foreach ($mMatch[1] as $iIndex => $sName) {
-				if (isset($mMatch[2][$iIndex]) && \strlen($mMatch[2][$iIndex])) {
-					$sName = \strtoupper($sName);
-					if ('MAIL' === $sName) {
-						$sName = 'EMAIL';
-					} else if ('TEXT' === $sName) {
-						$sName = 'BODY';
-					} else if ('SIZE' === $sName || 'BIGGER' === $sName || 'MINSIZE' === $sName) {
-						$sName = 'LARGER';
-					} else if ('MAXSIZE' === $sName) {
-						$sName = 'SMALLER';
-					}
-
-					if ('HAS' === $sName && \preg_match('/files?|attachments?/', $mMatch[2][$iIndex])) {
-						$aResult['ATTACHMENT'] = true;
-					} else if ('IS' === $sName) {
-						foreach (\explode(',', \strtoupper($mMatch[2][$iIndex])) as $sName) {
-							$aResult[\trim($sName)] = true;
-						}
-					} else if ('DATE' === $sName) {
-						$aResult[$sName] = \str_replace('.', '-', $mMatch[2][$iIndex]);
-					} else {
-						$aResult[$sName] = $mMatch[2][$iIndex];
-					}
-				}
-			}
-		}
-
-		foreach ($aResult as $sName => $sValue) {
-			if (isset($aCache[$sValue])) {
-				$aResult[$sName] = \trim($aCache[$sValue], '"\' ');
-			}
-		}
-
+		$aText && $aResult[] = ['PLAIN', \implode(' ', $aText)];
 		return $aResult;
 	}
 }

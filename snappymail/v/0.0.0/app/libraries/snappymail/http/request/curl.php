@@ -11,7 +11,8 @@ class CURL extends \SnappyMail\HTTP\Request
 		$header_block = array(),
 		$header_bytes = 0,
 		$headers_complete = false,
-		$response_body = '';
+		$response_body = '',
+		$connection = null;
 
 	public function supportsSSL() : bool
 	{
@@ -24,7 +25,10 @@ class CURL extends \SnappyMail\HTTP\Request
 
 	protected function __doRequest(string &$method, string &$request_url, &$body, array $extra_headers) : Response
 	{
-		$c = \curl_init();
+		// A pinned destination needs a new connection
+		$keep = $this->keep_connection && !$this->public_destination_required;
+		$c = $keep && $this->connection ? $this->connection : \curl_init();
+		$this->connection = null;
 		if (false === $c) {
 			throw new \RuntimeException("Could not initialize CURL for URL '{$request_url}'");
 		}
@@ -49,6 +53,10 @@ class CURL extends \SnappyMail\HTTP\Request
 			}
 			if ($this->ca_bundle) {
 				\curl_setopt($c, CURLOPT_CAINFO, $this->ca_bundle);
+			}
+			if ($keep && !\in_array($method, ['GET', 'HEAD', 'PROPFIND'])) {
+				// On a used connection curl repeats a request that got no answer, never do that with a change
+				\curl_setopt($c, CURLOPT_FRESH_CONNECT, true);
 			}
 			if ($extra_headers) {
 				\curl_setopt($c, CURLOPT_HTTPHEADER, $extra_headers);
@@ -114,6 +122,11 @@ class CURL extends \SnappyMail\HTTP\Request
 			}
 			return new Response($request_url, $code, $this->response_headers, $this->response_body, $this->response_limit);
 		} finally {
+			if ($keep) {
+				// Forgets the options, not the connection
+				\curl_reset($c);
+				$this->connection = $c;
+			}
 			unset($c);
 			$this->response_headers = array();
 			$this->header_block = array();

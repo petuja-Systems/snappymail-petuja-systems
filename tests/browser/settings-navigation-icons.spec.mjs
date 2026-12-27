@@ -1,5 +1,6 @@
 import { test as playwrightTest } from '@playwright/test';
 import { expect, test as authenticatedTest } from './authenticated-ui-fixture.mjs';
+import { iconSource } from './icon-source.mjs';
 import { fixtureStaticBase, fixtureStaticFile, indexFixture } from './login-fixture.mjs';
 
 const adminOrigin = 'http://127.0.0.1:8793';
@@ -48,7 +49,7 @@ async function checkNavigation(page, nav, entries) {
 				background: style.backgroundColor
 			};
 		});
-		expect(pseudo.mask).toContain(icon + '.svg');
+		expect(pseudo.mask).toContain(iconSource(icon));
 		expect(pseudo.width).toBe(pseudo.height);
 		expect(pseudo.marginInlineEnd).not.toBe('0px');
 		expect(pseudo.background).toBe(pseudo.color);

@@ -298,7 +298,7 @@ class Message implements \JsonSerializable
 				foreach ($oMessage->oFrom as $oEmail) {
 					$sEmail = $oEmail->GetEmail();
 					foreach ($aAuth['dkim'] as $aDkimData) {
-						if (\strpos($sEmail, $aDkimData[1])) {
+						if ($aDkimData[1] && \preg_match('/[@.]' . \preg_quote($aDkimData[1], '/') . '$/Di', $sEmail)) {
 							$oEmail->SetDkimStatus($aDkimData[0]);
 						}
 					}
@@ -327,7 +327,9 @@ class Message implements \JsonSerializable
 			foreach ($gEncryptedParts as $oPart) {
 				if ($oPart->isPgpEncrypted()) {
 					$oMessage->pgpEncrypted = [
-						'partId' => $oPart->SubParts()[1]->PartID()
+						'partId' => $oPart->SubParts()[1]->PartID(),
+						// Everything outside of this part is neither encrypted nor signed
+						'partial' => $oPart !== $oBodyStructure
 					];
 				}
 			}
@@ -336,12 +338,14 @@ class Message implements \JsonSerializable
 			foreach ($gEncryptedParts as $oPart) {
 				if ($oPart->isSMimeEncrypted()) {
 					$oMessage->smimeEncrypted = [
-						'partId' => $oPart->PartID()
+						'partId' => $oPart->PartID(),
+						'partial' => $oPart !== $oBodyStructure
 					];
 				} else if ($oPart->isSMimeSigned()) {
 					$oMessage->smimeSigned = [
 						'partId' => $oPart->PartID(),
 						'micAlg' => $oHeaders ? (string) $oHeaders->ParameterValue(MimeHeader::CONTENT_TYPE, 'micalg') : '',
+						'partial' => $oPart !== $oBodyStructure,
 						'detached' => false
 					];
 				}
@@ -355,12 +359,14 @@ class Message implements \JsonSerializable
 						// /?/Raw/&q[]=/0/View/&q[]=/...
 						'partId' => $oPart->SubParts()[0]->PartID(),
 						'sigPartId' => $oPart->SubParts()[1]->PartID(),
+						'partial' => $oPart !== $oBodyStructure,
 						'micAlg' => $oHeaders ? (string) $oHeaders->ParameterValue(MimeHeader::CONTENT_TYPE, 'micalg') : ''
 					];
 				} else if ($oPart->isSMimeSigned()) {
 					$oMessage->smimeSigned = [
 						'partId' => $oPart->PartID(),
 						'sigPartId' => $oPart->SubParts()[1]->PartID(),
+						'partial' => $oPart !== $oBodyStructure,
 						'micAlg' => $oHeaders ? (string) $oHeaders->ParameterValue(MimeHeader::CONTENT_TYPE, 'micalg') : '',
 						'detached' => true
 					];
@@ -390,8 +396,14 @@ class Message implements \JsonSerializable
 
 				$aHtmlParts = array();
 				$aPlainParts = array();
+				$aPlainOnlyIDs = $oBodyStructure->PlainOnlyPartIDs();
+				$bHasHtml = false;
 
 				foreach ($aTextParts as $oPart) {
+					if ('text/x-amp-html' === $oPart->ContentType() && 1 < \count($aTextParts)) {
+						// The same content for the few clients that know AMP
+						continue;
+					}
 					$sText = $oFetchResponse->GetFetchValue(FetchType::BODY.'['.$oPart->PartID().']');
 					if (null === $sText) {
 						// TextPartIsTrimmed ?
@@ -428,17 +440,26 @@ class Message implements \JsonSerializable
 
 						if ('text/html' === $oPart->ContentType()) {
 							$aHtmlParts[] = $sText;
+							$bHasHtml = true;
 						} else {
-							if ($oPart->IsFlowedFormat()) {
-								$sText = Utils::DecodeFlowedFormat($sText);
+							// A signature covers the lines as they are
+							if ($oPart->IsFlowedFormat() && !\str_contains($sText, '-----BEGIN PGP')) {
+								$sText = Utils::DecodeFlowedFormat($sText, $oPart->IsDelSp());
 							}
 
 							$aPlainParts[] = $sText;
+
+							if (\in_array($oPart->PartID(), $aPlainOnlyIDs, true) && '' !== \trim($sText)) {
+								// Text before or after the HTML part, the HTML view must show it too
+								$aHtmlParts[] = '<div>' . \nl2br(\str_replace('  ', '&nbsp; ',
+									\htmlspecialchars(\trim($sText, "\r\n"), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+								)) . '</div>';
+							}
 						}
 					}
 				}
 
-				$oMessage->sHtml = \implode('<br>', $aHtmlParts);
+				$oMessage->sHtml = $bHasHtml ? \implode('<br>', $aHtmlParts) : '';
 				$oMessage->sPlain = \trim(\implode("\n", $aPlainParts));
 
 				unset($aHtmlParts, $aPlainParts);
@@ -454,10 +475,6 @@ class Message implements \JsonSerializable
 					);
 				}
 			}
-		}
-
-		if (\str_starts_with($oMessage->sSubject, '[Preview]')) {
-			$oMessage->sSubject = \mb_substr($oMessage->sSubject, 10);
 		}
 
 		return $oMessage;

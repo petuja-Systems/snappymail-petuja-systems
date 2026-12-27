@@ -14,7 +14,8 @@ function method(source, start, end) {
 
 export const signatureMethod = method(compose, '\tsetSignature(identity, msgComposeType) {', '\n\t/**');
 const popupMethod = method(message, '\tpopupMessage(print) {', '\n\tprintMessage()');
-export const showImagesMethod = method(message, '\tshowExternalImages(regex) {', '\n\t/**');
+export const showImagesMethod = method(message, '\tshowExternalImages(whitelist) {', '\n\t/**');
+export const imageRulesSource = 'const ' + method(message, '\tisInDomain = (', ',\n\n\tPreviewHTML = `') + ';';
 
 const helper = compose.match(/emailArrayToStringLineHelper = ([\s\S]+?),\n\n\treloadDraftFolder/);
 if (!helper) throw new Error('Expected sender formatter was not found');

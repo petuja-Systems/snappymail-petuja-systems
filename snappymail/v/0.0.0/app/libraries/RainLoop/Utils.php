@@ -182,7 +182,7 @@ class Utils
 		if (!\is_dir($dir) && !\mkdir($dir, 0700, true)) {
 			throw new \RuntimeException('Failed to create directory "'.$dir.'"');
 		}
-		if (false === \file_put_contents($filename, $data)) {
+		if (!\MailSo\Base\Utils::writeFile($filename, $data)) {
 			throw new \RuntimeException('Failed to save file "'.$filename.'"');
 		}
 		\clearstatcache();

@@ -316,7 +316,7 @@ test('authenticator caret centers in its slot and recovery switch matches the mo
 	expect(state.caretCenterOffset).toBeLessThanOrEqual(1);
 	expect(state.containerBorderWidth).toBe('0px');
 	expect(state.slotBorderWidth).toBe('1px');
-	expect(state.switchCopy).toBe('Stattdessen Recovery-Code verwenden');
+	expect(state.switchCopy).toBe('Stattdessen Wiederherstellungscode verwenden');
 	expect(state.switchFollowsSubmit).toBe(true);
 	expect(state.switchBelowSubmit).toBe(true);
 	expect(state.switchCenterOffset).toBeLessThanOrEqual(1);
@@ -377,7 +377,7 @@ test('complete factor window matches both mockup states at desktop and mobile', 
 			await expect(page.locator('#login-factor-code')).toHaveValue('');
 		}
 		await login.settle();
-		const expectedTitle = state.mode === 'recovery' ? 'Recovery-Code verwenden' : 'Zwei-Schritt-Verifizierung';
+		const expectedTitle = state.mode === 'recovery' ? 'Wiederherstellungscode verwenden' : 'Zwei-Faktor-Authentifizierung';
 		const hiddenTitle = state.mode === 'recovery' ? '#login-factor-title' : '#login-factor-recovery-title';
 		const activeTitle = state.mode === 'recovery' ? '#login-factor-recovery-title' : '#login-factor-title';
 		await expect(page.getByRole('heading', {name: expectedTitle, exact: true})).toBeVisible();
@@ -388,11 +388,11 @@ test('complete factor window matches both mockup states at desktop and mobile', 
 		const hiddenInstruction = page.locator('#login-factor-instruction span:not(:visible)');
 		await expect(activeInstruction).toHaveText(
 			state.mode === 'recovery'
-				? 'Geben Sie einen Ihrer Recovery-Codes ein, um sich anzumelden. Jeder Code kann nur einmal verwendet werden.'
+				? 'Geben Sie einen Ihrer Wiederherstellungscodes ein, um sich anzumelden. Jeder Code kann nur einmal verwendet werden.'
 				: 'Geben Sie den 6-stelligen Code aus Ihrer Authenticator-App ein.');
 		await expect(hiddenInstruction).toBeHidden();
 		if ('recovery' === state.mode) {
-			await expect(page.locator('#login-recovery-code')).toHaveAttribute('placeholder', 'Recovery-Code');
+			await expect(page.locator('#login-recovery-code')).toHaveAttribute('placeholder', 'Wiederherstellungscode');
 			await expect(page.locator('.login-factor-mode-switch span:visible'))
 				.toHaveText('Stattdessen Authenticator-Code verwenden');
 			await expect(page.locator('.login-factor-mode-switch span:not(:visible)')).toBeHidden();
@@ -700,6 +700,9 @@ for (const step of ['primary', 'factor']) {
 		await login.open({ step });
 		await login.fail(step);
 		await expect(login.page.locator('#V-Login > .alert p')).toContainText('Authentication failed.');
+		if ('factor' === step) {
+			await expect(login.page.locator('#V-Login > .alert')).toContainText('If you have just used it, wait for the next one.');
+		}
 		contained(await geometry(login, 'real-response'));
 		await login.page.locator('#V-Login').evaluate(element => { element.scrollTop = 0; });
 		const screenshot = testInfo.outputPath('login-error.png');

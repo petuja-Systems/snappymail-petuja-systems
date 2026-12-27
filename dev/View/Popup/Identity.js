@@ -121,6 +121,8 @@ export class IdentityPopupView extends AbstractViewPopup {
 		this.submitError('');
 		if (identity) {
 			this.edit(true);
+			// The list must not show or use what is not saved
+			identity = identity.clone();
 		} else {
 			this.edit(false);
 			identity = new IdentityModel;

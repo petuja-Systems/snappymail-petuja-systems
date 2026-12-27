@@ -10,6 +10,10 @@ const
 
 	// A quote or bracket must not end a name or address, what follows would become another recipient
 	brackets = email => '<' + email.replace(/[<>]/g, '') + '>',
+	// What the server accepts as recipient, see SmtpClient::validPath()
+	// eslint-disable-next-line max-len, no-control-regex
+	path = /^(?:"(?:[^"\\\x00-\x1f\x7f]|\\[\x20-\x7e])*"|[^\x00-\x20\x7f"(),:;<>@[\\\]]+)@(?:[^\x00-\x20\x7f"(),:;<>@[\\\]]+|\[[^\x00-\x20\x7f[\\\]]+\])$/,
+
 	mailbox = (name, email) => '"' + name.replace(/["\\]/g, '\\$&') + '" ' + brackets(email);
 
 export class EmailModel extends AbstractModel {
@@ -42,6 +46,13 @@ export class EmailModel extends AbstractModel {
 	 */
 	valid() {
 		return this.name || this.email;
+	}
+
+	/**
+	 * @returns {boolean}
+	 */
+	canReceive() {
+		return path.test(this.email) || 'postmaster' === this.email.toLowerCase();
 	}
 
 	/**

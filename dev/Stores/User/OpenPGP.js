@@ -6,6 +6,7 @@ import ko from 'ko';
 
 import { arrayLength } from 'Common/Utils';
 import { encodeHtml } from 'Common/HtmlEncoding';
+import { bytesToString, stringToBytes } from 'Mime/Encoding';
 
 import Remote from 'Remote/User/Fetch';
 
@@ -44,6 +45,22 @@ const
 		}
 	},
 
+	/**
+	 * OpenPGP.js returns every signature, also a bad one or one of another key.
+	 * Only its promise "verified" tells: it rejects when the signature is not valid.
+	 */
+	checkSignatures = async (signatures, keys, sender) => {
+		let error;
+		for (const signature of signatures) try {
+			await signature.verified;
+			const key = keys.find(({ key }) => key.getKeys(signature.keyID).length);
+			return { success: true, error: '', signer: key?.name(sender) };
+		} catch (e) {
+			error = e.message;
+		}
+		return { success: false, error };
+	},
+
 	collator = baseCollator(),
 	sort = keys => keys.sort(
 //		(a, b) => collator.compare(a.emails[0], b.emails[0]) || collator.compare(a.fingerprint, b.fingerprint)
@@ -59,7 +76,11 @@ const
 	 */
 	publicKeysItem = 'openpgp-public-keys',
 	privateKeysItem = 'openpgp-private-keys',
+	// Fingerprints of keys the user deleted, because the server still has a copy
+	deletedKeysItem = 'openpgp-deleted-keys',
 	storage = window.localStorage,
+	deletedKeys = () => new Set(JSON.parse(storage.getItem(deletedKeysItem)) || []),
+	storeDeletedKeys = keys => storage.setItem(deletedKeysItem, JSON.stringify([...keys])),
 	loadOpenPgpKeys = async itemname => {
 		let keys = [], key,
 			armoredKeys = JSON.parse(storage.getItem(itemname)),
@@ -86,6 +107,7 @@ class OpenPgpKeyModel {
 		this.key = key;
 		this.id = key.getKeyID().toHex().toUpperCase();
 		this.fingerprint = key.getFingerprint();
+		this.type = key.isPrivate() ? 'private ' : 'public ';
 		this.can_encrypt = !!key.getEncryptionKey();
 		this.can_sign = !!key.getSigningKey();
 		this.emails = key.users.map(user => IDN.toASCII(user.userID.email)).filter(email => email);
@@ -108,12 +130,23 @@ class OpenPgpKeyModel {
 		return this.emails.includes(IDN.toASCII(email));
 	}
 
+	/**
+	 * To show who signed, with the user id of the given address when there is one
+	 */
+	name(email) {
+		const ids = this.key.users.map(user => user.userID).filter(id => id);
+		email = IDN.toASCII(email);
+		return ((ids.find(id => id.email && email == IDN.toASCII(id.email)) || ids[0])?.userID || '')
+			+ ' (' + this.id + ')';
+	}
+
 	view() {
 		showScreenPopup(OpenPgpKeyPopupView, [this]);
 	}
 
 	remove() {
 		if (this.askDelete()) {
+			storeDeletedKeys(deletedKeys().add(this.type + this.fingerprint));
 			if (this.key.isPrivate()) {
 				OpenPGPUserStore.privateKeys.remove(this);
 				storeOpenPgpKeys(OpenPGPUserStore.privateKeys, privateKeysItem);
@@ -150,15 +183,18 @@ export const OpenPGPUserStore = new class {
 					console.log('openpgp.js private keys loaded');
 				})
 				.finally(() => {
-					/*SettingsGet('loadBackupKeys') && */this.loadBackupKeys();
+					/*SettingsGet('loadBackupKeys') && */this.loadBackupKeys(true);
 				});
 			});
 		}
 	}
 
-	loadBackupKeys() {
+	/**
+	 * @param {boolean} skipDeleted The user did not ask for it, so do not bring back deleted keys
+	 */
+	loadBackupKeys(skipDeleted) {
 		Remote.request('GetPGPKeys',
-			(iError, oData) => !iError && oData.Result && this.importKeys(oData.Result)
+			(iError, oData) => !iError && oData.Result && this.importKeys(oData.Result, skipDeleted)
 		);
 	}
 
@@ -170,29 +206,45 @@ export const OpenPGPUserStore = new class {
 	}
 
 	importKey(armoredKey) {
-		this.importKeys([armoredKey]);
+		return this.importKeys([armoredKey]);
 	}
 
-	async importKeys(keys) {
+	/**
+	 * @returns {Promise<string>} the last error, empty when all keys are stored
+	 */
+	async importKeys(keys, skipDeleted) {
+		let error = '';
 		if (loaded()) {
+			const deleted = deletedKeys();
 			const privateKeys = this.privateKeys(),
 				publicKeys = this.publicKeys();
 			for (const armoredKey of keys) try {
 				let key = await openpgp.readKey({armoredKey:armoredKey});
 				if (!key.err) {
 					key = new OpenPgpKeyModel(armoredKey, key);
+					if (skipDeleted && deleted.has(key.type + key.fingerprint)) {
+						continue;
+					}
+					deleted.delete(key.type + key.fingerprint);
 					const keys = key.key.isPrivate() ? privateKeys : publicKeys;
 					keys.find(entry => entry.fingerprint == key.fingerprint)
 					|| keys.push(key);
 				}
 			} catch (e) {
-				console.error(e, armoredKey);
+				error = e.message;
+				console.error(e);
 			}
 			this.privateKeys(sort(privateKeys));
 			this.publicKeys(sort(publicKeys));
-			storeOpenPgpKeys(privateKeys, privateKeysItem);
-			storeOpenPgpKeys(publicKeys, publicKeysItem);
+			try {
+				storeOpenPgpKeys(privateKeys, privateKeysItem);
+				storeOpenPgpKeys(publicKeys, publicKeysItem);
+				storeDeletedKeys(deleted);
+			} catch (e) {
+				error = e.message;
+			}
 		}
+		return error;
 	}
 
 	/**
@@ -200,16 +252,15 @@ export const OpenPGPUserStore = new class {
 		keyPair.publicKey
 		keyPair.revocationCertificate
 	 */
-	storeKeyPair(keyPair) {
-		if (loaded()) {
-			openpgp.readKey({armoredKey:keyPair.publicKey}).then(key => {
-				this.publicKeys.push(new OpenPgpKeyModel(keyPair.publicKey, key));
-				storeOpenPgpKeys(this.publicKeys, publicKeysItem);
-			});
-			openpgp.readKey({armoredKey:keyPair.privateKey}).then(key => {
-				this.privateKeys.push(new OpenPgpKeyModel(keyPair.privateKey, key));
-				storeOpenPgpKeys(this.privateKeys, privateKeysItem);
-			});
+	async storeKeyPair({ publicKey, privateKey }) {
+		// The private key first, as a public key without it is of no use
+		for (const [armor, keys, item] of [
+			[privateKey, this.privateKeys, privateKeysItem],
+			[publicKey, this.publicKeys, publicKeysItem]
+		]) {
+			const key = new OpenPgpKeyModel(armor, await openpgp.readKey({ armoredKey: armor }));
+			storeOpenPgpKeys([...keys(), key], item);
+			keys.push(key);
 		}
 	}
 
@@ -249,14 +300,21 @@ export const OpenPGPUserStore = new class {
 		if (privateKey) try {
 			const decryptedKey = await decryptKey(privateKey, 'DECRYPT');
 			if (decryptedKey) {
-				const publicKey = findOpenPGPKey(this.publicKeys, sender/*, sign*/);
-				return await openpgp.decrypt({
+				const publicKeys = this.publicKeys.filter(key => key.for(sender));
+				const result = await openpgp.decrypt({
 					message,
-					verificationKeys: publicKey?.key,
+					// Text has its own charset, so it must stay as it is
+					format: 'binary',
+					verificationKeys: publicKeys.map(({ key }) => key),
 //					expectSigned: true,
 //					signature: '', // Detached signature
 					decryptionKeys: decryptedKey
 				});
+				if (result.signatures.length) {
+					result.signed = await checkSignatures(result.signatures, publicKeys, sender);
+				}
+				result.data = bytesToString(result.data);
+				return result;
 			}
 		} catch (err) {
 			alert(err);
@@ -268,9 +326,11 @@ export const OpenPGPUserStore = new class {
 	 * https://docs.openpgpjs.org/#sign-and-verify-cleartext-messages
 	 */
 	async verify(message) {
-		const data = message.pgpSigned(), // { partId: "1", sigPartId: "2", micAlg: "pgp-sha256" }
-			publicKey = this.publicKeys().find(key => key.for(message.from[0].email));
-		if (data && publicKey) {
+		const signed = message.pgpSigned(), // { partId: "1", sigPartId: "2", micAlg: "pgp-sha256" }
+			data = { ...signed },
+			sender = message.from[0].email,
+			publicKeys = this.publicKeys.filter(key => key.for(sender));
+		if (signed && publicKeys.length) {
 			data.folder = message.folder;
 			data.uid = message.uid;
 			data.tryGnuPG = 0;
@@ -278,8 +338,8 @@ export const OpenPGPUserStore = new class {
 			if (data.sigPartId) {
 				response = await Remote.post('PgpVerifyMessage', null, data);
 			} else if (data.bodyPart) {
-				// MimePart
-				response = { Result: { text: data.bodyPart.raw, signature: data.sigPart.body } };
+				// MimePart, signed with CRLF line endings (RFC 3156 section 5)
+				response = { Result: { text: data.bodyPart.raw.replace(/\r?\n/g, '\r\n'), signature: data.sigPart.body } };
 			} else {
 				response = { Result: { text: message.plain(), signature: null } };
 			}
@@ -288,19 +348,18 @@ export const OpenPGPUserStore = new class {
 					? await openpgp.readSignature({ armoredSignature: response.Result.signature })
 					: null;
 				const signedMessage = signature
-					? await openpgp.createMessage({ text: response.Result.text })
+					? await openpgp.createMessage(data.bodyPart
+						? { binary: stringToBytes(response.Result.text) }
+						: { text: response.Result.text })
 					: await openpgp.readCleartextMessage({ cleartextMessage: response.Result.text });
 //				(signature||signedMessage).getSigningKeyIDs();
-				let result = await openpgp.verify({
+				const result = await openpgp.verify({
 					message: signedMessage,
-					verificationKeys: publicKey.key,
+					verificationKeys: publicKeys.map(({ key }) => key),
 //					expectSigned: true, // !!detachedSignature
 					signature: signature
 				});
-				return {
-					fingerprint: publicKey.fingerprint,
-					success: result && !!result.signatures.length
-				};
+				return checkSignatures(result.signatures, publicKeys, sender);
 			}
 		}
 	}
@@ -321,6 +380,14 @@ export const OpenPGPUserStore = new class {
 			});
 		}
 		throw 'Sign cancelled';
+	}
+
+	/**
+	 * RFC 3156: the name of the hash that the signature really uses
+	 */
+	async micalg(armoredSignature) {
+		const { packets } = await openpgp.readSignature({ armoredSignature });
+		return 'pgp-' + openpgp.enums.read(openpgp.enums.hash, packets[0].hashAlgorithm);
 	}
 
 	/**

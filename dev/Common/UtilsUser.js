@@ -313,7 +313,7 @@ viewMessage = (oMessage, popup) => {
 
 		if (oMessage.isUnseen() && SettingsUserStore.messageReadAuto()) {
 			MessageUserStore.MessageSeenTimer = setTimeout(
-				() => MessagelistUserStore.setAction(oMessage.folder, MessageSetAction.SetSeen, [oMessage]),
+				() => MessagelistUserStore.setAction(oMessage.folder, MessageSetAction.SetSeen, [oMessage], true),
 				SettingsUserStore.messageReadDelay() * 1000 // seconds
 			);
 		}

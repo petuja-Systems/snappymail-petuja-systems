@@ -10,28 +10,29 @@
 	</div>
 
 	<div class="tabs" data-bind="with: identity">
+		<div role="tablist" class="visually-hidden" aria-owns="tab-identity-label tab-identity-signature-label tab-identity-crypto-label tab-identity-advanced-label"></div>
 		<input type="radio" name="identitytabs" id="tab-identity" checked>
-		<label data-i18n="SETTINGS_LABELS/GENERAL" for="tab-identity" role="tab" aria-selected="true" aria-controls="panel1" tabindex="0"></label>
-		<div class="form-horizontal tab-content" role="tabpanel" aria-hidden="false">
+		<label data-i18n="SETTINGS_LABELS/GENERAL" id="tab-identity-label" for="tab-identity" role="tab" aria-selected="true" tabindex="0"></label>
+		<div class="form-horizontal tab-content" role="tabpanel">
 			<div class="control-group">
-				<label data-i18n="GLOBAL/NAME"></label>
-				<input name="Name" type="text" class="input-xlarge"
+				<label for="identity-name" data-i18n="GLOBAL/NAME"></label>
+				<input id="identity-name" name="Name" type="text" class="input-xlarge"
 					autocomplete="off" autocorrect="off" autocapitalize="off"
 					data-bind="value: name, hasfocus: $root.nameFocused">
 			</div>
 			<div class="control-group">
-				<label data-i18n="GLOBAL/EMAIL"></label>
+				<label for="identity-email" data-i18n="GLOBAL/EMAIL"></label>
 				<div>
 					<div class="textEmail" data-bind="text: email, visible: !id()"></div>
-					<input name="Email" type="email" class="input-xlarge" autofocus=""
+					<input id="identity-email" name="Email" type="email" class="input-xlarge" autofocus=""
 						autocomplete="off" autocorrect="off" autocapitalize="off"
 						data-bind="visible: id, value: email, attr: {required: id}">
 				</div>
 			</div>
 			<div class="control-group">
-				<label data-i18n="POPUPS_IDENTITY/LABEL"></label>
+				<label for="identity-label" data-i18n="POPUPS_IDENTITY/LABEL"></label>
 				<div>
-					<input name="Label" type="text" class="input-xlarge" autofocus=""
+					<input id="identity-label" name="Label" type="text" class="input-xlarge" autofocus=""
 						autocomplete="off" autocorrect="off" autocapitalize="off"
 						data-bind="value: label, hasfocus: $root.labelFocused">
 				</div>
@@ -39,8 +40,8 @@
 		</div>
 
 		<input type="radio" name="identitytabs" id="tab-identity-signature">
-		<label data-i18n="POPUPS_IDENTITY/SIGNATURE" for="tab-identity-signature" role="tab" aria-selected="false" aria-controls="panel2" tabindex="0"></label>
-		<div class="form-horizontal tab-content" role="tabpanel" aria-hidden="false">
+		<label data-i18n="POPUPS_IDENTITY/SIGNATURE" id="tab-identity-signature-label" for="tab-identity-signature" role="tab" aria-selected="false" tabindex="0"></label>
+		<div class="form-horizontal tab-content" role="tabpanel">
 			<div class="e-signature-place" data-bind="editor: signature"></div>
 			<div data-bind="component: {
 				name: 'Checkbox',
@@ -53,8 +54,8 @@
 		</div>
 
 		<input type="radio" name="identitytabs" id="tab-identity-crypto">
-		<label data-i18n="CONTACTS/TAB_CRYPTO" for="tab-identity-crypto" role="tab" aria-selected="false" aria-controls="panel3" tabindex="0"></label>
-		<div class="form-horizontal tab-content" role="tabpanel" aria-hidden="false">
+		<label data-i18n="CONTACTS/TAB_CRYPTO" id="tab-identity-crypto-label" for="tab-identity-crypto" role="tab" aria-selected="false" tabindex="0"></label>
+		<div class="form-horizontal tab-content" role="tabpanel">
 			<div class="control-group">
 				<div data-bind="component: {
 					name: 'Checkbox',
@@ -77,8 +78,8 @@
 			</div>
 <!--
 			<div class="control-group">
-				<label data-i18n="CRYPTO/ENCRYPT"></label>
-				<select name="PgpEncrypt" data-bind="value: pgpEncrypt">
+				<label for="identity-pgpencrypt" data-i18n="CRYPTO/ENCRYPT"></label>
+				<select id="identity-pgpencrypt" name="PgpEncrypt" data-bind="value: pgpEncrypt">
 					<option value="Ask" data-i18n="CONTACTS/ASK"></option>
 					<option value="Never" data-i18n="CONTACTS/NEVER"></option>
 					<option value="Always" data-i18n="CONTACTS/ALWAYS"></option>
@@ -89,8 +90,8 @@
 			<details>
 				<summary><strong>S/MIME</strong></summary>
 				<div class="control-group" data-bind="css: {'error': smimeKey() && !smimeKeyValid()}">
-					<label data-i18n="CRYPTO/PRIVATE_KEY"></label>
-					<textarea name="smimeKey" class="input-xxlarge" rows="14" autofocus="" autocomplete="off" data-bind="value: smimeKey"></textarea>
+					<label for="identity-smimekey" data-i18n="CRYPTO/PRIVATE_KEY"></label>
+					<textarea id="identity-smimekey" name="smimeKey" class="input-xxlarge" rows="14" autofocus="" autocomplete="off" data-bind="value: smimeKey"></textarea>
 				</div>
 <!--				<div class="control-group" data-bind="visible:smimeKeyValid() && !smimeKeyEncrypted()"> -->
 				<div class="control-group" data-bind="visible:smimeKeyValid">
@@ -98,8 +99,8 @@
 					<button type="button" data-bind="click: $root.setSMimeKeyPass" data-i18n="CRYPTO/CHANGE_PASS"></button>
 				</div>
 				<div class="control-group" data-bind="css: {'error': smimeCertificate() && !smimeCertificateValid()}">
-					<label data-i18n="SMIME/CERTIFICATE"></label>
-					<textarea name="smimeCertificate" class="input-xxlarge" rows="14" autofocus="" autocomplete="off" data-bind="value: smimeCertificate"></textarea>
+					<label for="identity-smimecertificate" data-i18n="SMIME/CERTIFICATE"></label>
+					<textarea id="identity-smimecertificate" name="smimeCertificate" class="input-xxlarge" rows="14" autofocus="" autocomplete="off" data-bind="value: smimeCertificate"></textarea>
 				</div>
 				<div class="control-group" data-bind="hidden:smimeCertificate">
 					<label></label>
@@ -109,23 +110,23 @@
 		</div>
 
 		<input type="radio" name="identitytabs" id="tab-identity-advanced">
-		<label data-i18n="SETTINGS_FILTERS/ADVANCED" for="tab-identity-advanced" role="tab" aria-selected="false" aria-controls="panel4" tabindex="0"></label>
-		<div class="form-horizontal tab-content" role="tabpanel" aria-hidden="false">
+		<label data-i18n="SETTINGS_FILTERS/ADVANCED" id="tab-identity-advanced-label" for="tab-identity-advanced" role="tab" aria-selected="false" tabindex="0"></label>
+		<div class="form-horizontal tab-content" role="tabpanel">
 			<div class="control-group">
-				<label data-i18n="GLOBAL/REPLY_TO"></label>
-				<input name="ReplyTo" type="email" class="inputReplyTo input-xlarge"
+				<label for="identity-replyto" data-i18n="GLOBAL/REPLY_TO"></label>
+				<input id="identity-replyto" name="ReplyTo" type="email" class="inputReplyTo input-xlarge"
 					autocomplete="off" autocorrect="off" autocapitalize="off"
 					data-bind="value: replyTo">
 			</div>
 			<div class="control-group">
-				<label data-i18n="GLOBAL/BCC"></label>
-				<input name="Bcc" type="email" class="inputBcc input-xlarge"
+				<label for="identity-bcc" data-i18n="GLOBAL/BCC"></label>
+				<input id="identity-bcc" name="Bcc" type="email" class="inputBcc input-xlarge"
 					autocomplete="off" autocorrect="off" autocapitalize="off"
 					data-bind="value: bcc">
 			</div>
 			<div class="control-group">
-				<label data-i18n="FOLDER_LIST/SENT_NAME"></label>
-				<select name="sentFolder" data-bind="options: $root.folderSelectList, value: sentFolder,
+				<label for="identity-sentfolder" data-i18n="FOLDER_LIST/SENT_NAME"></label>
+				<select id="identity-sentfolder" name="sentFolder" data-bind="options: $root.folderSelectList, value: sentFolder,
 					optionsText: 'name', optionsValue: 'id', optionsAfterRender: $root.defaultOptionsAfterRender"></select>
 			</div>
 		</div>

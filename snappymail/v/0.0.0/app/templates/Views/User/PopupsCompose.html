@@ -1,9 +1,9 @@
 <header class="g-ui-user-select-none" data-bind="css: {loading: saving() || sending()}">
-	<button type="button" class="btn button-send" data-bind="command: sendCommand, tooltipErrorTip: sendErrorDesc, css: {'btn-success': sendButtonSuccess, 'btn-danger': sendError, 'btn-warning': sendSuccessButSaveError }" data-i18n="[title]COMPOSE/BUTTON_SEND">
+	<button type="button" class="btn button-send" data-bind="command: sendCommand, css: {'btn-success': sendButtonSuccess, 'btn-danger': sendError, 'btn-warning': sendSuccessButSaveError }" data-i18n="[title]COMPOSE/BUTTON_SEND">
 		<i data-bind="attr: {'data-ui-icon': 'send'}, css: {'ui-spinner': sending()}"></i>
 		<span class="hide-mobile" data-i18n="COMPOSE/BUTTON_SEND"></span>
 	</button>
-	<button type="button" class="btn button-save" data-bind="command: saveCommand, tooltipErrorTip: savedErrorDesc, css: {'btn-danger': savedError }" data-i18n="[title]GLOBAL/SAVE">
+	<button type="button" class="btn button-save" data-bind="command: saveCommand, css: {'btn-danger': savedError }" data-i18n="[title]GLOBAL/SAVE">
 		<i class="ui-icon" data-bind="css: {'ui-spinner': saving()}" data-ui-icon="save"></i>
 		<span class="hide-mobile" data-i18n="GLOBAL/SAVE"></span>
 	</button>
@@ -66,7 +66,7 @@
 						<span data-ui-icon="pen-line" data-i18n="CRYPTO/SIGN"></span>
 					</a>
 				</li>
-				<li data-bind="toggle: doEncrypt, visible: canEncrypt">
+				<li data-bind="toggle: doEncrypt, visible: showEncrypt">
 					<a href="#" tabindex="-1" role="menuitemcheckbox" data-bind="attr:{title: encryptOptionsText, 'aria-checked': doEncrypt() ? 'true' : 'false'}">
 						<i data-bind="attr: {'data-ui-icon': doEncrypt() || 'mailvelope' == viewArea() ? 'square-check' : 'square'}"></i>
 						<span data-ui-icon="lock-keyhole" data-i18n="CRYPTO/ENCRYPT"></span>
@@ -78,6 +78,7 @@
 		<button type="button" class="btn ui-icon button-close" data-bind="click: doClose" data-i18n="[title]GLOBAL/CANCEL" data-ui-icon="x"></button>
 	</div>
 </header>
+<div class="compose-error" role="alert" data-bind="text: sendErrorDesc() || savedErrorDesc()"></div>
 <div class="modal-body">
 	<div class="b-header g-ui-user-select-none">
 		<table>
@@ -140,7 +141,7 @@
 				<button type="button" class="btn ui-icon" data-bind="toggle: doSign, visible: canSign, css: {'btn-success': doSign()}, attr: {'aria-pressed': doSign() ? 'true' : 'false'}" data-i18n="[title]CRYPTO/SIGN" data-ui-icon="pen-line">
 
 				</button>
-				<button type="button" class="btn ui-icon" data-bind="toggle: doEncrypt, visible: canEncrypt, css: {'btn-success': doEncrypt() || 'mailvelope' == viewArea()}, attr: {'aria-pressed': doEncrypt() ? 'true' : 'false'}" data-i18n="[title]CRYPTO/ENCRYPT" data-ui-icon="lock-keyhole">
+				<button type="button" class="btn ui-icon" data-bind="toggle: doEncrypt, visible: showEncrypt, css: {'btn-success': doEncrypt() || 'mailvelope' == viewArea()}, attr: {'aria-pressed': doEncrypt() ? 'true' : 'false'}" data-i18n="[title]CRYPTO/ENCRYPT" data-ui-icon="lock-keyhole">
 
 				</button>
 			</div>
@@ -154,33 +155,29 @@
 	</div>
 
 	<div class="tabs">
+		<div role="tablist" class="visually-hidden" aria-owns="tab-body-label tab-attachments-label tab-mailvelope-label"></div>
 		<input type="radio" name="tabs" value="body" id="tab-body" data-bind="checked: viewArea">
-		<label for="tab-body"
+		<label id="tab-body-label" for="tab-body"
 			role="tab"
-			aria-selected="true"
-			aria-controls="panel1"
-			tabindex="0">
+			tabindex="0" data-bind="attr: {'aria-selected': 'body' === viewArea() ? 'true' : 'false'}">
 			<i class="" data-ui-icon="file-text"></i>
 			<span data-i18n="GLOBAL/TEXT"></span>
 		</label>
-		<div class="tab-content" role="tabpanel" aria-hidden="false" style="grid-column-end:4">
+		<div class="tab-content" role="tabpanel" style="grid-column-end:4">
 			<div class="textAreaParent" data-bind="initDom: editorArea, attr:{spellcheck:allowSpellcheck()?'true':'false'}"></div>
 		</div>
 
 		<input type="radio" name="tabs" value="attachments" id="tab-attachments" data-bind="checked: viewArea">
-		<label for="tab-attachments"
+		<label id="tab-attachments-label" for="tab-attachments"
 			role="tab"
-			aria-selected="false"
-			aria-controls="panel2"
 			tabindex="0"
-			data-bind="
-				css: { 'btn-danger': attachmentsInErrorCount() },
+			data-bind="attr: {'aria-selected': 'attachments' === viewArea() ? 'true' : 'false'}, css: { 'btn-danger': attachmentsInErrorCount() },
 				tooltipErrorTip: attachmentsErrorTooltip">
 			<b data-bind="visible: attachmentsCount, text: attachmentsCount"></b>
 			<i data-bind="attr: {'data-ui-icon': 'paperclip'}, css: {'ui-spinner': attachmentsInProcessCount()}"></i>
 			<span data-i18n="GLOBAL/ATTACHMENTS"></span>
 		</label>
-		<div class="tab-content attachmentAreaParent" role="tabpanel" aria-hidden="true" style="grid-column-end:4">
+		<div class="tab-content attachmentAreaParent" role="tabpanel" style="grid-column-end:4">
 			<div class="b-attachment-place" data-bind="visible: addAttachmentEnabled() && dragAndDropVisible(), css: {dragAndDropOver: dragAndDropOver}"
 				data-i18n="COMPOSE/ATTACH_DROP_FILES_DESC"></div>
 			<ul class="attachmentList" data-bind="foreach: attachments">
@@ -194,6 +191,7 @@
 						<a href="#" class="close pull-right" style="margin-top:-4px;" data-bind="click: cancel" data-ui-icon="x" data-i18n="[title]GLOBAL/CLOSE"></a>
 						<div class="attachmentName" data-bind="text: fileName"></div>
 						<span class="attachmentSize" data-bind="text: friendlySize"></span>
+						<div class="attachmentError" data-bind="visible: error, text: error"></div>
 					</div>
 				</li>
 			</ul>
@@ -202,15 +200,13 @@
 		</div>
 
 		<input type="radio" name="tabs" value="mailvelope" id="tab-mailvelope" data-bind="checked: viewArea">
-		<label for="tab-mailvelope"
+		<label id="tab-mailvelope-label" for="tab-mailvelope"
 			role="tab"
-			aria-selected="false"
-			aria-controls="panel3"
 			tabindex="0"
-			data-bind="visible: canMailvelope">
+			data-bind="attr: {'aria-selected': 'mailvelope' === viewArea() ? 'true' : 'false'}, visible: canMailvelope">
 			<i class="mailvelope-icon"></i>
 			<span>Mailvelope</span>
 		</label>
-		<div class="tab-content textAreaParent" id="mailvelope-editor" role="tabpanel" aria-hidden="true" style="grid-column-end:4" data-bind="visible: canMailvelope"></div>
+		<div class="tab-content textAreaParent" id="mailvelope-editor" role="tabpanel" style="grid-column-end:4" data-bind="visible: canMailvelope"></div>
 	</div>
 </div>

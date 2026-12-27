@@ -72,6 +72,30 @@ class FileStorage implements \RainLoop\Providers\Storage\IStorage, \RainLoop\Pro
 	}
 
 	/**
+	 * @param \RainLoop\Model\Account|string|null $mAccount
+	 */
+	public function ClearOthers($mAccount, int $iStorageType, array $aKeep) : bool
+	{
+		return (new \SnappyMail\Storage\AccountPath($this->sDataPath))->Atomic(function () use ($mAccount, $iStorageType, $aKeep) {
+			$sPath = $this->GenerateFilePath($mAccount, $iStorageType);
+			if (!$sPath || !\in_array($iStorageType, [StorageType::SESSION, StorageType::SIGN_ME], true)) {
+				return false;
+			}
+			if (!\is_dir($sPath)) {
+				return true;
+			}
+			$aKeep = \array_map('MailSo\Base\Utils::SecureFileName', $aKeep);
+			foreach (\array_diff(\scandir($sPath), ['.', '..'], $aKeep) as $sName) {
+				// Locks are held through their file
+				if (\is_file($sPath.$sName) && !\str_ends_with($sName, '.lock') && !\unlink($sPath.$sName)) {
+					return false;
+				}
+			}
+			return true;
+		});
+	}
+
+	/**
 	 * Inspect an exact record while distinguishing an absent entry from a
 	 * directory or file I/O failure.
 	 *
@@ -234,14 +258,15 @@ class FileStorage implements \RainLoop\Providers\Storage\IStorage, \RainLoop\Pro
 	}
 
 	/**
-	 * SignMe mutations are serialized per account.
+	 * SignMe mutations are serialized per account, and so are changes of its
+	 * configuration. Both have their own lock file, so one can hold the other.
 	 *
 	 * @param \RainLoop\Model\Account|string|null $mAccount
 	 * @return mixed
 	 */
 	public function AcquireLock($mAccount, int $iStorageType, string $sKey)
 	{
-		if (StorageType::SIGN_ME !== $iStorageType) {
+		if (StorageType::SIGN_ME !== $iStorageType && StorageType::CONFIG !== $iStorageType) {
 			return false;
 		}
 
@@ -249,7 +274,9 @@ class FileStorage implements \RainLoop\Providers\Storage\IStorage, \RainLoop\Pro
 			: ($mAccount instanceof \RainLoop\Model\Account ? $mAccount->Email() : $mAccount);
 		$sAccountRoot = (new \SnappyMail\Storage\AccountPath($this->sDataPath))->Resolve($sMain, '', 'delete-storage' === $sKey,
 			$mAccount instanceof \RainLoop\Model\Account && 'delete-storage' !== $sKey);
-		return \is_dir($sAccountRoot) ? $this->acquireAccountLockForRoot($sAccountRoot) : false;
+		return \is_dir($sAccountRoot) ? $this->acquireAccountLockForRoot(
+			$sAccountRoot . (StorageType::CONFIG === $iStorageType ? '/.config' : '')
+		) : false;
 	}
 
 	/**
@@ -342,7 +369,14 @@ class FileStorage implements \RainLoop\Providers\Storage\IStorage, \RainLoop\Pro
 			}
 		}
 
-		$bMkDir && !empty($sFilePath) && \MailSo\Base\Utils::mkdir($sFilePath);
+		if ($bMkDir && !empty($sFilePath) && !\is_dir($sFilePath)) {
+			if (null === $mAccount || StorageType::NOBODY === $iStorageType) {
+				\MailSo\Base\Utils::mkdir($sFilePath);
+			} else {
+				// A new folder must not appear while another request checks the folder of the account
+				(new \SnappyMail\Storage\AccountPath($this->sDataPath))->Atomic(fn() => \MailSo\Base\Utils::mkdir($sFilePath));
+			}
+		}
 
 		return $sFilePath;
 	}

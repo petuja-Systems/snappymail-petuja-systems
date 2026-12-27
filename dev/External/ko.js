@@ -58,11 +58,12 @@ export const
 Object.assign(ko.bindingHandlers, {
 	tooltipErrorTip: {
 		init: (element, fValueAccessor) => {
+			// Before the click has an effect, otherwise it removes the message that it causes
 			doc.addEventListener('click', () => {
 				let value = fValueAccessor();
 				ko.isObservable(value) && !ko.isComputed(value) && value('');
 				errorTip(element);
-			});
+			}, true);
 		},
 		update: (element, fValueAccessor) => {
 			let value = ko.unwrap(fValueAccessor());

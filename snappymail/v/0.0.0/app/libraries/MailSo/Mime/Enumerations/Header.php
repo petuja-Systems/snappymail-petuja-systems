@@ -37,6 +37,7 @@ abstract class Header
 		IN_REPLY_TO = 'In-Reply-To',
 		REFERENCES = 'References',
 		X_DRAFT_INFO = 'X-Draft-Info',
+		X_DRAFT_OPTIONS = 'X-Draft-Options',
 		X_ORIGINATING_IP = 'X-Originating-IP',
 
 		CONTENT_TYPE = 'Content-Type',

@@ -66,6 +66,7 @@
 		"LABEL_ENABLE_CONTACTS": "فعال‌سازی تماس‌ها",
 		"LABEL_ALLOW_SYNC": "اجازه‌ همگام‌سازی تماس‌ها (با یک سرویس خارجی CardDAV)",
 		"LABEL_STORAGE_TYPE": "نوع",
+		"TYPE_SAVED_AFTER_TEST": "نوع پس از آزمایش موفق ذخیره می‌شود.",
 		"LABEL_STORAGE_DSN": "Dsn",
 		"LABEL_STORAGE_USER": "کاربر",
 		"LABEL_STORAGE_PASSWORD": "گذرواژه",
@@ -84,6 +85,7 @@
 		"HTML_DOMAINS_HELPER": "لیستی از دامنه‌هایی که وب‌میل اجازه دسترسی به آنها را دارد.\n<br>\nروی دامنه دامنه جهت پیکربندی کلیک کنید.\n"
 	},
 	"TAB_SECURITY": {
+		"BUTTON_GENERATE": "ایجاد",
 		"LEGEND_SECURITY": "امنیت",
 		"LABEL_USE_IMAGE_PROXY": "از پروکسی محلی برای عکسهای خارج از سرور استفاده شود",
 		"LABEL_AUTO_VERIFY": "Verify signatures automatically",
@@ -93,20 +95,14 @@
 		"LABEL_CURRENT_PASSWORD": "گذرواژه فعلی",
 		"LABEL_NEW_PASSWORD": "گذرواژه جدید",
 		"LABEL_REPEAT_PASSWORD": "تکرار",
+		"PASSWORD_TOO_SHORT": "گذرواژه جدید باید دست‌کم ۸ نویسه داشته باشد.",
+		"LABEL_TOTP_SECRET": "رمز مخفی TOTP",
 		"LABEL_REQUIRE_VERIFICATION": "به بررسی گواهینامه SSL نیاز داشته باشد",
 		"CRYPTO": "Crypto",
 		"LABEL_ALLOW_SELF_SIGNED": "به گواهی‌نامه‌هایی که توسط خودشان امضاء شده‌اند اجازه بده"
 	},
 	"TAB_ABOUT": {
-		"LEGEND_ABOUT": "درباره",
-		"LABEL_TAG_HINT": "یک رابط کاربری پست الکترونیک ساده، پیشرفته و سریع",
-		"LABEL_ALL_RIGHTS_RESERVED": "همه حقوق محفوظ هست",
-		"HINT_READ_CHANGE_LOG": "فایل وقایع را قبل از بروزرسانی بخوانید.",
-		"HINT_IS_UP_TO_DATE": "SnappyMail بروز هست",
-		"HTML_NEW_VERSION": "نسخه <b>%VERSION%<\/b>  در دسترس هست",
-		"LABEL_UPDATING": "در حال بروزرسانی",
-		"LABEL_CHECKING": "چک کردن برای بروزرسانی",
-		"BUTTON_RELEASES": "Releases"
+		"LEGEND_ABOUT": "درباره"
 	},
 	"POPUPS_DOMAIN_ALIAS": {
 		"TITLE_ADD_DOMAIN_ALIAS": "اضافه کردن نام مستعار",
@@ -114,6 +110,7 @@
 		"LABEL_DOMAIN": "دامنه"
 	},
 	"POPUPS_DOMAIN": {
+		"BUTTON_AUTOCONFIG": "تشخیص تنظیمات",
 		"TITLE_ADD_DOMAIN": "اضافه‌کردن دامنه",
 		"TITLE_ADD_DOMAIN_WITH_NAME": "اضافه کردن دامنه \"%NAME%\"",
 		"TITLE_EDIT_DOMAIN": "ویرایش دامنه \"%NAME%\"",
@@ -161,6 +158,9 @@
 		"RequestTimeout": "Request timed out",
 		"InvalidToken": "توکن نامعتبر",
 		"AuthError": "احراز هویت انجام نشد",
+		"InvalidInputArgument": "پارامترهای ورودی نامعتبر",
+		"AccountNotAllowed": "به حساب کاربری اجازه داده نشده است",
+		"DomainNotAllowed": "به دامنه اجازه داده نشده است",
 		"DomainAlreadyExists": "دامنه در حال حاضر موجود است",
 		"UnknownError": "خطای نامشخص"
 	}

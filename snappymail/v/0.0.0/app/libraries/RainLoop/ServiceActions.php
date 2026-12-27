@@ -55,16 +55,6 @@ class ServiceActions
 		return $this;
 	}
 
-/*
-	public function ServiceBackup() : void
-	{
-		if (\method_exists($this->oActions, 'DoAdminBackup')) {
-			$this->oActions->DoAdminBackup();
-		}
-		exit;
-	}
-*/
-
 	public function ServiceJson() : string
 	{
 		\ob_start();
@@ -94,6 +84,9 @@ class ServiceActions
 				|| !\in_array(\strtolower($sAction), ['message', 'messagelist'], true))) {
 				throw new Exceptions\ClientException(Notifications::AuthError);
 			}
+			if (\is_string($sAction) && ('login' === \strtolower($sAction) || 0 === \strncasecmp($sAction, 'TwoFactorLogin', 14))) {
+				$this->oActions->IgnoreSignMe();
+			}
 			if (!$this->oActions->isTwoFactorJsonActionAllowed(
 				$sAction,
 				$this->oActions instanceof ActionsAdmin
@@ -110,7 +103,7 @@ class ServiceActions
 						} else {
 							$this->oActions->logWrite('JSON action rejected: CSRF token mismatch', \LOG_ERR, 'Token');
 						}
-						throw new Exceptions\ClientException(Notifications::InvalidToken, null, 'HTTP Token mismatch');
+						throw $this->oActions->TokenError('HTTP Token mismatch');
 					}
 				} else if ($this->oHttp->IsPost()) {
 					if (empty($_POST['XToken']) || $_POST['XToken'] !== $token) {
@@ -119,7 +112,7 @@ class ServiceActions
 						} else {
 							$this->oActions->logWrite('JSON action rejected: CSRF token mismatch', \LOG_ERR, 'XToken');
 						}
-						throw new Exceptions\ClientException(Notifications::InvalidToken, null, 'XToken mismatch');
+						throw $this->oActions->TokenError('XToken mismatch');
 					}
 				}
 			}
@@ -223,7 +216,7 @@ class ServiceActions
 			}
 			// Match JSON's header precedence and current account token semantics.
 			if (($_SERVER['HTTP_X_SM_TOKEN'] ?? ($_POST['XToken'] ?? null)) !== Utils::GetCsrfToken()) {
-				throw new Exceptions\ClientException(Notifications::InvalidToken);
+				throw $this->oActions->TokenError();
 			}
 
 			$aFile = null;
@@ -348,6 +341,7 @@ class ServiceActions
 		$sRawError = '';
 		$sAction = empty($this->aPaths[2]) ? '' : $this->aPaths[2];
 		$oException = null;
+		$iStatus = 404;
 
 		try
 		{
@@ -374,22 +368,20 @@ class ServiceActions
 						$sRawError = 'Unknown action';
 					}
 				} catch (\Throwable $e) {
-//					error_log(print_r($e,1));
-					$sRawError = 'Exception as result';
+					// The message can contain private data, so it must not reach the log
+					$bDenied = $e instanceof Exceptions\ClientException
+						&& \in_array($e->getCode(), [Notifications::AuthError, Notifications::InvalidToken], true);
+					$iStatus = $bDenied ? 403 : 500;
+					$sRawError = ($bDenied ? 'Authentication failed: ' : 'Exception as result: ') . \get_class($e);
 				}
 			} else {
 				$sRawError = 'Empty action';
 			}
 		}
-		catch (Exceptions\ClientException $oException)
-		{
-			$sRawError = Notifications::AuthError == $oException->getCode()
-				? 'Authentication failed'
-				: 'Exception as result';
-		}
 		catch (\Throwable $oException)
 		{
 			$sRawError = 'Exception as result';
+			$iStatus = 500;
 		}
 
 		if (\strlen($sRawError)) {
@@ -398,6 +390,20 @@ class ServiceActions
 
 		if ($oException) {
 			$this->oActions->logException($oException, \LOG_ERR, 'RAW');
+		}
+
+		// An empty answer with status 200 would be saved as the file
+		if (\strlen($sRawError) && !\headers_sent() && 200 === \http_response_code()) {
+			\header_remove('Content-Disposition');
+			\header_remove('Content-Length');
+			\header_remove('Content-Transfer-Encoding');
+			\header_remove('Accept-Ranges');
+			\header_remove('ETag');
+			\header_remove('Last-Modified');
+			\header('Cache-Control: no-store');
+			\header('Content-Type: text/plain; charset=utf-8');
+			\MailSo\Base\Http::StatusHeader($iStatus);
+			$sResult = (403 === $iStatus ? 'Not signed in' : 'Not available') . "\n";
 		}
 
 		return $sResult;

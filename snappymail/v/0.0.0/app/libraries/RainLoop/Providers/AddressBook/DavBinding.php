@@ -53,6 +53,13 @@ final class DavBinding
 		return $parent === self::canonical($collection) && !\preg_match('~(?:%2F|%5C|%25)~i', \substr($url, \strlen($parent)));
 	}
 
+	/** Whether the collection is the one the user entered, and not one that was found on the server */
+	public static function isAddress(string $collection, string $url) : bool
+	{
+		$endpoint = DavOriginPolicy::endpoint($url);
+		return self::canonical($collection) === self::canonical($endpoint['origin'] . \rtrim($endpoint['path'], '/') . '/');
+	}
+
 	/** Before first discovery, only a direct match can receive newly created contacts. */
 	public function reserve(string $url, string $user) : void
 	{
@@ -69,7 +76,8 @@ final class DavBinding
 	}
 
 	/** True permits normal sync. A confirmed switch changes metadata only, never contacts. */
-	public function check(string $url, string $user, array $rows, array $remote, string $confirmation, array &$notice) : bool
+	public function check(string $url, string $user, array $rows, array $remote, string $confirmation, array &$notice,
+		bool $entered = true) : bool
 	{
 		$book = \hash('sha256', self::canonical($url) . "\0" . $user);
 		$known = [];
@@ -88,6 +96,8 @@ final class DavBinding
 		if ($initial) {
 			$changed = $rows && ($changed || $known || \in_array(1, \array_column($rows, 'deleted')));
 		}
+		// Another address book than the entered one can belong to someone else: ask before the first link
+		$changed = $changed || (!$entered && (!$this->state || $initial));
 		$tags = [];
 		foreach ($remote as $key => $item) {
 			$tags[$key] = $item['etag'];

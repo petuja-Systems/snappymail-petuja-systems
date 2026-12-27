@@ -1,4 +1,6 @@
 import { AbstractModel } from 'Knoin/AbstractModel';
+import { forEachObjectEntry } from 'Common/Utils';
+import { EmailModel } from 'Model/Email';
 import { addObservablesTo, addComputablesTo } from 'External/ko';
 
 export class IdentityModel extends AbstractModel {
@@ -41,12 +43,25 @@ export class IdentityModel extends AbstractModel {
 	}
 
 	/**
+	 * @returns {IdentityModel}
+	 */
+	clone() {
+		const clone = new IdentityModel;
+		forEachObjectEntry(this, (key, value) => ko.isObservable(value) && !ko.isComputed(value) && clone[key](value()));
+		return clone;
+	}
+
+	/**
 	 * @returns {string}
 	 */
 	formattedName() {
 		const name = this.name(),
 			email = this.email(),
 			label = this.label();
-		return (name ? `${name} ` : '') + `<${email}>` + (label ? ` (${label})` : '');
+		// Any other character could end the name when the text is read again
+		return (/[^\p{L}\p{N}\s.'_-]/u.test(name)
+			? new EmailModel(email, name).toLine()
+			: (name ? `${name} ` : '') + `<${email}>`
+		) + (label ? ` (${label})` : '');
 	}
 }

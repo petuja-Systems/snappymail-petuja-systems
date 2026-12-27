@@ -170,7 +170,11 @@ class PECL implements \SnappyMail\PGP\PGPInterface
 	public function decryptVerify(string $text, string &$plaintext) /*: array|false*/
 	{
 		$result = $this->GnuPG->decryptverify($text, $plaintext);
-		(false === $result) && $this->gnupgError();
+		if (false === $result) {
+			// Also happens when the text is not signed
+			$plaintext = $this->decrypt($text);
+			return [];
+		}
 		return $result;
 	}
 

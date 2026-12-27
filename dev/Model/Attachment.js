@@ -157,7 +157,9 @@ export class AttachmentModel extends AbstractModel {
 	 * @returns {boolean}
 	 */
 	hasThumbnail() {
-		return SettingsCapa('AttachmentThumbnails') && this.isImage() && !this.isLinked();
+		return SettingsCapa('AttachmentThumbnails') && this.isImage() && !this.isLinked()
+			// The server makes no picture of it
+			&& 'image/svg+xml' !== this.mimeType;
 	}
 
 	/**
@@ -186,6 +188,14 @@ export class AttachmentModel extends AbstractModel {
 		}
 
 		return result;
+	}
+
+	/**
+	 * Browsers save a data: address, but do not open it
+	 * @returns {string|null}
+	 */
+	downloadName() {
+		return this.url && !this.isText() ? this.fileName : null;
 	}
 
 	/**

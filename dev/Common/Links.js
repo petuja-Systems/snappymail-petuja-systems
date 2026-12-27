@@ -111,7 +111,8 @@ export const
 			result.push('m' + messageUid);
 		} else {
 			page = pInt(page, 1);
-			if (1 < page) {
+			// Else a search for "p2" is taken for page 2
+			if (1 < page || /^[pm]\d/.test(search)) {
 				result.push('p' + page);
 			}
 			search && result.push(encodeURI(search));

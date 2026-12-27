@@ -12,6 +12,7 @@
 namespace MailSo\Mime;
 
 use MailSo\Base\Utils;
+use MailSo\Base\Enumerations\Charset;
 
 /**
  * @category MailSo
@@ -40,7 +41,12 @@ class Email implements \JsonSerializable
 			throw new \ValueError;
 		}
 
-		$this->sEmail = \SnappyMail\IDN::emailToAscii(Utils::Trim($sEmail));
+		$sEmail = Utils::Trim($sEmail);
+		$this->sEmail = \SnappyMail\IDN::emailToAscii($sEmail);
+		if (\str_ends_with($this->sEmail, '@') && \preg_match('/@([a-z0-9._-]+)$/Di', $sEmail, $aMatch)) {
+			// Refused by IDNA, like in: x@a..b or x@ab--cd.example
+			$this->sEmail .= \strtolower($aMatch[1]);
+		}
 
 		$this->sDisplayName = Utils::Trim($sDisplayName);
 	}
@@ -127,17 +133,38 @@ class Email implements \JsonSerializable
 	/**
 	 * @throws \ValueError
 	 */
-	public static function Parse(string $sEmailAddress) : self
+	public static function Parse(string $sEmailAddress, string $sCharset = '') : self
 	{
-		return static::parseMailbox($sEmailAddress, false);
+		return static::parseMailbox($sEmailAddress, $sCharset, false);
 	}
 
-	private static function parseMailbox(string $sEmailAddress, bool $bDecoded) : self
+	/**
+	 * Old messages contain names in the charset of the message, without encoded words.
+	 */
+	private static function nameToUtf8(string $sName, string $sCharset) : string
+	{
+		if (Utils::IsUtf8($sName)) {
+			return $sName;
+		}
+		$sCharset = Utils::NormalizeCharset($sCharset);
+		if (!\in_array($sCharset, ['', Charset::UTF_8, Charset::ISO_8859_1])) {
+			// The warning about an unknown charset is already logged for the header
+			$sResult = @Utils::ConvertEncoding($sName, $sCharset, Charset::UTF_8);
+			if (\preg_match('/^[^\x80-\x9F]+$/Du', $sResult)) {
+				return $sResult;
+			}
+		}
+		// Unknown or wrong charset
+		return \preg_replace('/[\x80-\x9F]/u', "\u{FFFD}", Utils::ConvertEncoding($sName, 'windows-1252', Charset::UTF_8));
+	}
+
+	private static function parseMailbox(string $sEmailAddress, string $sCharset, bool $bDecoded) : self
 	{
 		// Encoded words are decoded at the end, their content must never be read as structure
 		// https://www.rfc-editor.org/rfc/rfc2047#section-6.2
-		$sEmailAddress = Utils::Trim(\preg_replace(['/\r?\n(?=[ \t])/', '/[\r\n\t]+/'], ['', ' '], $sEmailAddress));
-		if (!\strlen(\trim($sEmailAddress))) {
+		// The charset is chosen by the sender, so it is only used for the name
+		$sEmailAddress = \trim(\preg_replace(['/\r?\n(?=[ \t])/', '/[\r\n\t]+/'], ['', ' '], $sEmailAddress), "\x00..\x20");
+		if (!\strlen($sEmailAddress)) {
 			throw new \ValueError;
 		}
 
@@ -180,12 +207,19 @@ class Email implements \JsonSerializable
 			if (\preg_match('/[^@\s<>]+@[^\s<>]+/', $sPlainText, $aRegs)) {
 				$sEmail = $aRegs[0];
 				$sText = \str_replace($sEmail, '', $sText);
+			} else if (!Utils::IsUtf8($sEmailAddress)) {
+				// Decoded, the raw bytes could become an address
+				throw new \ValueError;
 			} else if (!$bDecoded && $sPlainText !== $sText && !\strlen($sName)) {
 				// Some senders encode the name together with the only address
-				return static::parseMailbox(Utils::DecodeHeaderValue($sEmailAddress), true);
+				return static::parseMailbox(Utils::DecodeHeaderValue($sEmailAddress), $sCharset, true);
 			} else if ($bEmptyAddress) {
 				throw new \ValueError;
 			}
+		}
+		if (!Utils::IsUtf8($sEmail)) {
+			// Converted, it could become another valid address
+			throw new \ValueError;
 		}
 		$sEmail = \rtrim(\preg_replace('/[\x00-\x1F\x7F]+/', '', $sEmail), '.');
 
@@ -193,7 +227,7 @@ class Email implements \JsonSerializable
 			$sName = $sText;
 		}
 
-		$sName = \preg_replace('/[\x00-\x1F\x7F]+/', ' ', Utils::DecodeHeaderValue($sName));
+		$sName = \preg_replace('/[\x00-\x1F\x7F]+/', ' ', Utils::DecodeHeaderValue(static::nameToUtf8($sName, $sCharset)));
 		$sName = \trim($sName);
 		if (\str_starts_with($sName, '"')) {
 			$sName = \trim($sName, '"');
@@ -239,11 +273,12 @@ class Email implements \JsonSerializable
 			$sBrackets = '<' . \str_replace(['<', '>'], '', $sReturn) . '>';
 			$sDisplayName = $this->sDisplayName;
 			if (\strlen($sDisplayName)) {
-				$sDisplayName = \addcslashes($sDisplayName, '"\\');
-				if ($bConvertSpecialsName) {
-					$sDisplayName = Utils::EncodeHeaderValue($sDisplayName);
+				if ($bConvertSpecialsName && !Utils::IsAscii($sDisplayName)) {
+					// RFC 2047 5: not within a quoted-string
+					$sReturn = Utils::EncodeHeaderValue($sDisplayName).' '.$sBrackets;
+				} else {
+					$sReturn = '"'.\addcslashes($sDisplayName, '"\\').'" '.$sBrackets;
 				}
-				$sReturn = '"'.$sDisplayName.'" '.$sBrackets;
 			} else if (!\preg_match('/^[^\s,;:()<>"\\\\?@]+@[^\s,;:()<>"\\\\?@]+$/D', $sReturn)) {
 				// Without brackets it could be read as something else
 				$sReturn = $sBrackets;

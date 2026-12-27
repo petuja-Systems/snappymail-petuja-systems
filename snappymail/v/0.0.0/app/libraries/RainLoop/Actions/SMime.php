@@ -5,6 +5,7 @@ namespace RainLoop\Actions;
 use SnappyMail\SMime\OpenSSL;
 use SnappyMail\SMime\Certificate;
 use MailSo\Imap\Enumerations\FetchType;
+use MailSo\Mime\Enumerations\Header as MimeEnumHeader;
 
 trait SMime
 {
@@ -31,16 +32,6 @@ trait SMime
 			$this->SMIME = new OpenSSL($homedir);
 		}
 		return $this->SMIME;
-	}
-
-	public function DoGetSMimeCertificate() : array
-	{
-		$result = [
-			'key' => '',
-			'pkey' => '',
-			'cert' => ''
-		];
-		return $this->DefaultResponse(\array_values(\array_unique($result)));
 	}
 
 	// Like DoGnupgGetKeys
@@ -119,8 +110,11 @@ trait SMime
 		$result = $SMIME->decrypt($sBody);
 		if ($result) {
 			$result = ['data' => $result];
-			if (\str_contains($result['data'], 'multipart/signed')
-			  || \preg_match('/smime-type=["\']?signed-data/', $result['data'])
+			// Only the root part tells, the words can also be somewhere in the text
+			$oHeaders = new \MailSo\Mime\HeaderCollection(\preg_split('/\R\R/', $result['data'], 2)[0]);
+			$oType = $oHeaders->GetByName(MimeEnumHeader::CONTENT_TYPE);
+			if ($oType && (\preg_match('#^multipart/signed\s*;.*protocol=["\']?application/(x-)?pkcs7-signature#i', $oType->FullValue())
+			  || \preg_match('#^application/(x-)?pkcs7-mime\s*;.*smime-type=["\']?signed-data#i', $oType->FullValue()))
 			) {
 				$signed = $SMIME->verify($result['data'], null, true);
 				if (!\is_array($signed) || true !== ($signed['success'] ?? null)) {
@@ -188,34 +182,5 @@ trait SMime
 			throw new \RainLoop\Exceptions\ClientException(\RainLoop\Notifications::InvalidInputArgument);
 		}
 		return $sPartId;
-	}
-
-	public function DoSMimeImportCertificatesFromMessage() : array
-	{
-/*
-		$sBody = $this->GetActionParam('sigPart', '');
-		if (!$sBody) {
-			$sPartId = $this->GetActionParam('sigPartId', '') ?: $this->GetActionParam('partId', '');
-			$this->initMailClientConnection();
-			$oImapClient = $this->ImapClient();
-			$oImapClient->FolderExamine($this->GetActionParam('folder', ''));
-			$sBody = $oImapClient->Fetch([
-				FetchType::BODY_PEEK.'['.$sPartId.']'
-			], (int) $this->GetActionParam('uid', 0), true)[0]
-			->GetFetchValue(FetchType::BODY.'['.$sPartId.']');
-		}
-		$sBody = \trim($sBody);
-		$certificates = [];
-		\openssl_pkcs7_read(
-			"-----BEGIN PKCS7-----\n\n{$sBody}\n-----END PKCS7-----",
-			$certificates
-		);
-
-		foreach ($certificates as $certificate) {
-			$this->SMIME()->storeCertificate($certificate);
-		}
-
-		return $this->DefaultResponse($certificates);
-*/
 	}
 }

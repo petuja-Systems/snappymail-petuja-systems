@@ -66,6 +66,7 @@
 		"LABEL_ENABLE_CONTACTS": "Уключыць кантакты",
 		"LABEL_ALLOW_SYNC": "Дазволіць сінхранізацыю кантактаў (са знешнім CardDAV серверам)",
 		"LABEL_STORAGE_TYPE": "Тым",
+		"TYPE_SAVED_AFTER_TEST": "Тып захоўваецца пасля паспяховай праверкі.",
 		"LABEL_STORAGE_DSN": "Dsn",
 		"LABEL_STORAGE_USER": "Карыстальнік",
 		"LABEL_STORAGE_PASSWORD": "Пароль",
@@ -84,6 +85,7 @@
 		"HTML_DOMAINS_HELPER": "Спіс даменаў да якіх дазволены доступ.\n<br>\nНацісніце на імя, каб наладзіць дамен.\n"
 	},
 	"TAB_SECURITY": {
+		"BUTTON_GENERATE": "Стварыць",
 		"LEGEND_SECURITY": "Бяспека",
 		"LABEL_USE_IMAGE_PROXY": "Выкарыстоўваць лакальны проксі для знешніх выяў",
 		"LABEL_AUTO_VERIFY": "Правяраць подпісы аўтаматычна",
@@ -93,20 +95,14 @@
 		"LABEL_CURRENT_PASSWORD": "Бягучы пароль",
 		"LABEL_NEW_PASSWORD": "Новы пароль",
 		"LABEL_REPEAT_PASSWORD": "Паўтарыць пароль",
+		"PASSWORD_TOO_SHORT": "Новы пароль павінен мець не менш за 8 сімвалаў.",
+		"LABEL_TOTP_SECRET": "Сакрэт TOTP",
 		"LABEL_REQUIRE_VERIFICATION": "Патрабаваць праверку SSL сертыфіката да",
 		"CRYPTO": "Шыфраванне",
 		"LABEL_ALLOW_SELF_SIGNED": "Дазволіць самападпісаныя сертыфікаты"
 	},
 	"TAB_ABOUT": {
-		"LEGEND_ABOUT": "Аб праграме",
-		"LABEL_TAG_HINT": "Просты, сучасны і хуткі вэб-кліент электроннай пошты\n",
-		"LABEL_ALL_RIGHTS_RESERVED": "Усе правы абаронены.",
-		"HINT_READ_CHANGE_LOG": "Калі ласка, азнаёмцеся са зменамі перад абнаўленнем.\n",
-		"HINT_IS_UP_TO_DATE": "Версія SnappyMail актуальная.",
-		"HTML_NEW_VERSION": "Новая <b>%VERSION%<\/b> версія даступная.",
-		"LABEL_UPDATING": "Абнаўленне",
-		"LABEL_CHECKING": "Праверка",
-		"BUTTON_RELEASES": "Выпускі"
+		"LEGEND_ABOUT": "Аб праграме"
 	},
 	"POPUPS_DOMAIN_ALIAS": {
 		"TITLE_ADD_DOMAIN_ALIAS": "Дадаць псеўданім",
@@ -114,6 +110,7 @@
 		"LABEL_DOMAIN": "Дамен"
 	},
 	"POPUPS_DOMAIN": {
+		"BUTTON_AUTOCONFIG": "Вызначыць налады",
 		"TITLE_ADD_DOMAIN": "Дадаць дамен",
 		"TITLE_ADD_DOMAIN_WITH_NAME": "Дадаць дамен \"%NAME%\"",
 		"TITLE_EDIT_DOMAIN": "Рэдагаваць дамен \"%NAME%\"",
@@ -161,6 +158,9 @@
 		"RequestTimeout": "Скончыўся час запыту",
 		"InvalidToken": "Няправільны токен запыту",
 		"AuthError": "Не атрымалася аўтарызавацца",
+		"InvalidInputArgument": "Няправільны параметр",
+		"AccountNotAllowed": "Дадзены рахунак не дазволены",
+		"DomainNotAllowed": "Дадзены дамен не дазволены",
 		"DomainAlreadyExists": "Дамен ужо існуе",
 		"UnknownError": "Невядомая памылка"
 	}

@@ -3,10 +3,10 @@ import { addObservablesTo, koComputable } from 'External/ko';
 import Remote from 'Remote/User/Fetch';
 import { FolderUserStore } from 'Stores/User/Folder';
 
-import { getFolderFromCacheList, setFolder, removeFolderFromCacheList } from 'Common/Cache';
+import { getFolderFromCacheList, setFolder, setOldFolderHash, removeFolderFromCacheList } from 'Common/Cache';
 import { Notifications } from 'Common/Enums';
 import { FolderMetadataKeys } from 'Common/EnumsUser';
-import { folderListOptionsBuilder, sortFolders } from 'Common/Folders';
+import { checkFolderName, folderListOptionsBuilder, sortFolders } from 'Common/Folders';
 import { initOnStartOrLangChange, i18n, getNotification } from 'Common/Translator';
 import { defaultOptionsAfterRender } from 'Common/Utils';
 
@@ -97,6 +97,10 @@ export class FolderPopupView extends AbstractViewPopup {
 		this.deleteACL = this.deleteACL.bind(this);
 	}
 
+	onBuild(dom) {
+		checkFolderName(dom, () => this.folder()?.delimiter);
+	}
+
 	afterHide() {
 		this.editing(false);
 	}
@@ -131,12 +135,14 @@ export class FolderPopupView extends AbstractViewPopup {
 			.then(() => {
 				const
 					renameFolder = (folder, parent) => {
+						const oldHash = folder.fullNameHash;
 						removeFolderFromCacheList(folder.fullName);
 						folder.parentName = (parent ? parent.fullName : '');
 						folder.fullName = (parent ? parent.fullName + delimiter : '') + folder.name();
 						folder.delimiter = delimiter;
 						folder.deep = (parent ? parent.deep : -1) + 1;
 						setFolder(folder);
+						setOldFolderHash(oldHash, folder.fullName);
 					},
 					renameChildren = folder => {
 						folder.subFolders.forEach(child => {
@@ -153,6 +159,8 @@ export class FolderPopupView extends AbstractViewPopup {
 				(oldParent ? oldParent.subFolders : folderList).remove(folder);
 				newFolderList.push(folder);
 				sortFolders(newFolderList);
+				// The open folder can have another name now
+				FolderUserStore.currentFolder(FolderUserStore.currentFolder());
 			})
 			.catch(error => {
 				console.error(error);

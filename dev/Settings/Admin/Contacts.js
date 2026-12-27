@@ -1,8 +1,10 @@
 import ko from 'ko';
 
+import { SaveSettingStatus } from 'Common/Enums';
 import { SettingsGet } from 'Common/Globals';
+import { getErrorMessage } from 'Common/Translator';
 import { defaultOptionsAfterRender } from 'Common/Utils';
-import { addObservablesTo } from 'External/ko';
+import { addObservablesTo, koComputable } from 'External/ko';
 
 import Remote from 'Remote/Admin/Fetch';
 import { decorateKoCommands } from 'Knoin/Knoin';
@@ -16,10 +18,18 @@ export class AdminSettingsContacts extends AbstractViewSettings {
 		this.addSetting('contactsPdoDsn');
 		this.addSetting('contactsPdoUser');
 		this.addSetting('contactsPdoPassword');
-		this.addSetting('contactsPdoType', () => {
+		addObservablesTo(this, {
+			contactsPdoType: SettingsGet('contactsPdoType'),
+			contactsPdoTypeTrigger: SaveSettingStatus.Idle,
+			savedType: SettingsGet('contactsPdoType')
+		});
+		// The type counts for all users at once, a server needs the connection data first
+		this.typeSaved = koComputable(() => this.savedType() === this.contactsPdoType());
+		this.contactsPdoType.subscribe(value => {
 			this.testContactsSuccess(false);
 			this.testContactsError(false);
 			this.testContactsErrorMessage('');
+			'sqlite' === value && value !== this.savedType() && this.saveType();
 		});
 
 		this.addSettings(['contactsEnable','contactsSync']);
@@ -77,6 +87,22 @@ export class AdminSettingsContacts extends AbstractViewSettings {
 		});
 	}
 
+	saveType() {
+		const type = this.contactsPdoType(),
+			data = { contactsPdoType: type };
+		if ('sqlite' !== type) {
+			data.contactsPdoDsn = this.contactsPdoDsn();
+			data.contactsPdoUser = this.contactsPdoUser();
+			data.contactsPdoPassword = this.contactsPdoPassword();
+		}
+		this.contactsPdoTypeTrigger(SaveSettingStatus.Saving);
+		Remote.request('AdminSettingsUpdate', (iError, data) => {
+			this.contactsPdoTypeTrigger(iError ? SaveSettingStatus.Failed : SaveSettingStatus.Success);
+			setTimeout(() => this.contactsPdoTypeTrigger(SaveSettingStatus.Idle), 1000);
+			iError ? alert(getErrorMessage(iError, data)) : this.savedType(type);
+		}, data);
+	}
+
 	testContactsCommand() {
 		this.testContactsSuccess(false);
 		this.testContactsError(false);
@@ -91,6 +117,7 @@ export class AdminSettingsContacts extends AbstractViewSettings {
 
 				if (!iError && data.Result.Result) {
 					this.testContactsSuccess(true);
+					this.typeSaved() || this.saveType();
 				} else {
 					this.testContactsError(true);
 					this.testContactsErrorMessage(data?.Result?.Message || '');

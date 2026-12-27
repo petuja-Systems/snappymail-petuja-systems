@@ -63,6 +63,7 @@ Notifications = {
 	CantSaveMessage: 301,
 	CantSendMessage: 302,
 	InvalidRecipients: 303,
+	MessageTooBig: 304,
 
 	CantSaveFilters: 351,
 	CantGetFilters: 352,

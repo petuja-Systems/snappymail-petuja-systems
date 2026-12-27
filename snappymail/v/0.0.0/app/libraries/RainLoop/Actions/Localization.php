@@ -36,7 +36,7 @@ trait Localization
 		}
 
 		$sResult = $this->Config()->Get($bAdmin ? 'admin_panel' : 'webmail', 'language', 'en');
-		return \SnappyMail\L10n::validLanguage($sResult, $bAdmin) ? $sResult : 'en';
+		return \SnappyMail\L10n::validLanguage($sResult, $bAdmin) ?: 'en';
 	}
 
 	public function detectClientLanguage(bool $bAdmin): string
@@ -47,8 +47,10 @@ trait Localization
 		if (!empty($sAcceptLang) && \preg_match_all('/([a-z]{1,8}(?:-[a-z]{1,8})?)(?:;q=([0-9.]+))?/', $sAcceptLang, $aList)) {
 			$aLangs = \array_combine($aList[1], $aList[2]);
 			foreach ($aLangs as $n => $v) {
-				$aLangs[$n] = $v ? $v : 1;
+				$aLangs[$n] = '' === $v ? 1 : (float) $v;
 			}
+			// 0 stands for a language that is not wanted
+			$aLangs = \array_filter($aLangs);
 
 			\arsort($aLangs, SORT_NUMERIC);
 		}

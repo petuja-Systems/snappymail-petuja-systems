@@ -34,7 +34,10 @@ class Parameter implements \JsonSerializable
 		$aParts = \explode('=', $sRawParam, 2);
 		$oParameter->sName = \trim(\trim($aParts[0]), '"\'');
 		if (2 === \count($aParts)) {
-			$oParameter->sValue = \trim(\trim($aParts[1]), '"\'');
+			$sValue = \trim($aParts[1]);
+			$oParameter->sValue = \preg_match('/^"((?:[^"\\\\]|\\\\.)*)"$/Ds', $sValue, $aMatch)
+				? \preg_replace('/\\\\(["\\\\])/', '$1', $aMatch[1])
+				: \trim($sValue, '"\'');
 		}
 
 		return $oParameter;
@@ -66,10 +69,10 @@ class Parameter implements \JsonSerializable
 			\strtolower(Enumerations\Parameter::FILENAME)
 		)))
 		{
-			return $this->sName . '="' . \MailSo\Base\Utils::EncodeHeaderValue($this->sValue) . '"';
+			return $this->sName . '="' . \addcslashes(\MailSo\Base\Utils::EncodeHeaderValue($this->sValue), '"\\') . '"';
 		}
 
-		return $this->sName . '="' . $this->sValue . '"';
+		return $this->sName . '="' . \addcslashes($this->sValue, '"\\') . '"';
 	}
 
 	public function __toString() : string

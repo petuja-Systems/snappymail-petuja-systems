@@ -6,9 +6,15 @@
 if ('cli' !== PHP_SAPI) {
 	exit(1);
 }
-$options = getopt('', ['offline', 'storage:', 'map:', 'resume', 'reattest', 'dry-run']);
+$options = getopt('', ['offline', 'storage:', 'map:', 'resume', 'reattest', 'dry-run', 'draft']);
 if (!isset($options['offline'], $options['storage'], $options['map'])) {
-	fwrite(STDERR, "Usage: php cli/account-storage.php --offline [--dry-run] [--resume] --storage=/absolute/private/storage --map=/private/authoritative.json\n");
+	fwrite(STDERR, "Usage: php cli/account-storage.php --offline [--dry-run] [--resume] --storage=/absolute/private/storage --map=/private/authoritative.json\n"
+		."       php cli/account-storage.php --offline --reattest [--resume] --storage=... --map=...\n"
+		."       php cli/account-storage.php --offline --draft --storage=... --map=/private/new-file.json\n");
+	exit(2);
+}
+if (isset($options['draft']) && array_intersect_key($options, ['dry-run' => 1, 'reattest' => 1, 'resume' => 1])) {
+	fwrite(STDERR, "A draft cannot be combined with other operations.\n");
 	exit(2);
 }
 if (isset($options['dry-run'], $options['reattest'])) {
@@ -27,9 +33,26 @@ try {
 	$absoluteStoragePath = $isWindows
 		? 1 === preg_match('/^[A-Za-z]:[\\\\\/]/D', $options['storage'])
 		: str_starts_with($options['storage'], '/');
+	if (!$absoluteStoragePath) {
+		throw new RuntimeException('--storage must be an absolute path');
+	}
+	if (isset($options['draft'])) {
+		$json = json_encode((new \SnappyMail\Storage\AccountPath($options['storage'], false, true))->DraftMap(),
+			JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+		umask(0077);
+		$handle = @fopen($path, 'xb');
+		if (!$handle || strlen($json) !== fwrite($handle, $json) || !fclose($handle)) {
+			throw new RuntimeException('The file for the draft exists already or can not be written');
+		}
+		fwrite(STDOUT, "Draft written. Compare every entry with your own records, then set authoritative_ownership to true.\n");
+		exit(0);
+	}
 	$stat = @lstat($path);
-	if (!$privateMapStat($stat) || !$absoluteStoragePath) {
-		throw new RuntimeException('Invalid private ownership map');
+	if (!$stat) {
+		throw new RuntimeException('The map file does not exist');
+	}
+	if (!$privateMapStat($stat)) {
+		throw new RuntimeException('The map must be an ordinary file of at most 8 MiB that only its owner can read (mode 0600)');
 	}
 	if ($isWindows) {
 		\SnappyMail\Storage\AccountPath::CheckPrivateFile($path);
@@ -75,6 +98,9 @@ try {
 	}
 	fwrite(STDOUT, "Ownership registry published; no account data moved.\n");
 } catch (Throwable $error) {
+	// Neither text contains account names
+	fwrite(STDERR, 'Reason: '.(\SnappyMail\Storage\AccountPath::$refusal
+		?: ($error instanceof JsonException ? 'The map is not valid JSON' : $error->getMessage()))."\n");
 	fwrite(STDERR, "Account storage unavailable; offline operator ownership review required. No automatic recovery.\n");
 	exit(1);
 }

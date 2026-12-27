@@ -66,6 +66,7 @@
 		"LABEL_ENABLE_CONTACTS": "Включить контакты",
 		"LABEL_ALLOW_SYNC": "Разрешить синхронизацию контактов (с внешним CardDAV сервером)",
 		"LABEL_STORAGE_TYPE": "Тип",
+		"TYPE_SAVED_AFTER_TEST": "Тип сохраняется после успешной проверки.",
 		"LABEL_STORAGE_DSN": "Dsn",
 		"LABEL_STORAGE_USER": "Пользователь",
 		"LABEL_STORAGE_PASSWORD": "Пароль",
@@ -84,6 +85,7 @@
 		"HTML_DOMAINS_HELPER": "Список доменов к которым разрешен доступ.\n<br>\nНажмите на имя, чтобы настроить домен.\n"
 	},
 	"TAB_SECURITY": {
+		"BUTTON_GENERATE": "Создать",
 		"LEGEND_SECURITY": "Безопасность",
 		"LABEL_USE_IMAGE_PROXY": "Использовать локальный прокси для внешних изображений",
 		"LABEL_AUTO_VERIFY": "Verify signatures automatically",
@@ -93,20 +95,14 @@
 		"LABEL_CURRENT_PASSWORD": "Текущий пароль",
 		"LABEL_NEW_PASSWORD": "Новый пароль",
 		"LABEL_REPEAT_PASSWORD": "Повторить пароль",
+		"PASSWORD_TOO_SHORT": "Новый пароль должен содержать не менее 8 символов.",
+		"LABEL_TOTP_SECRET": "Секрет TOTP",
 		"LABEL_REQUIRE_VERIFICATION": "Требовать проверку SSL сертификата для",
 		"CRYPTO": "Шифрование",
 		"LABEL_ALLOW_SELF_SIGNED": "Разрешить самоподписанные сертификаты"
 	},
 	"TAB_ABOUT": {
-		"LEGEND_ABOUT": "О программе",
-		"LABEL_TAG_HINT": "Простой, современный и быстрый веб-клиент электронной почты\n",
-		"LABEL_ALL_RIGHTS_RESERVED": "Все права защищены.",
-		"HINT_READ_CHANGE_LOG": "Пожалуйста, ознакомьтесь с изменениями перед обновлением.\n",
-		"HINT_IS_UP_TO_DATE": "Версия SnappyMail актуальна.",
-		"HTML_NEW_VERSION": "Новая <b>%VERSION%<\/b> версия доступна.",
-		"LABEL_UPDATING": "Обновление",
-		"LABEL_CHECKING": "Проверка",
-		"BUTTON_RELEASES": "Релизы"
+		"LEGEND_ABOUT": "О программе"
 	},
 	"POPUPS_DOMAIN_ALIAS": {
 		"TITLE_ADD_DOMAIN_ALIAS": "Добавить псевдоним",
@@ -114,6 +110,7 @@
 		"LABEL_DOMAIN": "Домен"
 	},
 	"POPUPS_DOMAIN": {
+		"BUTTON_AUTOCONFIG": "Определить настройки",
 		"TITLE_ADD_DOMAIN": "Добавить домен",
 		"TITLE_ADD_DOMAIN_WITH_NAME": "Добавить домен \"%NAME%\"",
 		"TITLE_EDIT_DOMAIN": "Редактировать домен \"%NAME%\"",
@@ -161,6 +158,9 @@
 		"RequestTimeout": "Истекло время запроса",
 		"InvalidToken": "Неверный токен запроса",
 		"AuthError": "Не удалось авторизоваться",
+		"InvalidInputArgument": "Неверный параметр",
+		"AccountNotAllowed": "Данный аккаунт не разрешен",
+		"DomainNotAllowed": "Данный домен не разрешен",
 		"DomainAlreadyExists": "Домен уже существует",
 		"UnknownError": "Неизвестная ошибка"
 	}

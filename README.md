@@ -1,7 +1,7 @@
 # petuja.email
 
 petuja.email is a webmail product from petuja Systems. This source targets
-**petuja.email 1.6.1**, based on **SnappyMail 2.38.2**,
+**petuja.email 1.7.0**, based on **SnappyMail 2.38.2**,
 which is derived from RainLoop Webmail Community Edition. Product and engine versions are maintained
 separately in `snappymail/v/0.0.0/app/petuja-product.json` and `package.json`.
 
@@ -29,7 +29,8 @@ The included Squire editor sources correspond to upstream fork commit
 `66d9fa9825017e44dc387dbb005d1e55d51a2da8`. To rebuild its bundled input,
 run `npm ci` and then `node build.js` in `vendors/squire2/`.
 The included OpenPGP.js fork sources correspond to commit
-`b2f9e6ca3d07333e7e53fe416c096075ff137b03`. To reproduce the shipped browser
+`b2f9e6ca3d07333e7e53fe416c096075ff137b03`, with the source fixes of OpenPGP.js
+5.11.2 and 5.11.3 (CVE-2025-47934) applied. To reproduce the shipped browser
 bundle with the pinned historical build inputs, run
 `node vendors/openpgp-5/rebuild.cjs /tmp/openpgp-rebuilt.js` and compare that
 file with `vendors/openpgp-5/dist/openpgp.js`. This needs npm registry access

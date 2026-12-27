@@ -210,7 +210,7 @@ export class JCard {
 			let splitStr = n.value[pos];
 			if (splitStr) {
 				// comma separated values separated by spaces
-				fnString += ' ' + splitStr.replace(',', ' ');
+				fnString += ' ' + String(splitStr).replace(',', ' ');
 			}
 		});
 		fnString = fnString.trim();

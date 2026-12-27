@@ -1,4 +1,4 @@
-/*! OpenPGP.js v5.11.1 - 2024-03-15 - this is LGPL licensed code, see LICENSE/our website https://openpgpjs.org/ for more information. */
+/*! OpenPGP.js v5.11.3 - 2024-03-15 - this is LGPL licensed code, see LICENSE/our website https://openpgpjs.org/ for more information. */
 var openpgp = (function (exports) {
   'use strict';
 
@@ -2761,7 +2761,7 @@ var openpgp = (function (exports) {
      * @memberof module:config
      * @property {String} versionString A version string to be included in armored messages
      */
-    versionString: 'OpenPGP.js 5.11.1',
+    versionString: 'OpenPGP.js 5.11.3',
     /**
      * @memberof module:config
      * @property {String} commentString A comment string to be included in armored messages
@@ -29591,12 +29591,13 @@ var openpgp = (function (exports) {
       if (literalDataList.length !== 1) {
         throw Error('Can only verify message with one literal data packet.');
       }
-      if (isArrayStream(msg.packets.stream)) {
-        msg.packets.push(...await readToEnd(msg.packets.stream, _ => _ || []));
+      let packets = msg.packets;
+      if (isArrayStream(packets.stream)) {
+        packets = packets.concat(await readToEnd(packets.stream, _ => _ || []));
       }
-      const onePassSigList = msg.packets.filterByTag(enums.packet.onePassSignature).reverse();
-      const signatureList = msg.packets.filterByTag(enums.packet.signature);
-      if (onePassSigList.length && !signatureList.length && util.isStream(msg.packets.stream) && !isArrayStream(msg.packets.stream)) {
+      const onePassSigList = packets.filterByTag(enums.packet.onePassSignature).reverse();
+      const signatureList = packets.filterByTag(enums.packet.signature);
+      if (onePassSigList.length && !signatureList.length && util.isStream(packets.stream) && !isArrayStream(packets.stream)) {
         await Promise.all(onePassSigList.map(async onePassSig => {
           onePassSig.correspondingSig = new Promise((resolve, reject) => {
             onePassSig.correspondingSigResolve = resolve;
@@ -29606,7 +29607,7 @@ var openpgp = (function (exports) {
           onePassSig.hashed = readToEnd(await onePassSig.hash(onePassSig.signatureType, literalDataList[0], undefined, false));
           onePassSig.hashed.catch(() => {});
         }));
-        msg.packets.stream = transformPair(msg.packets.stream, async (readable, writable) => {
+        packets.stream = transformPair(packets.stream, async (readable, writable) => {
           const reader = getReader(readable);
           const writer = getWriter(writable);
           try {
@@ -30583,7 +30584,7 @@ var openpgp = (function (exports) {
         result.signatures = await message.verify(verificationKeys, date, config$1);
       }
       result.data = format === 'binary' ? message.getLiteralData() : message.getText();
-      if (message.fromStream) linkStreams(result, message);
+      if (message.fromStream && !signature) linkStreams(result, message);
       if (expectSigned) {
         if (result.signatures.length === 0) {
           throw Error('Message is not signed');

@@ -14,6 +14,8 @@ class ActionsAdmin extends Actions
 		if (\is_dir(APP_PRIVATE_DATA . 'cache')) {
 			\MailSo\Base\Utils::RecRmDir(APP_PRIVATE_DATA.'cache');
 		}
+		// The administrator stays signed in
+		$this->saveAdminSession($this->getAdminAuthKey());
 		return $this->TrueResponse();
 	}
 
@@ -23,6 +25,11 @@ class ActionsAdmin extends Actions
 		unset($aConfig['version']);
 		unset($aConfig['plugins']);
 		unset($aConfig['webmail']['theme']);
+		// The page "Security" changes these, it asks for the password and a code
+		unset($aConfig['security']['admin_password'], $aConfig['security']['admin_totp']);
+		if (\strlen($aConfig['contacts']['pdo_password'][0])) {
+			$aConfig['contacts']['pdo_password'][0] = static::APP_DUMMY;
+		}
 		$aConfig['logs']['time_zone'][1] = '';
 		$aConfig['logs']['time_zone'][2] = \DateTimeZone::listIdentifiers();
 		$aConfig['login']['sign_me_auto'][2] = ['DefaultOff','DefaultOn','Unused'];
@@ -72,6 +79,9 @@ class ActionsAdmin extends Actions
 					$oConfig->SetTwoFactorRequired($bRequireTwoFactor);
 					continue;
 				}
+				if ('contacts' === $sSection && 'pdo_password' === $sKey && static::APP_DUMMY === $mValue) {
+					continue;
+				}
 				$oConfig->Set($sSection, $sKey, $mValue);
 			}
 		}
@@ -112,7 +122,13 @@ class ActionsAdmin extends Actions
 		$this->setConfigFromParams($oConfig, 'allowLanguagesOnLogin', 'login', 'allow_languages_on_login', 'bool');
 		$this->setConfigFromParams($oConfig, 'attachmentLimit', 'webmail', 'attachment_size_limit', 'int');
 
-		$this->setConfigFromParams($oConfig, 'loginDefaultDomain', 'login', 'default_domain', 'string');
+		$this->setConfigFromParams($oConfig, 'loginDefaultDomain', 'login', 'default_domain', 'string', function ($sDomain) {
+			$sDomain = \ltrim(\trim($sDomain), '@');
+			if ('' !== $sDomain && !\preg_match('/^[\p{L}\p{M}\p{N}._-]+$/uD', $sDomain)) {
+				throw new ClientException(Notifications::InvalidInputArgument);
+			}
+			return $sDomain;
+		});
 
 		$this->setConfigFromParams($oConfig, 'contactsEnable', 'contacts', 'enable', 'bool');
 		$this->setConfigFromParams($oConfig, 'contactsSync', 'contacts', 'allow_sync', 'bool');
@@ -174,7 +190,7 @@ class ActionsAdmin extends Actions
 			!$this->Config()->Get('security', 'allow_admin_panel', true) ||
 			$sLogin !== $this->Config()->Get('security', 'admin_login', '') ||
 			!$this->Config()->ValidatePassword($oPassword)
-			|| ($totp && !\SnappyMail\TOTP::Verify($totp, $this->GetActionParam('TOTP', ''))))
+			|| ($totp && !$this->useAdminCode($totp, (string) $this->GetActionParam('TOTP', ''))))
 		{
 			$this->LoggerAuthHelper(null, $sLogin, true);
 			$this->loginErrorDelay();
@@ -236,7 +252,6 @@ class ActionsAdmin extends Actions
 	{
 		$this->IsAdminLoggined();
 
-		$bResult = false;
 		$oConfig = $this->Config();
 
 		$oPassword = new \SnappyMail\SensitiveString($this->GetActionParam('Password', ''));
@@ -245,49 +260,42 @@ class ActionsAdmin extends Actions
 
 		$passfile = APP_PRIVATE_DATA.'admin_password.txt';
 
-		if ($oConfig->ValidatePassword($oPassword)) {
-			$sLogin = \trim($this->GetActionParam('Login', ''));
-			if (\strlen($sLogin)) {
-				$oConfig->Set('security', 'admin_login', $sLogin);
-			}
-
-			$oConfig->Set('security', 'admin_totp', $this->GetActionParam('TOTP', ''));
-
-			if (\strlen($oNewPassword)) {
-				$oConfig->SetPassword($oNewPassword);
-				if (\is_file($passfile) && \trim(\file_get_contents($passfile)) !== (string) $oNewPassword) {
-					\unlink($passfile);
-				}
-			}
-
-			$bResult = $oConfig->Save();
+		if (!$oConfig->ValidatePassword($oPassword)) {
+			throw new ClientException(Notifications::AuthError);
 		}
+
+		$sLogin = \trim($this->GetActionParam('Login', ''));
+		if (\strlen($sLogin)) {
+			$oConfig->Set('security', 'admin_login', $sLogin);
+		}
+
+		$sSecret = \trim($this->GetActionParam('TOTP', ''));
+		if (static::APP_DUMMY !== $sSecret) {
+			// Without a valid code nobody could sign in after a wrong scan
+			if (\strlen($sSecret) && (!\preg_match('/^[A-Z2-7]{16,}$/D', $sSecret)
+			 || !\SnappyMail\TOTP::Verify($sSecret, \trim($this->GetActionParam('TOTPCode', ''))))) {
+				throw new ClientException(Notifications::InvalidInputArgument);
+			}
+			$oConfig->Set('security', 'admin_totp', $sSecret);
+		}
+
+		if (\strlen($oNewPassword)) {
+			if (8 > \mb_strlen((string) $oNewPassword)) {
+				throw new ClientException(Notifications::InvalidInputArgument, null, 'The new password is too short');
+			}
+			$oConfig->SetPassword($oNewPassword);
+			if (\is_file($passfile) && \trim(\file_get_contents($passfile)) !== (string) $oNewPassword) {
+				\unlink($passfile);
+			}
+		}
+
+		$bResult = $oConfig->Save();
+		// Other sessions end, this one goes on
+		$bResult && $this->saveAdminSession($this->getAdminAuthKey());
 
 		return $this->DefaultResponse($bResult
 			? array('Weak' => \is_file($passfile))
 			: false);
-	}
-
-	// /?admin/Backup
-	public function DoAdminBackup() : void
-	{
-		try {
-			$this->IsAdminLoggined();
-			$file = \SnappyMail\Upgrade::backup();
-			\header('Content-Type: application/gzip');
-			\MailSo\Base\Http::setContentDisposition('attachment', ['filename' => \basename($file)]);
-			\header('Content-Transfer-Encoding: binary');
-			\header('Content-Length: ' . \filesize($file));
-			$fp = \fopen($file, 'rb');
-			\fpassthru($fp);
-			\unlink($file);
-		} catch (\Throwable $e) {
-			if (102 == $e->getCode()) {
-				\MailSo\Base\Http::StatusHeader(403);
-			}
-			echo $e->getMessage();
-		}
-		exit;
 	}
 
 	public function DoAdminInfo() : array
@@ -295,7 +303,8 @@ class ActionsAdmin extends Actions
 		$this->IsAdminLoggined();
 
 		$oCoreUpdater = new \SnappyMail\CoreUpdater();
-		$info = $oCoreUpdater->getLatestCoreInfo();
+		// Asks the server of SnappyMail, only of use when this installation can be updated
+		$info = $oCoreUpdater->canUpdateCore() ? $oCoreUpdater->getLatestCoreInfo() : null;
 
 		$sVersion = empty($info->version) ? '' : $info->version;
 
@@ -424,10 +433,39 @@ class ActionsAdmin extends Actions
 		return $this->DefaultResponse($QR->__toString());
 	}
 
+	/**
+	 * Accepts every code only once
+	 */
+	private function useAdminCode(string $sSecret, string $sCode) : bool
+	{
+		$iCounter = \SnappyMail\TOTP::MatchingCounter($sSecret, $sCode);
+		if (null === $iCounter) {
+			return false;
+		}
+		// Not in the cache: it can be cleared, and two requests could read it at once
+		$rFile = @\fopen(APP_PRIVATE_DATA . 'admin-code', 'c+');
+		if (!$rFile || !\flock($rFile, LOCK_EX)) {
+			$this->logWrite('The last used admin code can not be stored', \LOG_ERR);
+			return false;
+		}
+		@\chmod(APP_PRIVATE_DATA . 'admin-code', 0600);
+		$sKey = \md5($sSecret . APP_SALT);
+		$aUsed = \explode(' ', (string) \stream_get_contents($rFile));
+		if ($sKey === $aUsed[0] && $iCounter <= (int) ($aUsed[1] ?? 0)) {
+			return false;
+		}
+		return \rewind($rFile) && \ftruncate($rFile, 0) && \fwrite($rFile, "{$sKey} {$iCounter}") && \fflush($rFile);
+	}
+
+	private function saveAdminSession(string $sKey) : bool
+	{
+		return $sKey && $this->Cacher(null, true)->Set(KeyPathHelper::SessionAdminKey($sKey), $this->adminSessionValue());
+	}
+
 	private function setAdminAuthToken() : string
 	{
 		$sRand = \MailSo\Base\Utils::Sha1Rand();
-		if (!$this->Cacher(null, true)->Set(KeyPathHelper::SessionAdminKey($sRand), \time())) {
+		if (!$this->saveAdminSession($sRand)) {
 			throw new \RuntimeException('Failed to store admin token');
 		}
 		$sToken = Utils::EncodeKeyValuesQ(array('token', $sRand));
@@ -485,7 +523,7 @@ class ActionsAdmin extends Actions
 		if ($aResult['Auth']) {
 			$aResult['RequireTwoFactor'] = (bool) $oConfig->Get('security', 'require_two_factor_auth', false);
 			$aResult['adminLogin'] = (string)$oConfig->Get('security', 'admin_login', '');
-			$aResult['adminTOTP'] = (string)$oConfig->Get('security', 'admin_totp', '');
+			$aResult['adminTOTP'] = $oConfig->Get('security', 'admin_totp', '') ? static::APP_DUMMY : '';
 			$aResult['loginDefaultDomain'] = $oConfig->Get('login', 'default_domain', '');
 			$aResult['determineUserLanguage'] = (bool)$oConfig->Get('login', 'determine_user_language', true);
 			$aResult['determineUserDomain'] = (bool)$oConfig->Get('login', 'determine_user_domain', false);

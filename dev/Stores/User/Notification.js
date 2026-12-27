@@ -24,7 +24,7 @@ let DesktopNotifications = false,
 // Are Notifications supported in the service worker?
 if (WorkerNotifications) {
 	if (ServiceWorkerRegistration && ServiceWorkerRegistration.prototype.showNotification) {
-		/* Listen for close requests from the ServiceWorker */
+		/* The user clicked on a notification */
 		WorkerNotifications.addEventListener('message', event => {
 			const obj = JSON.parse(event.data);
 			'notificationclick' === obj?.action && dispatchMessage(obj.data);
@@ -73,14 +73,7 @@ export const NotificationUserStore = new class {
 				.then(() =>
 					WorkerNotifications.ready.then(registration =>
 						/* Show the notification */
-						registration
-							.showNotification(title, options)
-							.then(() =>
-								registration.getNotifications().then((/*notifications*/) => {
-									/* Send an empty message so the Worker knows who the client is */
-									registration.active.postMessage('');
-								})
-							)
+						registration.showNotification(title, options)
 					)
 				)
 				.catch(e => {

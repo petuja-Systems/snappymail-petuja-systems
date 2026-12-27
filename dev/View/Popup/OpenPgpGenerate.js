@@ -9,6 +9,7 @@ import { IdentityUserStore } from 'Stores/User/Identity';
 import { AbstractViewPopup } from 'Knoin/AbstractViews';
 
 import { SettingsCapa } from 'Common/Globals';
+import { getErrorMessage } from 'Common/Translator';
 
 export class OpenPgpGeneratePopupView extends AbstractViewPopup {
 	constructor() {
@@ -66,17 +67,20 @@ export class OpenPgpGeneratePopupView extends AbstractViewPopup {
 		this.submitRequest(true);
 		this.submitError('');
 
-		openpgp.generateKey(cfg).then(keyPair => {
+		openpgp.generateKey(cfg).then(async keyPair => {
 			if (keyPair) {
-				const fn = () => {
+				const fn = (iError, oData) => {
 					this.submitRequest(false);
 					this.close();
+					// The key pair is already saved in this browser
+					iError && alert(getErrorMessage(iError, oData));
 				};
 
-				OpenPGPUserStore.storeKeyPair(keyPair);
+				// Must be finished before the private key is removed for the server
+				await OpenPGPUserStore.storeKeyPair(keyPair);
 
 				keyPair.onServer = (this.backupPublicKey() ? 1 : 0) + (this.backupPrivateKey() ? 2 : 0);
-				keyPair.inGnuPG = (this.saveGnuPGPublic() ? 1 : 0) + (this.saveGnuPGPrivate() ? 2 : 0);
+				keyPair.inGnuPG = this.canGnuPG ? (this.saveGnuPGPublic() ? 1 : 0) + (this.saveGnuPGPrivate() ? 2 : 0) : 0;
 				if (keyPair.onServer || keyPair.inGnuPG) {
 					if (!this.backupPrivateKey() && !this.saveGnuPGPrivate()) {
 						delete keyPair.privateKey;

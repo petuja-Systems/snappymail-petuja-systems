@@ -139,8 +139,20 @@ class PGP extends Base implements \SnappyMail\PGP\PGPInterface
 	 */
 	public function decryptVerify(string $text, string &$plaintext) /*: array|false*/
 	{
-		// TODO: https://github.com/the-djmaze/snappymail/issues/89
-		return false;
+		$this->setInput($text);
+		if ($this->pinentries) {
+			$_ENV['PINENTRY_USER_DATA'] = \json_encode(\array_map('strval', $this->pinentries));
+		}
+		// gpg also fails when only the signature is bad or its key is unknown
+		$result = $this->exec(['--decrypt'], false);
+		$signatures = $result ? $this->getSignatures($result['status']) : [];
+		if (!$result || !\in_array('DECRYPTION_OKAY', $result['status'], true)
+		 || ($result['exitCode'] && !\array_filter($signatures, fn($signature) => $signature['status']))
+		) {
+			throw new \RuntimeException($result ? \implode(".\n", $result['errors']) : 'gpg failed');
+		}
+		$plaintext = $result['output'];
+		return $signatures;
 	}
 
 	/**
@@ -712,50 +724,53 @@ class PGP extends Base implements \SnappyMail\PGP\PGPInterface
 
 		$result = $this->exec($arguments);
 
+		return $result ? $this->getSignatures($result['status']) : [];
+	}
+
+	private function getSignatures(array $status) : array
+	{
 		$signatures = [];
-		if ($result) {
-			foreach ($result['status'] as $line) {
-				$tokens = \explode(' ', $line);
-				switch ($tokens[0])
-				{
-				case 'VERIFICATION_COMPLIANCE_MODE':
-				case 'TRUST_FULLY':
-					break;
+		foreach ($status as $line) {
+			$tokens = \explode(' ', $line);
+			switch ($tokens[0])
+			{
+			case 'VERIFICATION_COMPLIANCE_MODE':
+			case 'TRUST_FULLY':
+				break;
 
-				case 'EXPSIG':
-				case 'EXPKEYSIG':
-				case 'REVKEYSIG':
-				case 'BADSIG':
-				case 'ERRSIG':
-				case 'GOODSIG':
-					$signatures[] = [
-						'fingerprint' => '',
-						'validity' => 0,
-						'timestamp' => 0,
-						'status' => 'GOODSIG' === $tokens[0] ? 0 : 1,
-						'summary' => 'GOODSIG' === $tokens[0] ? 0 : 4,
-						'keyid' => $tokens[1],
-						'uid' => \rawurldecode(\implode(' ', \array_splice($tokens, 2))),
-						'valid' => false
-					];
-					break;
+			case 'EXPSIG':
+			case 'EXPKEYSIG':
+			case 'REVKEYSIG':
+			case 'BADSIG':
+			case 'ERRSIG':
+			case 'GOODSIG':
+				$signatures[] = [
+					'fingerprint' => '',
+					'validity' => 0,
+					'timestamp' => 0,
+					'status' => 'GOODSIG' === $tokens[0] ? 0 : 1,
+					'summary' => 'GOODSIG' === $tokens[0] ? 0 : 4,
+					'keyid' => $tokens[1],
+					// ERRSIG has algorithms instead
+					'uid' => 'ERRSIG' === $tokens[0] ? '' : \rawurldecode(\implode(' ', \array_splice($tokens, 2))),
+					'valid' => false
+				];
+				break;
 
-				case 'VALIDSIG':
-					$last = \array_key_last($signatures);
-					$signatures[$last]['fingerprint'] = $tokens[1];
-					$signatures[$last]['timestamp'] = (int) $tokens[3];
-					$signatures[$last]['expires'] = (int) $tokens[4];
-					$signatures[$last]['version'] = (int) $tokens[5];
-//					$signatures[$last]['reserved'] = (int) $tokens[6];
-//					$signatures[$last]['pubkey-algo'] = (int) $tokens[7];
-//					$signatures[$last]['hash-algo'] = (int) $tokens[8];
-//					$signatures[$last]['sig-class'] = $tokens[9];
-//					$signatures[$last]['primary-fingerprint'] = $tokens[10];
-					$signatures[$last]['valid'] = 0;
-				}
+			case 'VALIDSIG':
+				$last = \array_key_last($signatures);
+				$signatures[$last]['fingerprint'] = $tokens[1];
+				$signatures[$last]['timestamp'] = (int) $tokens[3];
+				$signatures[$last]['expires'] = (int) $tokens[4];
+				$signatures[$last]['version'] = (int) $tokens[5];
+//				$signatures[$last]['reserved'] = (int) $tokens[6];
+//				$signatures[$last]['pubkey-algo'] = (int) $tokens[7];
+//				$signatures[$last]['hash-algo'] = (int) $tokens[8];
+//				$signatures[$last]['sig-class'] = $tokens[9];
+//				$signatures[$last]['primary-fingerprint'] = $tokens[10];
+				$signatures[$last]['valid'] = 0;
 			}
 		}
-
 		return $signatures;
 	}
 
@@ -1209,7 +1224,8 @@ class PGP extends Base implements \SnappyMail\PGP\PGPInterface
 		return [
 			'output' => $outputBuffer,
 			'status' => $status,
-			'errors' => $errors
+			'errors' => $errors,
+			'exitCode' => $exitCode
 		];
 	}
 }

@@ -60,7 +60,12 @@ export class ContactsPopupView extends AbstractViewPopup {
 			'.e-contact-item .checkboxItem'
 		);
 
-		this.selector.on('ItemSelect', contact => this.populateViewContact(contact));
+		// It comes late, and again when the list was refreshed: that must not touch what is being edited
+		this.selector.on('ItemSelect', contact => {
+			const shown = this.contact();
+			(contact && (contact !== this.selectorContact() || (shown?.id() === contact.id() && shown.hasChanges())))
+				|| this.populateViewContact(contact);
+		});
 
 		this.selector.on('ItemGetUid', contact => contact ? contact.id() : '');
 
@@ -82,7 +87,11 @@ export class ContactsPopupView extends AbstractViewPopup {
 				| this.isSaving()
 		});
 
-		this.search.subscribe(() => this.reloadContactList());
+		this.search.subscribe(() => this.reloadContactList(true));
+
+		// The timed synchronization can bring newer versions of what the dialog shows
+		ContactUserStore.synced.subscribe(() => this.modalVisible()
+			&& !ContactUserStore.hasChecked() && !this.contact()?.hasChanges() && this.reloadContactList(false, true));
 
 		this.saveCommand = this.saveCommand.bind(this);
 
@@ -96,11 +105,18 @@ export class ContactsPopupView extends AbstractViewPopup {
 
 	newContact() {
 		this.populateViewContact(new ContactModel);
-		this.selectorContact(null);
+		this.selector.unselect();
 	}
 
 	deleteCommand() {
 		const contacts = this.contactsCheckedOrSelected();
+		contacts.length && AskPopupView.hidden() && AskPopupView.showModal([
+			i18n('CONTACTS/DELETE_CONFIRM', { COUNT: contacts.length }),
+			() => this.deleteContacts(contacts)
+		]);
+	}
+
+	deleteContacts(contacts) {
 		if (contacts.length) {
 			let selectorContact = this.selectorContact(),
 				uids = [],
@@ -113,6 +129,8 @@ export class ContactsPopupView extends AbstractViewPopup {
 				contact.deleted(true);
 				++count;
 			});
+			// Saving the form would create it again
+			uids.includes(this.contact()?.id()) && this.contact(null);
 			Remote.request('ContactsDelete',
 				(iError, oData) => {
 					if (iError) {
@@ -138,7 +156,7 @@ export class ContactsPopupView extends AbstractViewPopup {
 
 		this.contactsCheckedOrSelected().forEach(oContact => {
 			if (oContact) {
-				let name = (oContact.givenName() + ' ' + oContact.surName()).trim(),
+				let name = (oContact.givenName() + ' ' + oContact.surName()).trim() || oContact.formattedName(),
 					email,
 					addresses = oContact.email();
 				if (!oContact.sendToAll()) {
@@ -176,21 +194,29 @@ export class ContactsPopupView extends AbstractViewPopup {
 
 	saveContact(contact) {
 		const data = contact.toJSON();
-		if (data.jCard != JSON.stringify(contact.jCard)) {
+		if (contact.saving) {
+			// The answer brings the id and version that the next request needs
+			contact.saveAgain = true;
+		} else if (data.jCard !== contact.savedJSON) {
+			contact.saving = true;
 			this.isSaving(true);
 			Remote.request('ContactSave',
 				(iError, oData) => {
 					if (iError) {
 						alert(oData?.message || getNotification(iError));
 					} else if (oData.Result.ResultID) {
-						if (contact.id()) {
-							contact.id(oData.Result.ResultID);
-							contact.jCard = JSON.parse(data.jCard);
-						} else {
-							this.reloadContactList(); // TODO: remove when e-contact-foreach is dynamic
-						}
+						contact.id(oData.Result.ResultID);
+						contact.version = oData.Result.version || '';
+						contact.stored(data.jCard);
+						oData.Result.keptBoth && alert(i18n('CONTACTS/SYNC_KEPT_BOTH'));
+						// TODO: remove when e-contact-foreach is dynamic
+						(!oData.Result.keptBoth && ContactUserStore.includes(contact)) || this.reloadContactList();
 					}
-					this.isSaving(false);
+					this.isSaving(contact.saving = false);
+					if (contact.saveAgain) {
+						contact.saveAgain = false;
+						this.saveContact(contact);
+					}
 				}, data
 			);
 		}
@@ -228,8 +254,9 @@ export class ContactsPopupView extends AbstractViewPopup {
 
 	/**
 	 * @param {boolean=} dropPagePosition = false
+	 * @param {boolean=} refreshForm = false
 	 */
-	reloadContactList(dropPagePosition = false) {
+	reloadContactList(dropPagePosition = false, refreshForm = false) {
 		let offset = (this.contactsPage() - 1) * CONTACTS_PER_PAGE;
 
 		if (dropPagePosition) {
@@ -257,6 +284,12 @@ export class ContactsPopupView extends AbstractViewPopup {
 				this.contactsCount(0 < count ? count : 0);
 
 				ContactUserStore(list);
+
+				const shown = refreshForm && this.contact(),
+					fresh = shown && !shown.hasChanges() && list.find(item => shown.id() && item.id() == shown.id());
+				if (fresh && fresh.version !== shown.version) {
+					this.contact(fresh);
+				}
 
 				ContactUserStore.loading(false);
 			},
@@ -309,6 +342,10 @@ export class ContactsPopupView extends AbstractViewPopup {
 					this.reloadContactList();
 					if (!id || !result || !data || !data.Result) {
 						alert(i18n('CONTACTS/ERROR_IMPORT_FILE'));
+					} else if (data.importFailed) {
+						alert(i18n('CONTACTS/IMPORT_FAILED', { COUNT: data.importFailed }));
+					} else if (data.importWithoutAddresses) {
+						alert(i18n('CONTACTS/IMPORT_NO_ADDRESS'));
 					}
 				});
 			}

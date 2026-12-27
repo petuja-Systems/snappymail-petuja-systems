@@ -78,7 +78,6 @@
 		</menu>
 	</div>
 	<div class="btn-group dropdown onCheckedHide" data-bind="visible: !sortSupported()">
-		<div id="no-sort-list" class="btn ui-icon" data-i18n="[title]MESSAGE_LIST/NO_SORT" data-ui-icon="x"></div>
 	</div>
 	<div class="btn-group dropdown onCheckedHide" data-bind="visible: sortSupported(), registerBootstrapDropdown: true">
 		<button type="button" id="sort-list-dropdown-id" class="btn dropdown-toggle ui-icon" aria-haspopup="menu" data-i18n="[title]MESSAGE_LIST/SORT">
@@ -114,6 +113,7 @@
 	</div>
 </div>
 
+<h1 class="visually-hidden" data-bind="text: folderTitle"></h1>
 <div class="messageList g-ui-user-select-none" data-bind="css: {'hideMessageListCheckbox': !useCheckboxesInList() }">
 	<div class="second-toolbar thm-message-list-top-toolbar">
 		<button type="button" class="checkboxCheckAll" data-i18n="[aria-label]SHORTCUTS_HELP/LABEL_CHECK_ALL" data-bind="attr: {'data-ui-icon': checkAll() ? (isIncompleteChecked() ? 'square-dashed' : 'square-check') : 'square'}"></button>
@@ -147,8 +147,9 @@
 		<!-- ko if: listGrouped -->
 		<div class="messageListPlace" data-bind="dragmessages: 1, i18nUpdate: groupedList, foreach: groupedList" draggable="true">
 			<button type="button" class="groupLabel" data-bind="text: label, click: $root.groupSearch" data-i18n="[title]GLOBAL/SEARCH"></button>
-			<!-- ko foreach: messages -->
-			<div class="messageListItem" data-bind="css: lineAsCss(), attr: {title: preview}">
+			<div role="listbox" aria-multiselectable="true" data-bind="attr: {'aria-label': label}, foreach: messages">
+			<div class="messageListItem" role="option" tabindex="-1" data-bind="css: lineAsCss(), attr: {title: preview, 'aria-selected': checked() || selected() ? 'true' : 'false'}">
+				<span class="visually-hidden" data-bind="text: stateText()"></span>
 				<div class="messageCheckbox">
 					<div class="checkboxMessage" data-bind="attr: {'data-ui-icon': checked() ? 'square-check' : 'square'}"></div>
 				</div><div>
@@ -163,12 +164,13 @@
 					<time data-bind="attr:{'data-time-format':$root.timeFormat()}, time: dateTimestamp"></time>
 				</div>
 			</div>
-			<!-- /ko -->
+			</div>
 		</div>
 		<!-- /ko -->
 		<!-- ko ifnot: listGrouped -->
-		<div class="messageListPlace" data-bind="dragmessages: 1, foreach: messageList" draggable="true">
-			<div class="messageListItem" data-bind="css: lineAsCss(), attr:{title:preview}">
+		<div class="messageListPlace" role="listbox" aria-multiselectable="true" data-i18n="[aria-label]SHORTCUTS_HELP/TAB_MESSAGE_LIST" data-bind="dragmessages: 1, foreach: messageList" draggable="true">
+			<div class="messageListItem" role="option" tabindex="-1" data-bind="css: lineAsCss(), attr: {title: preview, 'aria-selected': checked() || selected() ? 'true' : 'false'}">
+				<span class="visually-hidden" data-bind="text: stateText()"></span>
 				<div class="messageCheckbox">
 					<div class="checkboxMessage" data-bind="attr: {'data-ui-icon': checked() ? 'square-check' : 'square'}"></div>
 				</div><div data-bind="attr:{style:indent()}, css:{reply:indent()}">

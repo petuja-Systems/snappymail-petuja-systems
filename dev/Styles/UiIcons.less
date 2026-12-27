@@ -7,11 +7,13 @@
 	margin-inline-end: @spacing;
 	background-color: currentColor;
 	vertical-align: -0.125em;
-	-webkit-mask-image: url("../../images/ui-icons/@{name}.svg");
+	// Part of the style sheet, so no button is empty while a file is loading or missing
+	--ui-icon: data-uri("image/svg+xml;charset=UTF-8", "../../snappymail/v/0.0.0/static/images/ui-icons/@{name}.svg");
+	-webkit-mask-image: var(--ui-icon);
 	-webkit-mask-position: center;
 	-webkit-mask-repeat: no-repeat;
 	-webkit-mask-size: contain;
-	mask-image: url("../../images/ui-icons/@{name}.svg");
+	mask-image: var(--ui-icon);
 	mask-position: center;
 	mask-repeat: no-repeat;
 	mask-size: contain;
@@ -46,6 +48,9 @@
 }
 [data-ui-icon="audio-lines"]::before {
 	.ui-icon-pseudo(audio-lines);
+}
+[data-ui-icon="baseline"]::before {
+	.ui-icon-pseudo(baseline);
 }
 [data-ui-icon="calendar-days"]::before {
 	.ui-icon-pseudo(calendar-days);
@@ -140,6 +145,9 @@
 [data-ui-icon="grip-vertical"]::before {
 	.ui-icon-pseudo(grip-vertical);
 }
+[data-ui-icon="highlighter"]::before {
+	.ui-icon-pseudo(highlighter);
+}
 [data-ui-icon="image"]::before {
 	.ui-icon-pseudo(image);
 }
@@ -148,6 +156,12 @@
 }
 [data-ui-icon="inbox"]::before {
 	.ui-icon-pseudo(inbox);
+}
+[data-ui-icon="indent-decrease"]::before {
+	.ui-icon-pseudo(indent-decrease);
+}
+[data-ui-icon="indent-increase"]::before {
+	.ui-icon-pseudo(indent-increase);
 }
 [data-ui-icon="info"]::before {
 	.ui-icon-pseudo(info);
@@ -215,6 +229,12 @@
 [data-ui-icon="phone"]::before {
 	.ui-icon-pseudo(phone);
 }
+[data-ui-icon="pilcrow-left"]::before {
+	.ui-icon-pseudo(pilcrow-left);
+}
+[data-ui-icon="pilcrow-right"]::before {
+	.ui-icon-pseudo(pilcrow-right);
+}
 [data-ui-icon="play"]::before {
 	.ui-icon-pseudo(play);
 }
@@ -230,8 +250,14 @@
 [data-ui-icon="printer"]::before {
 	.ui-icon-pseudo(printer);
 }
+[data-ui-icon="quote"]::before {
+	.ui-icon-pseudo(quote);
+}
 [data-ui-icon="redo-2"]::before {
 	.ui-icon-pseudo(redo-2);
+}
+[data-ui-icon="remove-formatting"]::before {
+	.ui-icon-pseudo(remove-formatting);
 }
 [data-ui-icon="reply"]::before {
 	.ui-icon-pseudo(reply);

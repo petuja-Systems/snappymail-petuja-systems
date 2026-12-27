@@ -6,14 +6,14 @@
 
 	<div class="tabs">
 
+		<div role="tablist" class="visually-hidden" aria-owns="tab-help1-label tab-help2-label tab-help3-label tab-help4-label"></div>
 		<input type="radio" name="helptabs" id="tab-help1" checked>
-		<label for="tab-help1"
+		<label id="tab-help1-label" for="tab-help1"
 			role="tab"
 			aria-selected="true"
-			aria-controls="panel1"
 			tabindex="0"
 			data-i18n="SHORTCUTS_HELP/TAB_MAILBOX"></label>
-		<div class="tab-content" role="tabpanel" aria-hidden="false">
+		<div class="tab-content" role="tabpanel">
 			<table class="table table-striped table-bordered" style="border-radius: 0 4px 4px 4px">
 			<tbody>
 				<tr><td></td><td data-i18n="SHORTCUTS_HELP/LABEL_OPEN_USER_DROPDOWN"></td><td>M</td></tr>
@@ -27,13 +27,12 @@
 		</div>
 
 		<input type="radio" name="helptabs" id="tab-help2">
-		<label for="tab-help2"
+		<label id="tab-help2-label" for="tab-help2"
 			role="tab"
 			aria-selected="false"
-			aria-controls="panel2"
 			tabindex="0"
 			data-i18n="SHORTCUTS_HELP/TAB_MESSAGE_LIST"></label>
-		<div class="tab-content" role="tabpanel" aria-hidden="true">
+		<div class="tab-content" role="tabpanel">
 			<table class="table table-striped table-bordered">
 			<tbody>
 				<tr><td class="ui-icon" data-ui-icon="square-check"></td><td data-i18n="SHORTCUTS_HELP/LABEL_CHECK_ALL"></td><td><!-- ko text: metaKey --><!-- /ko --> + A</td></tr>
@@ -54,13 +53,12 @@
 		</div>
 
 		<input type="radio" name="helptabs" id="tab-help3">
-		<label for="tab-help3"
+		<label id="tab-help3-label" for="tab-help3"
 			role="tab"
 			aria-selected="false"
-			aria-controls="panel3"
 			tabindex="0"
 			data-i18n="SHORTCUTS_HELP/TAB_MESSAGE_VIEW"></label>
-		<div class="tab-content" role="tabpanel" aria-hidden="true">
+		<div class="tab-content" role="tabpanel">
 			<table class="table table-striped table-bordered">
 			<tbody>
 				<tr><td data-i18n="SHORTCUTS_HELP/LABEL_FULLSCREEN_TOGGLE"></td><td>Enter, Open</td></tr>
@@ -74,13 +72,12 @@
 		</div>
 
 		<input type="radio" name="helptabs" id="tab-help4">
-		<label for="tab-help4"
+		<label id="tab-help4-label" for="tab-help4"
 			role="tab"
 			aria-selected="false"
-			aria-controls="panel4"
 			tabindex="0"
 			data-i18n="SHORTCUTS_HELP/TAB_COMPOSE"></label>
-		<div class="tab-content" role="tabpanel" aria-hidden="true">
+		<div class="tab-content" role="tabpanel">
 			<table class="table table-striped table-bordered">
 			<tbody>
 				<tr><td data-i18n="SHORTCUTS_HELP/LABEL_OPEN_COMPOSE_POPUP"></td><td>W, C, New</td></tr>

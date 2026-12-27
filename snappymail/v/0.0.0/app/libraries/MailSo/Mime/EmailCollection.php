@@ -17,11 +17,14 @@ namespace MailSo\Mime;
  */
 class EmailCollection extends \MailSo\Base\Collection
 {
-	function __construct($mEmailAddresses = '')
+	/**
+	 * @param string $sCharset Of names in a received header that are neither UTF-8 nor encoded
+	 */
+	function __construct($mEmailAddresses = '', string $sCharset = '')
 	{
 		if (\is_string($mEmailAddresses)) {
 			parent::__construct();
-			$this->parseEmailAddresses($mEmailAddresses);
+			$this->parseEmailAddresses($mEmailAddresses, $sCharset);
 		} else {
 			parent::__construct($mEmailAddresses);
 		}
@@ -62,7 +65,7 @@ class EmailCollection extends \MailSo\Base\Collection
 		return $this->ToString();
 	}
 
-	private function parseEmailAddresses(string $sRawEmails) : void
+	private function parseEmailAddresses(string $sRawEmails, string $sCharset) : void
 	{
 //		$sRawEmails = \MailSo\Base\Utils::Trim($sRawEmails);
 		$sRawEmails = \trim($sRawEmails);
@@ -87,7 +90,7 @@ class EmailCollection extends \MailSo\Base\Collection
 			try
 			{
 				$this->append(
-					Email::Parse(\substr($sRawEmails, $iEmailStartPos, $iCurrentPos - $iEmailStartPos))
+					Email::Parse(\substr($sRawEmails, $iEmailStartPos, $iCurrentPos - $iEmailStartPos), $sCharset)
 				);
 			}
 			catch (\Throwable $oException) {}

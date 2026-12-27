@@ -49,6 +49,9 @@ abstract class DateTimeHelper
 		// Add optional seconds
 		$sDateTime = \preg_replace('/ ([0-9]+:[0-9]+) /', ' $1:00 ', $sDateTime);
 		$sDateTime = \trim($sDateTime);
+		// RFC 2822 4.3, a year with two digits
+		$sDateTime = \preg_replace_callback('/^(\d+\s+[a-z]+\s+)(\d\d)(?=\s)/i',
+			fn($aMatch) => $aMatch[1] . (50 > (int) $aMatch[2] ? '20' : '19') . $aMatch[2], $sDateTime);
 		$oDateTime =
 			// Using O (difference to Greenwich time (GMT) without colon between hours and minutes)
 			\DateTime::createFromFormat('d M Y H:i:s O', $sDateTime, static::GetUtcTimeZoneObject())
@@ -57,8 +60,9 @@ abstract class DateTimeHelper
 		// 398045302 is 1982-08-13 00:08:22 the date RFC 822 was created
 		if (!$oDateTime || 398045302 > $oDateTime->getTimestamp()) {
 			\SnappyMail\Log::notice('', "Failed to parse RFC 2822 date '{$sDateTime}'");
+			return 0;
 		}
-		return $oDateTime ? $oDateTime->getTimestamp() : 0;
+		return $oDateTime->getTimestamp();
 	}
 
 	/**

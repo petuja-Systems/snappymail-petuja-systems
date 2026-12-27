@@ -42,13 +42,11 @@
 		 */
 		getDataFromFile = oFile =>
 		{
-			return oFile.size
-				? {
-					fileName: (oFile.name || '').replace(/^.*\/([^/]*)$/, '$1'),
-					size: oFile.size,
-					file: oFile
-				}
-				: null; // Folder
+			return {
+				fileName: (oFile.name || '').replace(/^.*\/([^/]*)$/, '$1'),
+				size: oFile.size,
+				file: oFile
+			};
 		},
 
 		eventContainsFiles = oEvent => oEvent.dataTransfer.types.includes('Files');
@@ -163,8 +161,10 @@
 							timerStop();
 							oEvent.preventDefault();
 							if (el.contains(oEvent.target)) {
+								const folders = [...(oEvent.dataTransfer.items || [])].map(item => item.webkitGetAsEntry?.())
+									.filter(entry => entry?.isDirectory).map(entry => entry.name);
 								getDataFromFiles(
-									oEvent.files || oEvent.dataTransfer.files,
+									[...oEvent.dataTransfer.files].filter(oFile => !folders.includes(oFile.name)),
 									oFile => {
 										if (oFile) {
 											self.addFile(oFile);

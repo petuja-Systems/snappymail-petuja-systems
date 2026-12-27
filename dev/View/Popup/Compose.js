@@ -91,10 +91,7 @@ const
 		}
 	},
 
-	findIdentity = addresses => {
-		addresses = addresses.map(item => item.email);
-		return IdentityUserStore.find(item => addresses.includes(item.email()));
-	},
+	findIdentity = IdentityUserStore.findByEmails,
 
 	/**
 	 * @param {Function} fKoValue
@@ -259,6 +256,8 @@ export class ComposePopupView extends AbstractViewPopup {
 
 			doSign: false,
 			doEncrypt: false,
+			// Contains the text of an encrypted message, it must not go out readable by accident
+			fromEncrypted: false,
 
 			draftsFolder: '',
 			draftUid: 0,
@@ -332,11 +331,13 @@ export class ComposePopupView extends AbstractViewPopup {
 			attachmentsInError: () => this.attachments.filter(item => item?.error()),
 
 			attachmentsCount: () => this.attachments().length,
-			attachmentsInErrorCount: () => this.attachmentsInError.length,
-			attachmentsInProcessCount: () => this.attachmentsInProcess.length,
+			attachmentsInErrorCount: () => this.attachmentsInError().length,
+			attachmentsInProcessCount: () => this.attachmentsInProcess().length,
 			isDraft: () => this.draftsFolder() && this.draftUid(),
 
 			canEncrypt: () => this.encryptOptions().length,
+			// Without a key the user must be able to see and switch off that it is required
+			showEncrypt: () => this.canEncrypt() || this.fromEncrypted(),
 			canMailvelope: () => this.encryptOptions.includes('Mailvelope'),
 			canSign: () => this.signOptions().length,
 
@@ -366,7 +367,7 @@ export class ComposePopupView extends AbstractViewPopup {
 			currentIdentity: value => {
 				if (value) {
 					this.from(value.formattedName());
-					this.doEncrypt(value.pgpEncrypt() || SettingsUserStore.pgpEncrypt());
+					this.doEncrypt(this.fromEncrypted() || value.pgpEncrypt() || SettingsUserStore.pgpEncrypt());
 					this.doSign(value.pgpSign() || SettingsUserStore.pgpSign());
 				}
 			},
@@ -454,7 +455,8 @@ export class ComposePopupView extends AbstractViewPopup {
 		});
 
 		decorateKoCommands(this, {
-			sendCommand: self => self.canBeSentOrSaved(),
+			// Not a second time when only the copy could not be saved
+			sendCommand: self => self.canBeSentOrSaved() && !self.sendSuccessButSaveError(),
 			saveCommand: self => self.canBeSentOrSaved(),
 			deleteCommand: self => self.isDraft(),
 			skipCommand: self => self.canBeSentOrSaved(),
@@ -495,6 +497,16 @@ export class ComposePopupView extends AbstractViewPopup {
 			this.emptyToError(true);
 		}
 
+		// The server refuses the message, but can not say what to change
+		const invalid = [this.to, this.cc, this.bcc]
+			.flatMap(field => addressparser(field())).flatMap(item => item.group || item)
+			.map(item => new EmailModel(item.email, item.name)).find(address => !address.canReceive());
+		if (invalid) {
+			this.sendError(true);
+			this.sendErrorDesc(i18n('COMPOSE/INVALID_ADDRESS', { ADDRESS: invalid.toLine() }));
+			return;
+		}
+
 		if (!this.emptyToError() && !this.attachmentsInErrorError() && !this.attachmentsInProcessError()) {
 			const sSentFolder = this.sentFolder();
 			if ('' === sSentFolder) {
@@ -508,9 +520,11 @@ export class ComposePopupView extends AbstractViewPopup {
 				};
 				const sendFailed = (iError, data) => {
 					this.sendError(true);
-					this.sendErrorDesc(
+					// The server can still be sending it
+					this.sendErrorDesc(Notifications.RequestTimeout === iError ? i18n('COMPOSE/SEND_TIMEOUT') :
 						getNotification(iError, data?.message, Notifications.CantSendMessage)
-						+ "\n" + (data?.messageAdditional || data?.message)
+						// The browser describes its own errors in English
+						+ (data instanceof Error ? '' : "\n" + (data?.messageAdditional || data?.message || ''))
 					);
 				};
 				try {
@@ -525,7 +539,9 @@ export class ComposePopupView extends AbstractViewPopup {
 									// Another message can be open now, it must not be closed
 									iError && alertError(params, Notifications.CantSaveMessage === iError
 										? i18n('COMPOSE/SAVED_ERROR_ON_SEND')
-										: getNotification(Notifications.CantSendMessage)
+										: Notifications.RequestTimeout === iError
+											? i18n('COMPOSE/SEND_TIMEOUT')
+											: getNotification(Notifications.CantSendMessage)
 									);
 									setFolderETag(params.saveFolder, '');
 									reloadDraftFolder();
@@ -586,7 +602,7 @@ export class ComposePopupView extends AbstractViewPopup {
 								reloadDraftFolder();
 							},
 							params,
-							30000
+							200000
 						);
 					};
 
@@ -605,7 +621,9 @@ export class ComposePopupView extends AbstractViewPopup {
 			if (FolderUserStore.draftsFolderNotEnabled()) {
 				showScreenPopup(FolderSystemPopupView, [FolderType.Drafts]);
 			} else {
-				this.savedError(false);
+				// Tell only once that saving does not work
+				const repeated = this.bAutosave && this.savedError();
+				repeated || this.savedError(false);
 				this.saving(true);
 				this.autosaveStart();
 				const message = this.oMessageKey;
@@ -626,6 +644,7 @@ export class ComposePopupView extends AbstractViewPopup {
 							if (!iError) {
 								if (oData.Result.folder && oData.Result.uid) {
 									result = true;
+									this.savedError(false);
 
 									if (this.bFromDraft) {
 										const message = MessageUserStore.message();
@@ -646,9 +665,10 @@ export class ComposePopupView extends AbstractViewPopup {
 								}
 							}
 
-							if (!result) {
+							if (!result && !repeated) {
 								this.savedError(true);
-								this.savedErrorDesc(getNotification(Notifications.CantSaveMessage));
+								this.savedErrorDesc((getNotification(Notifications.CantSaveMessage)
+									+ '\n' + (oData?.messageAdditional || '')).trim());
 							}
 
 							reloadDraftFolder();
@@ -710,9 +730,10 @@ export class ComposePopupView extends AbstractViewPopup {
 				&& !FolderUserStore.draftsFolderNotEnabled()
 				&& SettingsUserStore.allowDraftAutosave()
 				&& !this.isEmptyForm(false)
-				&& !this.savedError()
 			) {
+				this.bAutosave = true;
 				this.saveCommand();
+				this.bAutosave = false;
 			}
 
 			this.autosaveStart();
@@ -841,7 +862,7 @@ export class ComposePopupView extends AbstractViewPopup {
 						.replace(/\s{1,2}?{{FROM}}/g, '')
 						.replace(/\s{1,2}?{{FROM-FULL}}/g, '');
 				}
-				signature.length && editor.setSignature(signature, isHtml, !!identity.signatureInsertBefore());
+				editor.setSignature(signature, isHtml, !!identity.signatureInsertBefore());
 			});
 		}
 	}
@@ -918,7 +939,7 @@ export class ComposePopupView extends AbstractViewPopup {
 
 		if (mEmail) {
 //			excludeEmail.add(mEmail);
-			excludeEmail[mEmail] = true;
+			excludeEmail[mEmail.toLowerCase()] = true;
 		}
 
 		this.reset();
@@ -934,6 +955,7 @@ export class ComposePopupView extends AbstractViewPopup {
 						/* || findIdentity(oLastMessage.deliveredTo)*/;
 					break;
 				case ComposeType.Draft:
+				case ComposeType.EditAsNew:
 					identity = findIdentity(oLastMessage.from.concat(oLastMessage.replyTo));
 					break;
 				// no default
@@ -943,8 +965,10 @@ export class ComposePopupView extends AbstractViewPopup {
 		identity = identity || IdentityUserStore()[0];
 		if (identity) {
 //			excludeEmail.add(identity.email());
-			excludeEmail[identity.email()] = true;
+			excludeEmail[identity.email().toLowerCase()] = true;
 		}
+		const ownEmails = { ...excludeEmail };
+		IdentityUserStore.forEach(item => ownEmails[item.email().toLowerCase()] = true);
 
 		if (arrayLength(options.to)) {
 			this.to(emailArrayToStringLineHelper(options.to));
@@ -957,6 +981,8 @@ export class ComposePopupView extends AbstractViewPopup {
 		if (arrayLength(options.bcc)) {
 			this.bcc(emailArrayToStringLineHelper(options.bcc));
 		}
+
+		this.fromEncrypted(!!(options.mode && (oLastMessage?.pgpEncrypted() || oLastMessage?.smimeEncrypted())));
 
 		if (options.mode && oLastMessage) {
 			let usePlain,
@@ -975,7 +1001,7 @@ export class ComposePopupView extends AbstractViewPopup {
 					if (ComposeType.Reply === options.mode) {
 						this.to(emailArrayToStringLineHelper(oLastMessage.replyEmails(excludeEmail)));
 					} else {
-						let parts = oLastMessage.replyAllEmails(excludeEmail);
+						let parts = oLastMessage.replyAllEmails(excludeEmail, ownEmails);
 						this.to(emailArrayToStringLineHelper(parts[0]));
 						this.cc(emailArrayToStringLineHelper(parts[1]));
 					}
@@ -1018,6 +1044,15 @@ export class ComposePopupView extends AbstractViewPopup {
 					this.aDraftInfo = 3 === arrayLength(aDraftInfo) ? aDraftInfo : null;
 					this.sInReplyTo = oLastMessage.inReplyTo;
 					this.sReferences = oLastMessage.references;
+					this.markAsImportant(1 === oLastMessage.priority);
+					if (ComposeType.Draft === options.mode) {
+						this.requestReadReceipt(!!oLastMessage.readReceipt);
+						const draftOptions = oLastMessage.headers().valueByName('X-Draft-Options');
+						if (draftOptions) {
+							this.requestDsn(draftOptions.includes('dsn=1'));
+							this.requireTLS(draftOptions.includes('tls=1'));
+						}
+					}
 					break;
 
 //				case ComposeType.Empty:
@@ -1075,6 +1110,10 @@ export class ComposePopupView extends AbstractViewPopup {
 
 			this.editor(editor => {
 				usePlain ? (editor.modePlain() | editor.setPlain(sText)) : editor.setHtml(sText);
+				if ([ComposeType.Draft, ComposeType.EditAsNew].includes(options.mode)) {
+					// A saved text has its signature already
+					editor.findSignature(identity?.signature() || '');
+				}
 				this.setSignature(identity, options.mode);
 				this.setFocusInPopup();
 			});
@@ -1129,6 +1168,12 @@ export class ComposePopupView extends AbstractViewPopup {
 		}
 
 		this.currentIdentity(identity);
+
+		if (this.bFromDraft) {
+			// Not again what the identity adds to a new message
+			this.bcc(emailArrayToStringLineHelper(oLastMessage.bcc));
+			this.replyTo(emailArrayToStringLineHelper(oLastMessage.replyTo));
+		}
 	}
 
 	setFocusInPopup() {
@@ -1239,7 +1284,7 @@ export class ComposePopupView extends AbstractViewPopup {
 							.waiting(false)
 							.uploading(false)
 							.complete(true)
-							.error(error + '\n' + response.message);
+							.error(error + (response.message ? '\n' + response.message : ''));
 					} else if (attachmentJson) {
 						attachment
 							.waiting(false)
@@ -1316,7 +1361,6 @@ export class ComposePopupView extends AbstractViewPopup {
 				message.size
 			);
 			attachment.fromMessage = true;
-			attachment.complete(true);
 			this.addAttachment(attachment);
 		}
 	}
@@ -1414,6 +1458,7 @@ export class ComposePopupView extends AbstractViewPopup {
 		this.aDraftInfo = null;
 		this.sInReplyTo = '';
 		this.bFromDraft = false;
+		this.fromEncrypted(false);
 		this.sReferences = '';
 
 		this.sendError(false);
@@ -1482,9 +1527,11 @@ export class ComposePopupView extends AbstractViewPopup {
 		this.signOptions(options);
 	}
 
-	async initEncrypt() {
-		const recipients = this.allRecipients(),
-			options = [];
+	/**
+	 * What can encrypt to all these addresses, except Mailvelope that has its own window
+	 */
+	encryptOptionsFor(recipients) {
+		const options = [];
 
 		if (recipients.length) {
 			GnuPGUserStore.hasPublicKeyForEmails(recipients)
@@ -1495,14 +1542,23 @@ export class ComposePopupView extends AbstractViewPopup {
 
 			const count = recipients.length,
 				identity = this.currentIdentity(),
-				from = (identity.smimeKey() && identity.smimeCertificate()) ? identity.email() : null;
+				from = (identity.smimeKey() && identity.smimeCertificate()) ? identity.email().toLowerCase() : null;
 			count
 				&& count === recipients.filter(email =>
-					email == from
-					|| SMimeUserStore.find(certificate => email == certificate.emailAddress && certificate.smimeencrypt)
+					email.toLowerCase() === from
+					|| SMimeUserStore.encryptFor(email).length
 				).length
 				&& options.push('S/MIME');
+		}
 
+		return options;
+	}
+
+	async initEncrypt() {
+		const recipients = this.allRecipients(),
+			options = this.encryptOptionsFor(recipients);
+
+		if (recipients.length) {
 			if (await MailvelopeUserStore.hasPublicKeyForEmails(recipients)) {
 				options.push('Mailvelope');
 			} else {
@@ -1574,8 +1630,15 @@ export class ComposePopupView extends AbstractViewPopup {
 			},
 			recipients = draft ? [identity.email()] : this.allRecipients(),
 			signOptions = !draft && this.doSign() && this.signOptions(),
-			encryptOptions = this.doEncrypt() && this.encryptOptions(),
+			mustEncrypt = this.doEncrypt() && this.fromEncrypted(),
+			// Such a draft is encrypted for the sender only, a recipient without a key does not matter yet
+			encryptOptions = this.doEncrypt()
+				&& (mustEncrypt && draft ? this.encryptOptionsFor(recipients) : this.encryptOptions()),
 			isHtml = this.oEditor.isHtml();
+
+		if (mustEncrypt && 'mailvelope' !== this.viewArea() && !encryptOptions.some(name => 'Mailvelope' !== name)) {
+			throw i18n('COMPOSE/ENCRYPT_KEY_MISSING');
+		}
 
 		if (isHtml) {
 			do {
@@ -1627,14 +1690,14 @@ export class ComposePopupView extends AbstractViewPopup {
 					try {
 						// Doesn't sign attachments
 						let signed = new MimePart;
-						signed.headers['Content-Type'] =
-							'multipart/signed; micalg="pgp-sha256"; protocol="application/pgp-signature"';
 						signed.headers['Content-Transfer-Encoding'] = '7Bit';
 						signed.children.push(data);
 						let signature = new MimePart;
 						signature.headers['Content-Type'] = 'application/pgp-signature; name="signature.asc"';
 						signature.headers['Content-Transfer-Encoding'] = '7Bit';
 						signature.body = await OpenPGPUserStore.sign(data.toString(), signOptions[i][1], 1);
+						signed.headers['Content-Type'] = 'multipart/signed; micalg="'
+							+ await OpenPGPUserStore.micalg(signature.body) + '"; protocol="application/pgp-signature"';
 						signed.children.push(signature);
 						isSigned = true;
 						params.html = params.plain = '';
@@ -1676,11 +1739,13 @@ export class ComposePopupView extends AbstractViewPopup {
 							pass.remember && Passphrases.handle(identity, pass.password);
 							isSigned = true;
 						}
+					} else {
+						isSigned = true;
 					}
 				}
 			}
 			if (signOptions.length && !isSigned) {
-				throw 'Signing failed';
+				throw i18n('CRYPTO/SIGN_FAILED');
 			}
 
 			if (encryptOptions.length) {
@@ -1707,16 +1772,21 @@ export class ComposePopupView extends AbstractViewPopup {
 					}
 					if ('S/MIME' == encryptOptions[i]) {
 						params.encryptCertificates = [identity.smimeCertificate()];
-						SMimeUserStore.forEach(certificate => {
-							certificate.emailAddress != identity.email()
-							&& recipients.includes(certificate.emailAddress)
-							&& params.encryptCertificates.push(certificate.id)
+						recipients.forEach(email => {
+							email.toLowerCase() === identity.email().toLowerCase()
+							|| params.encryptCertificates.push(...SMimeUserStore.encryptFor(email).map(({ id }) => id));
 						});
+						params.encryptCertificates = params.encryptCertificates.unique();
 						break;
 					}
 					// We skip Mailvelope as it has its own window
 				}
 			}
+		}
+
+		if (params.encrypted) {
+			// The server must not get what was encrypted in the browser
+			params.html = params.plain = '';
 		}
 
 		return params;

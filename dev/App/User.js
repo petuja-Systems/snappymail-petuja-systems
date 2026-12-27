@@ -3,6 +3,7 @@ import 'External/User/ko';
 import { SMAudio } from 'Common/Audio';
 import { mailToHelper, setLayoutResizer, dropdownsDetectVisibility, loadAccountsAndIdentities } from 'Common/UtilsUser';
 
+import { Notifications } from 'Common/Enums';
 import {
 	FolderType,
 	ClientSideKeyNameFolderListSize
@@ -10,6 +11,7 @@ import {
 
 import {
 	doc,
+	createElement,
 	elementById,
 	$htmlCL,
 	Settings,
@@ -26,7 +28,7 @@ import {
 	getFolderFromCacheList
 } from 'Common/Cache';
 
-import { i18n, reloadTime, getErrorMessage } from 'Common/Translator';
+import { i18n, reloadTime, getErrorMessage, getNotification } from 'Common/Translator';
 
 import { SettingsUserStore } from 'Stores/User/Settings';
 import { NotificationUserStore } from 'Stores/User/Notification';
@@ -68,18 +70,21 @@ export class AppUser extends AbstractApp {
 	constructor() {
 		super(Remote);
 
-		// wakeUp
-		const interval = 3600000; // 60m
-		let lastTime = Date.now();
-		setInterval(() => {
-			const currentTime = Date.now();
-			(currentTime > (lastTime + interval + 1000))
-			&& Remote.request('Version',
-					iError => (100 < iError) && location.reload(),
-					{ version: Settings.app('version') }
-				);
-			lastTime = currentTime;
-		}, interval);
+		// An old page keeps working only partly after an update, but a draft must not get lost
+		let asked = false;
+		setInterval(() => asked || Remote.request('Version', (iError, data) => {
+			if (iError && false === data?.Result && !data.code) {
+				if (!SettingsGet('Auth')) {
+					location.reload();
+				} else if (!arePopupsVisible()) {
+					asked = true;
+					showScreenPopup(AskPopupView, [i18n('GLOBAL/NEW_VERSION'), () => location.reload(), null, false]);
+				}
+			}
+		}, {
+			version: Settings.app('version'),
+			product: Settings.app('petujaEmailVersion') || ''
+		}), 3600000); // 60m
 
 		addEventsListener(doc, ['keydown','keyup'], (ev=>$htmlCL.toggle('rl-ctrl-key-pressed', ev.ctrlKey)).debounce(500));
 
@@ -167,10 +172,43 @@ export class AppUser extends AbstractApp {
 		}
 	}
 
+	/**
+	 * The session is still good, only the mail server or the storage does not answer
+	 */
+	showUnavailable(error) {
+		const div = elementById('rl-loading-error'),
+			logout = createElement('a', {href: '#'});
+		console.error(error);
+		logout.textContent = i18n('GLOBAL/LOGOUT');
+		logout.addEventListener('click', event => {
+			event.preventDefault();
+			this.logout();
+		});
+		div.replaceChildren(i18n('GLOBAL/MAILBOX_UNAVAILABLE'), createElement('br'),
+			getErrorMessage(error?.code, error), createElement('br'),
+			elementById('rl-loading-error-reload'), ' ', logout);
+		elementById('rl-loading').hidden = true;
+		elementById('rl-content').hidden = true;
+		div.hidden = false;
+	}
+
+	hasUnsentMessage() {
+		return ComposePopupView.__vm?.isEmptyForm() === false;
+	}
+
+	sessionEnded() {
+		// The sign-in page says it again
+		sessionStorage.setItem('sessionEnded', 1);
+		if (this.hasUnsentMessage() && !this.sessionEndShown) {
+			this.sessionEndShown = true;
+			alert(i18n('COMPOSE/SESSION_ENDED'));
+		}
+	}
+
 	logout() {
 		rl.takeMailto();
 		Remote.request('Logout', (iError, data) =>
-			iError ? alert('Logout error: ' + getErrorMessage(iError, data))
+			iError ? alert(getErrorMessage(iError, data))
 				: rl.logoutReload(Settings.app('customLogoutLink'))
 		);
 	}
@@ -191,6 +229,7 @@ export class AppUser extends AbstractApp {
 		this.syncAppearance();
 		initResponsiveState();
 		LanguageStore.language(SettingsGet('language'));
+		LanguageStore.hourCycle(SettingsGet('hourCycle'));
 		this.start();
 	}
 
@@ -203,7 +242,16 @@ export class AppUser extends AbstractApp {
 	}
 
 	start() {
+		const problem = SettingsGet('authProblem');
+		if (Notifications.RequestAborted === problem && !sessionStorage.getItem('authRetry')) {
+			// Another tab got the new "Remember me" token, this one uses it after a reload
+			sessionStorage.setItem('authRetry', 1);
+			location.reload();
+			return;
+		}
+		sessionStorage.removeItem('authRetry');
 		if (SettingsGet('Auth')) {
+			sessionStorage.removeItem('sessionEnded');
 			if (startForcedEnrollmentRouting(SettingsGet('SetupTwoFactor'), {
 				location: document.location,
 				addEventListener,
@@ -265,15 +313,22 @@ export class AppUser extends AbstractApp {
 
 						PgpUserStore.init();
 						SMimeUserStore.loadCertificates();
-					} else {
+					} else if ([Notifications.AuthError, Notifications.InvalidToken].includes(error?.code)) {
 						this.logout();
-						alert('Folders error: ' + getErrorMessage(0, error))
+						alert(getErrorMessage(0, error))
+					} else {
+						this.showUnavailable(error);
 					}
 				} catch (e) {
 					console.error(e);
 				}
 			});
 		} else {
+			if (sessionStorage.getItem('sessionEnded')) {
+				sessionStorage.removeItem('sessionEnded');
+				SettingsGet('AdditionalLoginError')
+					|| Settings.set('AdditionalLoginError', getNotification(Notifications.InvalidToken));
+			}
 			startScreens([LoginUserScreen]);
 		}
 	}

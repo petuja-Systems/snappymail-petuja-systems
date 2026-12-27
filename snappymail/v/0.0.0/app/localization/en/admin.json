@@ -66,6 +66,7 @@
 		"LABEL_ENABLE_CONTACTS": "Enable contacts",
 		"LABEL_ALLOW_SYNC": "Allow contacts sync (with external CardDAV server)",
 		"LABEL_STORAGE_TYPE": "Type",
+		"TYPE_SAVED_AFTER_TEST": "The type is saved after a successful test.",
 		"LABEL_STORAGE_DSN": "Data Source Name (DSN)",
 		"LABEL_STORAGE_USER": "User",
 		"LABEL_STORAGE_PASSWORD": "Passphrase",
@@ -84,6 +85,7 @@
 		"HTML_DOMAINS_HELPER": "List of domains that are allowed.\n<br>\nClick on the name to configure the domain.\n"
 	},
 	"TAB_SECURITY": {
+		"BUTTON_GENERATE": "Generate",
 		"LEGEND_SECURITY": "Security",
 		"LABEL_USE_IMAGE_PROXY": "Use local proxy for external images",
 		"LABEL_AUTO_VERIFY": "Verify signatures automatically",
@@ -93,20 +95,14 @@
 		"LABEL_CURRENT_PASSWORD": "Current passphrase",
 		"LABEL_NEW_PASSWORD": "New passphrase",
 		"LABEL_REPEAT_PASSWORD": "Repeat passphrase",
+		"PASSWORD_TOO_SHORT": "The new password needs at least 8 characters.",
+		"LABEL_TOTP_SECRET": "TOTP secret",
 		"LABEL_REQUIRE_VERIFICATION": "Require verification of SSL certificate",
 		"CRYPTO": "Crypto",
 		"LABEL_ALLOW_SELF_SIGNED": "Allow self signed certificates"
 	},
 	"TAB_ABOUT": {
-		"LEGEND_ABOUT": "About",
-		"LABEL_TAG_HINT": "Simple, modern & fast web-based email client",
-		"LABEL_ALL_RIGHTS_RESERVED": "All Rights Reserved.",
-		"HINT_READ_CHANGE_LOG": "Please read the change log before updating.",
-		"HINT_IS_UP_TO_DATE": "SnappyMail is up to date.",
-		"HTML_NEW_VERSION": "New <b>%VERSION%<\/b> version is available.",
-		"LABEL_UPDATING": "Updating",
-		"LABEL_CHECKING": "Checking for updates",
-		"BUTTON_RELEASES": "Releases"
+		"LEGEND_ABOUT": "About"
 	},
 	"POPUPS_DOMAIN_ALIAS": {
 		"TITLE_ADD_DOMAIN_ALIAS": "Add Alias",
@@ -114,6 +110,7 @@
 		"LABEL_DOMAIN": "Domain"
 	},
 	"POPUPS_DOMAIN": {
+		"BUTTON_AUTOCONFIG": "Detect settings",
 		"TITLE_ADD_DOMAIN": "Add Domain",
 		"TITLE_ADD_DOMAIN_WITH_NAME": "Add Domain \"%NAME%\"",
 		"TITLE_EDIT_DOMAIN": "Edit Domain \"%NAME%\"",
@@ -161,6 +158,9 @@
 		"RequestTimeout": "Request timed out",
 		"InvalidToken": "Invalid token",
 		"AuthError": "Authentication failed",
+		"InvalidInputArgument": "Invalid input argument",
+		"AccountNotAllowed": "Account is not allowed",
+		"DomainNotAllowed": "Domain is not allowed",
 		"DomainAlreadyExists": "Domain already exists",
 		"UnknownError": "Unknown error"
 	}

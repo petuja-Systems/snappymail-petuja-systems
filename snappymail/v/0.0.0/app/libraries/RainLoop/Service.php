@@ -77,7 +77,7 @@ abstract class Service
 		$aSubQuery = $_GET['q'] ?? null;
 		if (\is_array($aSubQuery)) {
 			$aSubQuery = \array_map(function ($sS) {
-				return \trim(\trim($sS), ' /');
+				return \is_string($sS) ? \trim(\trim($sS), ' /') : '';
 			}, $aSubQuery);
 
 			if (\count($aSubQuery)) {

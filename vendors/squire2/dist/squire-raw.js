@@ -58,7 +58,7 @@
   var notWS = /[^ \t\r\n]/;
 
   // source/node/Category.ts
-  var inlineNodeNames = /^(?:#text|A(?:BBR|CRONYM)?|B(?:R|D[IO])?|C(?:ITE|ODE)|D(?:ATA|EL|FN)|EM|FONT|HR|I(?:MG|NS)?|KBD|Q|R(?:P|T|UBY)|S(?:AMP|MALL|PAN|TR(?:IKE|ONG)|U[BP])?|TIME|U|VAR|WBR)$/;
+  var inlineNodeNames = /^(?:#text|A(?:BBR|CRONYM)?|B(?:R|D[IO])?|C(?:ITE|ODE)|D(?:ATA|EL|FN)|EM|FONT|HR|I(?:MG|NPUT|NS)?|KBD|Q|R(?:P|T|UBY)|S(?:AMP|MALL|PAN|TR(?:IKE|ONG)|U[BP])?|TIME|U|VAR|WBR)$/;
   var leafNodeNames = /* @__PURE__ */ new Set(["BR", "HR", "IMG"]);
   var UNKNOWN = 0;
   var INLINE = 1;
@@ -1873,7 +1873,10 @@
       this.addEventListener("mousedown", this._disableRestoreSelection);
       this.addEventListener("touchstart", this._disableRestoreSelection);
       this.addEventListener("focus", this._restoreSelection);
-      this.addEventListener("blur", this._removeZWS);
+      this.addEventListener(
+        "blur",
+        () => this._removeZWS(this._lastSelection.startContainer.parentNode)
+      );
       this._isShiftDown = false;
       this.addEventListener("cut", _onCut);
       this.addEventListener("copy", _onCopy);
@@ -2142,12 +2145,12 @@
       }
     }
     // ---
-    _removeZWS() {
+    _removeZWS(keepNode) {
       if (!this._mayHaveZWS) {
         return;
       }
-      removeZWS(this._root);
-      this._mayHaveZWS = false;
+      removeZWS(this._root, keepNode);
+      this._mayHaveZWS = !!keepNode;
     }
     _saveRangeToBookmark(range) {
       let startNode = createElement("INPUT", {
@@ -2824,7 +2827,10 @@
     _addFormat(tag, attributes, range) {
       const root = this._root;
       if (range.collapsed) {
-        const el = fixCursor(createElement(tag, attributes));
+        const el = createElement(tag, attributes);
+        if (cantFocusEmptyTextNodes) {
+          el.append(ZWS);
+        }
         insertNodeInRange(range, el);
         const focusNode = el.firstChild || el;
         const focusOffset = focusNode instanceof Text ? focusNode.length : 0;

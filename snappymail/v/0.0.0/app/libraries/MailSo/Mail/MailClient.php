@@ -69,6 +69,7 @@ class MailClient
 			MimeHeader::IMPORTANCE,
 			MimeHeader::X_PRIORITY,
 			MimeHeader::X_DRAFT_INFO,
+			MimeHeader::X_DRAFT_OPTIONS,
 //			MimeHeader::RETURN_RECEIPT_TO,
 			MimeHeader::DISPOSITION_NOTIFICATION_TO,
 			MimeHeader::X_CONFIRM_READING_TO,
@@ -323,6 +324,10 @@ class MailClient
 
 				if (!\in_array(\strtolower(MessageFlag::SEEN), $aFlags)) {
 					$iUid = (int) $oFetchResponse->GetFetchValue(FetchType::UID);
+					// "11:*" always has the last message, also when its uid is 10
+					if ($iUid < $iPrevUidNext) {
+						continue;
+					}
 
 					$oHeaders = new \MailSo\Mime\HeaderCollection($oFetchResponse->GetHeaderFieldsValue());
 
@@ -567,10 +572,11 @@ class MailClient
 		} else {
 			// Not the best solution to remove the most recent UID,
 			// as older messages could have a higher UID
-			foreach ($aAllThreads as $aThreadUIDs) {
+			foreach ($aAllThreads as &$aThreadUIDs) {
 				unset($aThreadUIDs[\array_search(\max($aThreadUIDs), $aThreadUIDs)]);
-				$aUids = \array_merge($aUids, $aThreadUIDs);
 			}
+			unset($aThreadUIDs);
+			$aUids = \array_merge(...\array_values($aAllThreads));
 		}
 
 		if ($sSerializedHashKey) {
@@ -784,7 +790,8 @@ class MailClient
 			throw new \ValueError('THREAD not supported');
 		}
 
-		if (!$oInfo->MESSAGES || $oParams->iOffset > $oInfo->MESSAGES) {
+		$this->limitOffset($oMessageCollection, $oParams, $oInfo->MESSAGES);
+		if (!$oInfo->MESSAGES) {
 			return $oMessageCollection;
 		}
 
@@ -893,19 +900,18 @@ class MailClient
 							$matchingThreadUids = \array_merge($matchingThreadUids, $aMap);
 						}
 					}
-					$aUids = \array_filter($aUids, function($iUid) use ($aSearchedUids, $matchingThreadUids) {
-						return \in_array($iUid, $aSearchedUids) || \in_array($iUid, $matchingThreadUids);
-					});
+					$aFound = \array_flip($aSearchedUids) + \array_flip($matchingThreadUids);
+					$aUids = \array_filter($aUids, fn($iUid) => isset($aFound[$iUid]));
 				} else {
-					$aUids = \array_filter($aUids, function($iUid) use ($aSearchedUids) {
-						return \in_array($iUid, $aSearchedUids);
-					});
+					$aFound = \array_flip($aSearchedUids);
+					$aUids = \array_filter($aUids, fn($iUid) => isset($aFound[$iUid]));
 				}
 			}
 		}
 
 		if (\is_array($aUids)) {
 			$oMessageCollection->totalEmails = \count($aUids);
+			$this->limitOffset($oMessageCollection, $oParams, $oMessageCollection->totalEmails);
 			if ($oMessageCollection->totalEmails) {
 				$aUids = \array_slice($aUids, $oParams->iOffset, $oParams->iLimit);
 				$this->MessageListByRequestIndexOrUids($oMessageCollection, new SequenceSet($aUids), $aAllThreads, $aUnseenUIDs);
@@ -913,6 +919,17 @@ class MailClient
 		}
 
 		return $oMessageCollection;
+	}
+
+	/**
+	 * Behind the last message is the last page, for example when the others were read or moved
+	 */
+	private function limitOffset(MessageCollection $oMessageCollection, MessageListParams $oParams, int $iCount) : void
+	{
+		if ($oParams->iOffset && $oParams->iOffset >= $iCount) {
+			$oParams->iOffset = \intdiv(\max(0, $iCount - 1), $oParams->iLimit) * $oParams->iLimit;
+			$oMessageCollection->Offset = $oParams->iOffset;
+		}
 	}
 
 	public function FindMessageUidByMessageId(string $sFolderName, string $sMessageId) : ?int
@@ -998,11 +1015,12 @@ class MailClient
 		$aFolders = $this->oImapClient->FolderStatusList($sFullNameToCreate, '');
 		if (isset($aFolders[$sFullNameToCreate])) {
 			$oImapFolder = $aFolders[$sFullNameToCreate];
-			$bSubscribeOnCreation && $oImapFolder->setSubscribed();
-			return $oImapFolder;
+		} else {
+			// RFC 3501: only the root of the name without LIST-EXTENDED, but the folder is there
+			$oImapFolder = new \MailSo\Imap\Folder($sFullNameToCreate, $sDelimiter);
 		}
-
-		return null;
+		$bSubscribeOnCreation && $oImapFolder->setSubscribed();
+		return $oImapFolder;
 	}
 
 	/**
@@ -1014,7 +1032,8 @@ class MailClient
 			throw new \ValueError;
 		}
 
-		if (!$this->oImapClient->FolderHierarchyDelimiter($sPrevFolderFullName)) {
+		$sDelimiter = $this->oImapClient->FolderHierarchyDelimiter($sPrevFolderFullName);
+		if (!$sDelimiter) {
 			// TODO: Translate
 			throw new \MailSo\RuntimeException('Cannot rename non-existent folder.');
 		}
@@ -1037,7 +1056,8 @@ class MailClient
 
 		foreach ($oSubscribedFolders as /* @var $oFolder \MailSo\Imap\Folder */ $oFolder) {
 			$sFolderFullNameForResubscribe = $oFolder->FullName;
-			if (\str_starts_with($sFolderFullNameForResubscribe, $sPrevFolderFullName)) {
+			// Not "Workshop" for "Work"
+			if (\str_starts_with($sFolderFullNameForResubscribe . $sDelimiter, $sPrevFolderFullName . $sDelimiter)) {
 				$this->oImapClient->FolderUnsubscribe($sFolderFullNameForResubscribe);
 				$this->oImapClient->FolderSubscribe(
 					$sNewFolderFullName . \substr($sFolderFullNameForResubscribe, \strlen($sPrevFolderFullName))

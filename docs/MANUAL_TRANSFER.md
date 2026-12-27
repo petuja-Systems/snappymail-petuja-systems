@@ -12,7 +12,7 @@ actual data inventory, ownership and destination before a customer change.
 | Mail and IMAP folder tree | Connect the new instance to the intended IMAP service. Mail and actual server folders are managed by that service; this candidate does not copy them. | Confirm account ownership, folder names, subscriptions, message counts and representative messages against the authoritative mail service. |
 | Sieve rules and scripts | Rules are managed by the Sieve service; transfer to a different service has not been rehearsed. | Determine whether the old host provides Sieve, inventory the active scripts, arrange an operator-supported transfer or re-entry if needed, and verify the rules and active script on the destination. Keep this data class open until verified. |
 | Additional accounts | Add each account again through Settings → Accounts and enter its credentials there. | Verify the intended parent/child association, login, mailbox and isolation. A target account with 2FA requires its own valid assurance. |
-| Local contacts | Export a VCard or CSV from the old interface and import it through Contacts in the new interface. Reconfigure a CardDAV source separately when used. | Reconcile contact count and representative names, addresses and other required fields; check duplicates and the selected per-account/global/external Contacts backend. CSV is not assumed lossless. |
+| Local contacts | Export a VCard or CSV from the old interface and import it through Contacts in the new interface. Reconfigure a CardDAV source separately when used. | Reconcile contact count and representative names, addresses and other required fields; check duplicates and the selected per-account/global/external Contacts backend. Prefer VCard: CSV holds only one private and one business address, phone number and postal address. |
 | Saved passwords and authentication secrets | Re-enter credentials through the normal account setup. Do not copy saved credential blobs as a portable format. | Verify access with the authorized account holder; saved additional-account passwords depend on the main account's cryptographic context. |
 | OpenPGP/GnuPG, Mailvelope and S/MIME keys | The UI exposes key import and, for some stores, armored or PEM material, but a complete private-key transfer for the actual source and its cryptographic context has **not** been verified for this candidate. | Keep this data class open for the later cutover until a synthetic export/import using the same key store, passphrase and encryption context succeeds; verify fingerprints and decrypt/sign with the intended key. Do not place private key material in shared artifacts or logs. |
 | S/MIME trust certificates | Import the required public trust certificates separately using the Security settings. | Verify the certificate fingerprint and the independently established sender identity. A valid cryptographic signature alone does not establish that identity. |
@@ -70,8 +70,13 @@ normal sync. Disable sync before replacing a collection in place, and use a
 distinct collection URL.
 
 The URL must name an address book, or a server root from which one can be
-discovered. A URL of a user's collection home, which 1.0.1 accepted without
-transferring anything, now fails.
+discovered. A discovered address book, whose URL differs from the entered one,
+is only linked after the user has confirmed it, also without local contacts. A
+URL of a user's collection home, which 1.0.1 accepted without transferring
+anything, now fails.
+
+A listing or a single contact may have up to 8 MiB, which is enough for about
+20,000 contacts. Contacts that cannot be read are counted and reported.
 
 The binding is tied to the configured contacts DSN and the database user row.
 Set the final `[contacts] pdo_dsn` before users link their books: changing even

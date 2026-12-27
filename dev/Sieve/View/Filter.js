@@ -1,11 +1,11 @@
 import { FilterAction } from 'Sieve/Model/Filter';
 import { FilterConditionField, FilterConditionType } from 'Sieve/Model/FilterCondition';
-import { AbstractViewPopup } from 'Knoin/AbstractViews';
 /*
 import { SettingsUserStore } from 'Stores/User/Settings';
 */
 
 import {
+	AbstractViewPopup,
 	capa,
 	i18n,
 	koComputable

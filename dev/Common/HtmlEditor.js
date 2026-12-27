@@ -87,6 +87,15 @@ export class HtmlEditor {
 	}
 
 	/**
+	 * Remembers the signature that is already in the text, so another one can replace it
+	 * @param {string} signature With ":HTML:" in front when it is HTML
+	 * @returns {void}
+	 */
+	findSignature(signature) {
+		this.onReady(() => this.editor.findSignature(signature));
+	}
+
+	/**
 	 * @param {boolean=} wrapIsHtml = false
 	 * @returns {string}
 	 */

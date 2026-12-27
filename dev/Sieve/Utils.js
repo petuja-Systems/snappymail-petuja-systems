@@ -2,6 +2,9 @@ export const
 	// import { i18n } from 'Common/Translator';
 	i18n = rl.i18n,
 
+	// import { AbstractViewPopup } from 'Knoin/AbstractViews';
+	AbstractViewPopup = rl.AbstractViewPopup,
+
 	// import { forEachObjectValue, forEachObjectEntry } from 'Common/Utils';
 	forEachObjectValue = (obj, fn) => Object.values(obj).forEach(fn),
 	forEachObjectEntry = (obj, fn) => Object.entries(obj).forEach(([key, value]) => fn(key, value)),
@@ -21,26 +24,13 @@ export const
 	// import { koComputable } from 'External/ko';
 	koComputable = fn => ko.computed(fn, {'pure':true}),
 
+	// Comma separated values, without the empty ones that would match everything
+	splitList = value => value.split(',').map(item => item.trim()).filter(item => item.length),
+
 	arrayToString = (arr, separator) =>
 		(arr || []).map(item => item.toString?.() || item).join(separator),
-/*
-	getNotificationMessage = code => {
-		let key = getKeyByValue(Notifications, code);
-		return key ? I18N_DATA.NOTIFICATIONS[i18nKey(key).replace('_NOTIFICATION', '_ERROR')] : '';
-		rl.i18n('NOTIFICATIONS/')
-	},
-	getNotification = (code, message = '', defCode = 0) => {
-		code = parseInt(code, 10) || 0;
-		if (Notifications.ClientViewError === code && message) {
-			return message;
-		}
-
-		return getNotificationMessage(code)
-			|| getNotificationMessage(parseInt(defCode, 10))
-			|| '';
-	},
-*/
-	getNotification = code => 'ERROR ' + code,
+	// import { getErrorMessage } from 'Common/Translator';
+	getErrorMessage = rl.getErrorMessage,
 
 	Remote = rl.app.Remote,
 

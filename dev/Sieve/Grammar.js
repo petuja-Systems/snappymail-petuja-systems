@@ -348,7 +348,7 @@ export class GrammarMultiLine extends GrammarString
 	}
 }
 
-const MultiLineRegEx = RegExp('text:[ \\t]*(' + HASH_COMMENT + ')?\\r\\n'
+const MultiLineRegEx = RegExp('text:[ \\t]*(?:(' + HASH_COMMENT + ')|\\r\\n)'
 	+ '((?:' + MULTILINE_LITERAL + '|' + MULTILINE_DOTSTART + ')*)'
 	+ '\\.\\r\\n', 'm');
 GrammarMultiLine.fromString = string => {

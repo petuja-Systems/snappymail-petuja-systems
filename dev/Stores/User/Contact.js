@@ -3,13 +3,15 @@ import { SettingsGet } from 'Common/Globals';
 import { koComputable, addObservablesTo, koArrayWithDestroy } from 'External/ko';
 import Remote from 'Remote/User/Fetch';
 import { Notifications } from 'Common/Enums';
-import { i18n } from 'Common/Translator';
+import { i18n, getNotification } from 'Common/Translator';
 
 export const ContactUserStore = koArrayWithDestroy();
 
 ContactUserStore.loading = ko.observable(false).extend({ debounce: 200 });
 ContactUserStore.importing = ko.observable(false).extend({ debounce: 200 });
 ContactUserStore.syncing = ko.observable(false).extend({ debounce: 200 });
+// Counts the timed runs that ended without an error
+ContactUserStore.synced = ko.observable(0);
 
 addObservablesTo(ContactUserStore, {
 	allowSync: false, // Admin setting
@@ -25,7 +27,9 @@ ContactUserStore.hasChecked = koComputable(
 	() => !!ContactUserStore.find(item => item.checked())
 );
 
-let warnedBook, warnedHeld;
+let warnedBook, warnedHeld, warnedSkipped, failures = 0;
+
+const syncError = (code, error) => error ? i18n('CONTACTS/SYNC_ERROR_' + error.toUpperCase()) : getNotification(code);
 
 /**
  * @param {Function} fResultFunc
@@ -59,7 +63,16 @@ ContactUserStore.sync = (fResultFunc, confirmation = '') => {
 						return;
 					}
 					warnedBook = null;
-					fResultFunc?.(line.code, line);
+					if (line.code) {
+						// Without a caller: a wrong setting at once, what can be temporary not before the third time
+						if (fResultFunc ? notice?.error : ++failures === ('address' === (notice?.error || 'address') ? 3 : 1)) {
+							alert(syncError(line.code, notice?.error));
+						}
+						fResultFunc?.(line.code, line, !!notice?.error);
+					} else {
+						failures = 0;
+						fResultFunc ? fResultFunc(line.code, line) : ContactUserStore.synced(1 + ContactUserStore.synced());
+					}
 					if (notice?.rebound) {
 						alert(i18n('CONTACTS/SYNC_REBOUND'));
 						return;
@@ -67,11 +80,14 @@ ContactUserStore.sync = (fResultFunc, confirmation = '') => {
 					// The timed sync repeats every few minutes: mention waiting changes once
 					const held = notice?.heldBack && (fResultFunc || !warnedHeld);
 					warnedHeld = !!notice?.heldBack;
+					const skipped = (fResultFunc || warnedSkipped !== notice?.skipped) && notice?.skipped;
+					warnedSkipped = notice?.skipped;
 					// Shown here, as the timed sync has no caller that could
 					const texts = [
 						notice?.keptBoth && i18n('CONTACTS/SYNC_KEPT_BOTH'),
 						notice?.deletionSkipped && i18n('CONTACTS/SYNC_DELETE_SKIPPED'),
-						held && i18n('CONTACTS/SYNC_EMPTY')
+						held && i18n('CONTACTS/SYNC_EMPTY'),
+						skipped && i18n('CONTACTS/SYNC_SKIPPED', { COUNT: skipped })
 					].filter(Boolean);
 					texts.length && alert(texts.join('\n\n'));
 				}

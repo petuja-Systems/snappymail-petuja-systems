@@ -23,6 +23,7 @@
 		<div>
 			<input type="number" min="5" max="50" step="1" class="span1" data-bind="textInput: contactsSuggestionsLimit">
 			&nbsp;
+			<span>5–50</span>
 			<span data-bind="saveTrigger: contactsSuggestionsLimitTrigger"></span>
 		</div>
 	</div>
@@ -41,6 +42,7 @@
 				optionsValue: 'id'
 			}
 		}"></div>
+		<div data-bind="visible: !typeSaved()" data-i18n="TAB_CONTACTS/TYPE_SAVED_AFTER_TEST"></div>
 	</div>
 	<div data-bind="visible: 'sqlite' !== contactsPdoType()">
 		<div class="control-group">

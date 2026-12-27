@@ -20,6 +20,8 @@ class Client
 
 	protected string $baseUri;
 	private string $origin;
+	private int $auth = 0;
+	private array $login = [];
 
 	protected $HTTP;
 
@@ -46,11 +48,17 @@ class Client
 		$this->HTTP = \SnappyMail\HTTP\Request::factory(/*'socket'*/);
 		$this->HTTP->proxy = $settings['proxy'] ?? null;
 		if (!empty($settings['userName']) && !empty($settings['password'])) {
-			$this->HTTP->setAuth(3, $settings['userName'], $settings['password']);
+			// Without waiting for the question of the server, the connection is encrypted
+			$this->auth = \str_starts_with($this->origin, 'https:') ? \SnappyMail\HTTP\Request::AUTH_BASIC : 3;
+			$this->HTTP->setAuth($this->auth, $settings['userName'], $settings['password']);
+			$this->login = [$settings['userName'], $settings['password']];
 		} else {
 			\SnappyMail\Log::warning('DAV', 'No user credentials set');
 		}
 		$this->HTTP->timeout = 15; // timeout in seconds.
+		$this->HTTP->keep_connection = true;
+		// About 20,000 contacts in a list, or a contact with a large photo
+		$this->HTTP->max_response_kb = 8192;
 		$this->HTTP->max_redirects = 0;
 	}
 
@@ -72,6 +80,12 @@ class Client
 		$url = $this->resolveUri($url);
 		\SnappyMail\Log::debug('DAV', "{$method} {$url}" . ($body ? "\n\t" . \str_replace("\n", "\n\t", $body) : ''));
 		$response = $this->HTTP->doRequest($method, $url, $body, $headers);
+		if (401 == $response->status && \SnappyMail\HTTP\Request::AUTH_BASIC === $this->auth
+		 && \preg_match('/\bDigest\s/i', \implode(',', (array) $response->getHeader('www-authenticate')))) {
+			$this->auth = \SnappyMail\HTTP\Request::AUTH_DIGEST;
+			$this->HTTP->setAuth($this->auth, ...$this->login);
+			$response = $this->HTTP->doRequest($method, $url, $body, $headers);
+		}
 		if (301 == $response->status && !$this->pinCollection) {
 			// Like: RewriteRule ^\.well-known/carddav /nextcloud/remote.php/dav [R=301,L]
 			$location = $response->getHeader('location');

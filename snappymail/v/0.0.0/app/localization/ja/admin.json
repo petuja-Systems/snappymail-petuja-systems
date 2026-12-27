@@ -66,6 +66,7 @@
 		"LABEL_ENABLE_CONTACTS": "連絡先を有効化",
 		"LABEL_ALLOW_SYNC": "(外部のCardDAVサーバーと)連絡先の同期を使用する",
 		"LABEL_STORAGE_TYPE": "タイプ",
+		"TYPE_SAVED_AFTER_TEST": "種類はテストが成功した後に保存されます。",
 		"LABEL_STORAGE_DSN": "Dsn",
 		"LABEL_STORAGE_USER": "ユーザー",
 		"LABEL_STORAGE_PASSWORD": "パスワード",
@@ -84,6 +85,7 @@
 		"HTML_DOMAINS_HELPER": "ドメインの一覧は、Webメールのアクセスを許可されています。\n<br>\nドメインを設定するには、名前をクリックしてください。\n"
 	},
 	"TAB_SECURITY": {
+		"BUTTON_GENERATE": "生成",
 		"LEGEND_SECURITY": "セキュリティ",
 		"LABEL_USE_IMAGE_PROXY": "外部イメージにローカルProxyを使う",
 		"LABEL_AUTO_VERIFY": "Verify signatures automatically",
@@ -93,20 +95,14 @@
 		"LABEL_CURRENT_PASSWORD": "現在のパスワード",
 		"LABEL_NEW_PASSWORD": "新しいパスワード",
 		"LABEL_REPEAT_PASSWORD": "再入力",
+		"PASSWORD_TOO_SHORT": "新しいパスワードは8文字以上で入力してください。",
+		"LABEL_TOTP_SECRET": "TOTPシークレット",
 		"LABEL_REQUIRE_VERIFICATION": "のSSL証明書の検証を有効にする",
 		"CRYPTO": "Crypto",
 		"LABEL_ALLOW_SELF_SIGNED": "自己署名証明書を使う"
 	},
 	"TAB_ABOUT": {
-		"LEGEND_ABOUT": "SnappyMailについて",
-		"LABEL_TAG_HINT": "シンプル・モダン・高速なウェブベースのメールクライアント",
-		"LABEL_ALL_RIGHTS_RESERVED": "All Rights Reserved.",
-		"HINT_READ_CHANGE_LOG": "更新する前に変更ログをお読みください。",
-		"HINT_IS_UP_TO_DATE": "SnappyMailは最新のものです。",
-		"HTML_NEW_VERSION": "新しいバージョン<b>%VERSION%<\/b>があります",
-		"LABEL_UPDATING": "更新中",
-		"LABEL_CHECKING": "アップデートの確認",
-		"BUTTON_RELEASES": "Releases"
+		"LEGEND_ABOUT": "SnappyMailについて"
 	},
 	"POPUPS_DOMAIN_ALIAS": {
 		"TITLE_ADD_DOMAIN_ALIAS": "エイリアスを追加",
@@ -114,6 +110,7 @@
 		"LABEL_DOMAIN": "ドメイン"
 	},
 	"POPUPS_DOMAIN": {
+		"BUTTON_AUTOCONFIG": "設定を検出",
 		"TITLE_ADD_DOMAIN": "ドメインを追加",
 		"TITLE_ADD_DOMAIN_WITH_NAME": "ドメイン\"%NAME%\"を追加",
 		"TITLE_EDIT_DOMAIN": "ドメイン\"%NAME%\"を編集",
@@ -161,6 +158,9 @@
 		"RequestTimeout": "要求はタイムアウトしました",
 		"InvalidToken": "無効なトークン",
 		"AuthError": "認証に失敗しました",
+		"InvalidInputArgument": "無効な入力引数",
+		"AccountNotAllowed": "アカウントは、許可されていません",
+		"DomainNotAllowed": "ドメインは、許可されていません",
 		"DomainAlreadyExists": "ドメインが既に存在しています",
 		"UnknownError": "不明なエラー"
 	}

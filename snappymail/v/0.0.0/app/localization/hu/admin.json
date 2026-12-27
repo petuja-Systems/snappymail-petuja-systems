@@ -66,6 +66,7 @@
 		"LABEL_ENABLE_CONTACTS": "Címtár engedélyezése",
 		"LABEL_ALLOW_SYNC": "Címtár szinkronizálás engedélyezése (külső CardDAV szerverrel)",
 		"LABEL_STORAGE_TYPE": "Típus",
+		"TYPE_SAVED_AFTER_TEST": "A típus sikeres teszt után kerül mentésre.",
 		"LABEL_STORAGE_DSN": "DSN",
 		"LABEL_STORAGE_USER": "Felhasználó",
 		"LABEL_STORAGE_PASSWORD": "Jelszó",
@@ -84,6 +85,7 @@
 		"HTML_DOMAINS_HELPER": "Hozzáféréshez engedélyezett domainek listája:\n<br>\nA domain beállításához kattints a névre.\n"
 	},
 	"TAB_SECURITY": {
+		"BUTTON_GENERATE": "Létrehozás",
 		"LEGEND_SECURITY": "Biztonság",
 		"LABEL_USE_IMAGE_PROXY": "Helyi proxy használata a külső képekhez",
 		"LABEL_AUTO_VERIFY": "Verify signatures automatically",
@@ -93,20 +95,14 @@
 		"LABEL_CURRENT_PASSWORD": "Jelenlegi jelszó",
 		"LABEL_NEW_PASSWORD": "Új jelszó",
 		"LABEL_REPEAT_PASSWORD": "Újra",
+		"PASSWORD_TOO_SHORT": "Az új jelszónak legalább 8 karakterből kell állnia.",
+		"LABEL_TOTP_SECRET": "TOTP-titok",
 		"LABEL_REQUIRE_VERIFICATION": "A használt tanúsítvány ellenőrzés megkövetelése",
 		"CRYPTO": "Crypto",
 		"LABEL_ALLOW_SELF_SIGNED": "Saját aláírt tanúsítványok engedélyezése"
 	},
 	"TAB_ABOUT": {
-		"LEGEND_ABOUT": "Névjegy",
-		"LABEL_TAG_HINT": "Egyszerű, modern és gyors webes email kliens",
-		"LABEL_ALL_RIGHTS_RESERVED": "Minden jog fenntartva.",
-		"HINT_READ_CHANGE_LOG": "Frissítés előtt kérlek olvasd el a változások listáját.",
-		"HINT_IS_UP_TO_DATE": "A SnappyMail naprakész.",
-		"HTML_NEW_VERSION": "Új verzió érhető el: <b>%VERSION%<\/b>",
-		"LABEL_UPDATING": "Frissítés",
-		"LABEL_CHECKING": "Frissítések ellenőrzése",
-		"BUTTON_RELEASES": "Releases"
+		"LEGEND_ABOUT": "Névjegy"
 	},
 	"POPUPS_DOMAIN_ALIAS": {
 		"TITLE_ADD_DOMAIN_ALIAS": "Álnév hozzáadás",
@@ -114,6 +110,7 @@
 		"LABEL_DOMAIN": "Domain"
 	},
 	"POPUPS_DOMAIN": {
+		"BUTTON_AUTOCONFIG": "Beállítások felismerése",
 		"TITLE_ADD_DOMAIN": "Domain hozzáadás",
 		"TITLE_ADD_DOMAIN_WITH_NAME": "\"%NAME%\" domain hozzáadása",
 		"TITLE_EDIT_DOMAIN": "\"%NAME%\" domain szerkesztése",
@@ -161,6 +158,9 @@
 		"RequestTimeout": "Request timed out",
 		"InvalidToken": "Érvénytelen token",
 		"AuthError": "Sikertelen hitelesítés",
+		"InvalidInputArgument": "Érvénytelen input argumentum",
+		"AccountNotAllowed": "A fiók nem engedélyezett",
+		"DomainNotAllowed": "A domain nem engedélyezett",
 		"DomainAlreadyExists": "A domain már létezik",
 		"UnknownError": "Ismeretlen hiba"
 	}

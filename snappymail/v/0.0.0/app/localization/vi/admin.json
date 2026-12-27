@@ -66,6 +66,7 @@
 		"LABEL_ENABLE_CONTACTS": "Bật danh bạ",
 		"LABEL_ALLOW_SYNC": "Cho phép đồng bộ hóa danh bạ (với máy chủ CardDAV ngoài)",
 		"LABEL_STORAGE_TYPE": "Loại lưu trữ",
+		"TYPE_SAVED_AFTER_TEST": "Loại được lưu sau khi kiểm tra thành công.",
 		"LABEL_STORAGE_DSN": "Dsn",
 		"LABEL_STORAGE_USER": "Người dùng",
 		"LABEL_STORAGE_PASSWORD": "Mật khẩu",
@@ -84,6 +85,7 @@
 		"HTML_DOMAINS_HELPER": "Danh sách những tên miền webmail được phép truy cập.\n<br>\nHãy nhấp vào tên để thiết lập tên miền.\n"
 	},
 	"TAB_SECURITY": {
+		"BUTTON_GENERATE": "Tạo",
 		"LEGEND_SECURITY": "An ninh",
 		"LABEL_USE_IMAGE_PROXY": "Sử dụng proxy tại máy chủ cho những hình ảnh tải ngoài về",
 		"LABEL_AUTO_VERIFY": "Verify signatures automatically",
@@ -93,20 +95,14 @@
 		"LABEL_CURRENT_PASSWORD": "Mật khẩu hiện tại",
 		"LABEL_NEW_PASSWORD": "Mật khẩu mới",
 		"LABEL_REPEAT_PASSWORD": "Lập lại mật khẩu",
+		"PASSWORD_TOO_SHORT": "Mật khẩu mới phải có ít nhất 8 ký tự.",
+		"LABEL_TOTP_SECRET": "Khóa bí mật TOTP",
 		"LABEL_REQUIRE_VERIFICATION": "Yêu cầu xác minh chứng chỉ SSL được dùng",
 		"CRYPTO": "Crypto",
 		"LABEL_ALLOW_SELF_SIGNED": "Cho phép chứng chỉ tự ký"
 	},
 	"TAB_ABOUT": {
-		"LEGEND_ABOUT": "Giới thiệu",
-		"LABEL_TAG_HINT": "Trình duyệt mail trên web đơn giản, hiện đại & nhanh chóng",
-		"LABEL_ALL_RIGHTS_RESERVED": "Toàn Quyền Được Bảo Lưu",
-		"HINT_READ_CHANGE_LOG": "Xin xem nhật ký về những thay đổi trước khi cập nhật.",
-		"HINT_IS_UP_TO_DATE": "SnappyMail đã cập nhật phiên bản mới nhất.",
-		"HTML_NEW_VERSION": "Đã có phiên bản <b>%VERSION%<\/b> mới.",
-		"LABEL_UPDATING": "Đang cập nhật",
-		"LABEL_CHECKING": "Đang kiểm tra bản cập nhật mới",
-		"BUTTON_RELEASES": "Những phiên bản trước đã phát hành"
+		"LEGEND_ABOUT": "Giới thiệu"
 	},
 	"POPUPS_DOMAIN_ALIAS": {
 		"TITLE_ADD_DOMAIN_ALIAS": "Thêm biệt danh khác",
@@ -114,6 +110,7 @@
 		"LABEL_DOMAIN": "Tên miền"
 	},
 	"POPUPS_DOMAIN": {
+		"BUTTON_AUTOCONFIG": "Dò tìm cài đặt",
 		"TITLE_ADD_DOMAIN": "Thêm tên miền",
 		"TITLE_ADD_DOMAIN_WITH_NAME": "Thêm tên miền \"%NAME%\"",
 		"TITLE_EDIT_DOMAIN": "Chỉnh sửa tên miền \"%NAME%\"",
@@ -161,6 +158,9 @@
 		"RequestTimeout": "Request timed out",
 		"InvalidToken": "Token không hợp lệ",
 		"AuthError": "Xác minh thất bại",
+		"InvalidInputArgument": "Thông tin nhập vào không hợp lệ",
+		"AccountNotAllowed": "Tài khoản không được cho phép truy cập",
+		"DomainNotAllowed": "Tên miền không được cho phép truy cập",
 		"DomainAlreadyExists": "Tên miền đã tồn tại",
 		"UnknownError": "Lỗi chưa xác định"
 	}

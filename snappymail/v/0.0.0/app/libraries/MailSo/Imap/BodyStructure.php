@@ -179,7 +179,10 @@ class BodyStructure implements \JsonSerializable
 		 && (
 			'attachment' === $this->sDisposition || (
 				!\str_starts_with($this->sContentType, 'multipart/')
-				&& !$this->isText()
+				&& (!$this->isText()
+					// A text file between other parts, else nobody sees that there is a file
+					|| (\strlen($this->sFileName) && $oParent && 'multipart/mixed' === $oParent->ContentType())
+				)
 			)
 		);
 	}
@@ -187,8 +190,26 @@ class BodyStructure implements \JsonSerializable
 	public function IsFlowedFormat() : bool
 	{
 		return !empty($this->aContentTypeParams['format'])
-			&& 'flowed' === \strtolower(\trim($this->aContentTypeParams['format']))
-			&& !\in_array($this->sContentTransferEncoding, array('base64', 'quoted-printable'));
+			&& 'flowed' === \strtolower(\trim($this->aContentTypeParams['format']));
+	}
+
+	public function IsDelSp() : bool
+	{
+		return 'yes' === \strtolower(\trim($this->aContentTypeParams['delsp'] ?? ''));
+	}
+
+	/**
+	 * Ids of the text/plain parts that are not just another version of a HTML part
+	 */
+	public function PlainOnlyPartIDs(bool $bHasHtml = false) : array
+	{
+		if ('text/plain' === $this->sContentType) {
+			return $bHasHtml ? [] : [$this->PartID()];
+		}
+		if ('multipart/alternative' === $this->sContentType) {
+			$bHasHtml = $bHasHtml || $this->SearchByContentType('text/html')->valid();
+		}
+		return \array_merge([], ...\array_map(fn($oPart) => $oPart->PlainOnlyPartIDs($bHasHtml), $this->aSubParts));
 	}
 
 	public function GetHtmlAndPlainParts() : array
@@ -305,44 +326,30 @@ class BodyStructure implements \JsonSerializable
 		$sResult = '';
 		if (isset($aParams[$sParamName])) {
 			$sResult = \MailSo\Base\Utils::DecodeHeaderValue($aParams[$sParamName], $sCharset);
-		} else if (isset($aParams[$sParamName.'*'])) {
-			$aValueParts = \explode("''", $aParams[$sParamName.'*'], 2);
-			if (2 === \count($aValueParts)) {
-				$sCharset = isset($aValueParts[0]) ? $aValueParts[0] : \MailSo\Base\Enumerations\Charset::UTF_8;
-				$sResult = \MailSo\Base\Utils::ConvertEncoding(
-					\urldecode($aValueParts[1]), $sCharset, \MailSo\Base\Enumerations\Charset::UTF_8);
-			} else {
-				$sResult = \urldecode($aParams[$sParamName.'*']);
-			}
 		} else {
-			$sCharset = '';
-			$sCharsetIndex = -1;
-
+			// RFC 2231: name* or the parts name*0, name*1*, only the ones with * at the end are encoded
 			$aFileNames = array();
+			$sCharset = '';
 			foreach ($aParams as $sName => $sValue) {
-				$aMatches = array();
-				if (\preg_match('/^'.\preg_quote($sParamName, '/').'\*([0-9]+)\*$/i', $sName, $aMatches)) {
-					$iIndex = (int) $aMatches[1];
-					if ($sCharsetIndex < $iIndex && false !== \strpos($sValue, "''")) {
-						$aValueParts = \explode("''", $sValue, 2);
-						if (2 === \count($aValueParts) && \strlen($aValueParts[0])) {
-							$sCharsetIndex = $iIndex;
+				if (\preg_match('/^'.\preg_quote($sParamName, '/').'(?:\*([0-9]+))?(\*)?$/Di', $sName, $aMatches)) {
+					$iIndex = (int) ($aMatches[1] ?? 0);
+					if (!empty($aMatches[2])) {
+						// charset'language'text
+						$aValueParts = $iIndex ? array() : \explode("'", $sValue, 3);
+						if (3 === \count($aValueParts)) {
 							$sCharset = $aValueParts[0];
-							$sValue = $aValueParts[1];
+							$sValue = $aValueParts[2];
 						}
+						$sValue = \rawurldecode($sValue);
 					}
 					$aFileNames[$iIndex] = $sValue;
 				}
 			}
-
-			if (\count($aFileNames)) {
-				\ksort($aFileNames, SORT_NUMERIC);
-				$sResult = \implode(\array_values($aFileNames));
-				$sResult = \urldecode($sResult);
-				if (\strlen($sCharset)) {
-					$sResult = \MailSo\Base\Utils::ConvertEncoding($sResult,
-						$sCharset, \MailSo\Base\Enumerations\Charset::UTF_8);
-				}
+			\ksort($aFileNames, SORT_NUMERIC);
+			$sResult = \implode($aFileNames);
+			if (\strlen($sCharset)) {
+				$sResult = \MailSo\Base\Utils::ConvertEncoding($sResult,
+					$sCharset, \MailSo\Base\Enumerations\Charset::UTF_8);
 			}
 		}
 
@@ -503,7 +510,7 @@ class BodyStructure implements \JsonSerializable
 				$sDisposition = $aDispList[0];
 				if (\is_array($aDispList[1])) {
 					$aDispositionParams = self::getKeyValueListFromArrayList($aDispList[1]);
-					$sFileName = self::decodeAttrParameter($aDispositionParams, 'filename', $sCharset);
+					$sFileName = self::decodeAttrParameter($aDispositionParams, 'filename', $sCharset) ?: $sFileName;
 				}
 			}
 			++$iExtraItemPos;
@@ -564,7 +571,7 @@ class BodyStructure implements \JsonSerializable
 			'mimeIndex' => $this->sPartID,
 			'mimeType' => $this->sContentType,
 //			'mimeTypeParams' => $this->aContentTypeParams,
-			'fileName' => \MailSo\Base\Utils::SecureFileName($this->FileName(true)),
+			'fileName' => \MailSo\Base\Utils::DisplayFileName($this->FileName(true)),
 			'estimatedSize' => $this->EstimatedSize(),
 			'cId' => $this->sContentID,
 			'contentLocation' => $this->sLocation,

@@ -14,7 +14,7 @@ trait Attachments
 	{
 		$sAction = $this->GetActionParam('target', '');
 		$sFolder = $this->GetActionParam('folder', '');
-		$sFilename = \MailSo\Base\Utils::SecureFileName($this->GetActionParam('filename', ''));
+		$sFilename = \MailSo\Base\Utils::DisplayFileName($this->GetActionParam('filename', ''));
 		$aHashes = $this->GetActionParam('hashes', null);
 		$oFilesProvider = $this->FilesProvider();
 		if (empty($sAction)) {
@@ -56,6 +56,18 @@ trait Attachments
 			return $this->FalseResponse();
 		}
 
+		// Different files can have the same name, in the archive one would replace the other
+		$aNames = [];
+		$fZipName = function (array $aItem) use ($mUIDs, $sFolder, &$aNames) : string {
+			$sName = ($mUIDs ? "{$aItem['uid']}/" : ($sFolder ? "{$aItem['uid']}-" : '')) . $aItem['fileName'];
+			$sUnique = $sName;
+			for ($i = 2; isset($aNames[\mb_strtolower($sUnique)]); ++$i) {
+				$sUnique = \preg_replace('#(\\.[^./]*)?$#Ds', " ({$i})\$1", $sName, 1);
+			}
+			$aNames[\mb_strtolower($sUnique)] = true;
+			return $sUnique;
+		};
+
 		$mResult = false;
 		switch (\strtolower($sAction))
 		{
@@ -68,9 +80,9 @@ trait Attachments
 					if (\class_exists('ZipArchive')) {
 						$oZip = new \ZipArchive();
 						$oZip->open($sZipFileName, \ZIPARCHIVE::CREATE | \ZIPARCHIVE::OVERWRITE);
-						$oZip->setArchiveComment('SnappyMail/'.APP_VERSION);
+						$oZip->setArchiveComment('petuja.email');
 						foreach ($aData as $aItem) {
-							$sFileName = ($mUIDs ? "{$aItem['uid']}/" : ($sFolder ? "{$aItem['uid']}-" : '')) . $aItem['fileName'];
+							$sFileName = $fZipName($aItem);
 							if (isset($aItem['data'])) {
 								if (!$oZip->addFromString($sFileName, $aItem['data'])) {
 									$bError = true;
@@ -108,15 +120,11 @@ trait Attachments
 						$oZip = new \PharData($sZipFileName . '.zip', 0, null, \Phar::ZIP);
 						$oZip->compressFiles(\Phar::GZ);
 						foreach ($aData as $aItem) {
-							if ($aItem['data']) {
-								if (!$oZip->addFromString($sFileName, \MailSo\Base\Utils::UrlSafeBase64Decode($aItem['data']))) {
-									$bError = true;
-								}
+							$sFileName = $fZipName($aItem);
+							if (isset($aItem['data'])) {
+								$oZip->addFromString($sFileName, $aItem['data']);
 							} else {
-								$oZip->addFile(
-									$oFilesProvider->GetFileName($oAccount, $aItem['fileHash']),
-									($mUIDs ? "{$aItem['uid']}/" : ($sFolder ? "{$aItem['uid']}-" : '')) . $aItem['fileName']
-								);
+								$oZip->addFile($oFilesProvider->GetFileName($oAccount, $aItem['fileHash']), $sFileName);
 							}
 						}
 						$oZip->compressFiles(\Phar::GZ);

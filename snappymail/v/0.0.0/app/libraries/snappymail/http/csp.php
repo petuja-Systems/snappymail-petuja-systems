@@ -28,7 +28,7 @@ class CSP implements \Stringable
 		'img-src' => ["'self'", 'data:'],
 		'media-src' => ["'self'", 'data:'],
 		'style-src' => ["'self'", "'unsafe-inline'"],
-		'connect-src' => ["'self'", 'data:', "keys.openpgp.org"]
+		'connect-src' => ["'self'", 'data:']
 	];
 
 	function __construct(string $default = '')

@@ -14,6 +14,7 @@ class Notifications
 	const AuthError = 102;
 
 	// User
+	const RequestAborted = 2;
 	const ConnectionError = 104;
 	const DomainNotAllowed = 109;
 	const AccountNotAllowed = 110;
@@ -30,6 +31,7 @@ class Notifications
 	const CantSaveMessage = 301;
 	const CantSendMessage = 302;
 	const InvalidRecipients = 303;
+	const MessageTooBig = 304;
 
 	const CantSaveFilters = 351;
 	const CantGetFilters = 352;

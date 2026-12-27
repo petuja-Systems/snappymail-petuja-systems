@@ -53,12 +53,14 @@ trait Accounts
 	{
 		$sParentEmail = $oAccount->Email();
 		if ($aAccounts) {
-			$this->StorageProvider()->Put(
+			if (!$this->StorageProvider()->Put(
 				$oAccount,
 				StorageType::CONFIG,
 				'additionalaccounts',
 				\json_encode($aAccounts)
-			);
+			)) {
+				throw new \RuntimeException('Failed to save additional accounts');
+			}
 		} else {
 			$this->StorageProvider()->Clear(
 				$oAccount,
@@ -79,23 +81,23 @@ trait Accounts
 		}
 
 		$oMainAccount = $this->getMainAccountFromToken();
-		$aAccounts = $this->GetAccounts($oMainAccount);
 
-		$sEmail = \trim($this->GetActionParam('email', ''));
+		$sEmail = IDN::emailToAscii(\trim($this->GetActionParam('email', '')));
 		$oPassword = new \SnappyMail\SensitiveString($this->GetActionParam('password', ''));
 		$bNew = !empty($this->GetActionParam('new', 1));
 
 		if ($bNew || \strlen($oPassword)) {
-			$oNewAccount = $this->LoginProcess($sEmail, $oPassword, false);
+			// The same limits as on the login page, or a user could guess the passwords of others here
+			$oNewAccount = $this->AuthenticatePublicPasswordPrimary($sEmail, $oPassword, false);
 			$sEmail = $oNewAccount->Email();
 			if (!$this->AdditionalAccountFactorAllowed($sEmail)) {
 				throw new ClientException(Notifications::AuthError);
 			}
 			$aAccount = $oNewAccount->asTokenArray($oMainAccount);
-		} else {
-			$aAccount = \RainLoop\Model\AdditionalAccount::convertArray($aAccounts[$sEmail]);
 		}
 
+		$mLock = $this->lockAccountConfig($oMainAccount);
+		$aAccounts = $this->GetAccounts($oMainAccount);
 		if ($bNew) {
 			if ($oMainAccount->Email() === $sEmail || isset($aAccounts[$sEmail])) {
 				throw new ClientException(Notifications::AccountAlreadyExists);
@@ -104,7 +106,7 @@ trait Accounts
 			throw new ClientException(Notifications::AccountDoesNotExist);
 		}
 
-		$aAccounts[$sEmail] = $aAccount;
+		$aAccounts[$sEmail] = $aAccount ?? \RainLoop\Model\AdditionalAccount::convertArray($aAccounts[$sEmail]);
 
 		if ($aAccounts[$sEmail]) {
 			$aAccounts[$sEmail]['name'] = \trim($this->GetActionParam('name', ''));
@@ -199,6 +201,7 @@ trait Accounts
 		$sEmailToDelete = \trim($this->GetActionParam('emailToDelete', ''));
 		$sEmailToDelete = IDN::emailToAscii($sEmailToDelete);
 
+		$mLock = $this->lockAccountConfig($oMainAccount);
 		$aAccounts = $this->GetAccounts($oMainAccount);
 
 		if (\strlen($sEmailToDelete) && isset($aAccounts[$sEmailToDelete])) {
@@ -294,6 +297,7 @@ trait Accounts
 			new \SnappyMail\SMime\Certificate($oIdentity->smimeCertificate, $oIdentity->smimeKey);
 		}
 */
+		$mLock = $this->lockAccountConfig($oAccount);
 		$this->IdentitiesProvider()->UpdateIdentity($oAccount, $oIdentity);
 		return $this->TrueResponse();
 	}
@@ -314,6 +318,7 @@ trait Accounts
 			throw new ClientException(Notifications::UnknownError);
 		}
 
+		$mLock = $this->lockAccountConfig($oAccount);
 		$this->IdentitiesProvider()->DeleteIdentity($oAccount, $sId);
 		return $this->TrueResponse();
 	}
@@ -332,8 +337,10 @@ trait Accounts
 
 		if (\is_array($aAccounts) && 1 < \count($aAccounts)) {
 			$oAccount = $this->getMainAccountFromToken();
+			$mLock = $this->lockAccountConfig($oAccount);
 			$aAccounts = \array_filter(\array_merge(
-				\array_fill_keys($aAccounts, null),
+				// The list shows the readable form of a domain with special characters
+				\array_fill_keys(\array_map(fn($sEmail) => IDN::emailToAscii((string) $sEmail), $aAccounts), null),
 				$this->GetAccounts($oAccount)
 			));
 			$this->SetAccounts($oAccount, $aAccounts);
@@ -393,9 +400,9 @@ trait Accounts
 				return ('' === $item) ? '---' : $item;
 			}, $order['Identities']);
 
-			\usort($identities, function ($a, $b) use ($list) {
-				return \array_search($a->Id(true), $list) < \array_search($b->Id(true), $list) ? -1 : 1;
-			});
+			// An identity that was never sorted comes last, the first one is the default sender
+			$list = \array_flip($list);
+			\usort($identities, fn($a, $b) => ($list[$a->Id(true)] ?? \PHP_INT_MAX) <=> ($list[$b->Id(true)] ?? \PHP_INT_MAX));
 		}
 
 		if ($old) {

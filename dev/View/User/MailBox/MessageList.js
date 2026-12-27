@@ -37,6 +37,7 @@ import Remote from 'Remote/User/Fetch';
 import { decorateKoCommands, showScreenPopup, arePopupsVisible } from 'Knoin/Knoin';
 import { AbstractViewRight } from 'Knoin/AbstractViews';
 
+import { AskPopupView } from 'View/Popup/Ask';
 import { FolderClearPopupView } from 'View/Popup/FolderClear';
 import { AdvancedSearchPopupView } from 'View/Popup/AdvancedSearch';
 import { ComposePopupView } from 'View/Popup/Compose';
@@ -55,7 +56,7 @@ const
 	 * @param {Array=} aMessages = null
 	 * @returns {void}
 	 */
-	listAction = (...args) => MessagelistUserStore.setAction(...args),
+	listAction = (folder, action, messages) => MessagelistUserStore.setAction(folder, action, messages, false, true),
 
 	moveMessagesToFolderType = (toFolderType, bDelete) => {
 		let messages = MessagelistUserStore.listCheckedOrSelectedUidsWithSubMails();
@@ -128,6 +129,8 @@ export class MailMessageList extends AbstractViewRight {
 
 		addComputablesTo(this, {
 
+			folderTitle: () => FolderUserStore.currentFolder()?.localName() || '',
+
 			sortSupported: () => FolderUserStore.hasCapability('SORT') && !MessagelistUserStore.threadUid(),
 
 			messageListSearchDesc: () => {
@@ -180,7 +183,9 @@ export class MailMessageList extends AbstractViewRight {
 						current.messages.push(msg);
 					});
 				} else if (sort.includes('DATE')) {
-					let today = Ymd(new Date()),
+					let now = new Date(),
+						today = Ymd(now),
+						yesterday = Ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)),
 						rtf = Intl.RelativeTimeFormat
 							? new Intl.RelativeTimeFormat(doc.documentElement.lang, { numeric: "auto" }) : 0;
 					MessagelistUserStore.forEach(msg => {
@@ -190,7 +195,7 @@ export class MailMessageList extends AbstractViewRight {
 						if (!current || ymd != current.id) {
 							if (rtf && today == ymd) {
 								date = rtf.format(0, 'day');
-							} else if (rtf && today - 1 == ymd) {
+							} else if (rtf && yesterday == ymd) {
 								date = rtf.format(-1, 'day');
 //							} else if (today - 7 < ymd) {
 //								date = dt.format({weekday: 'long'});
@@ -513,6 +518,13 @@ export class MailMessageList extends AbstractViewRight {
 	}
 
 	listSetAllSeen() {
+		// The whole folder is marked, not only what was found
+		MessagelistUserStore.searchText()
+			? showScreenPopup(AskPopupView, [i18n('MESSAGE_LIST/SET_ALL_SEEN_CONFIRM'), () => this.setAllSeen()])
+			: this.setAllSeen();
+	}
+
+	setAllSeen() {
 		let sFolderFullName = FolderUserStore.currentFolderFullName(),
 			iThreadUid = MessagelistUserStore.endThreadUid();
 		if (sFolderFullName) {
@@ -537,8 +549,9 @@ export class MailMessageList extends AbstractViewRight {
 					folder.unreadEmails(0);
 				}
 
-				Remote.request('MessageSetSeenToAll', null, {
+				Remote.request('MessageSetSeenToAll', MessagelistUserStore.onActionError, {
 					folder: sFolderFullName,
+					uidValidity: MessagelistUserStore.uidValidity(sFolderFullName),
 					setAction: 1,
 					threadUids: uids.join(',')
 				});
@@ -650,7 +663,11 @@ export class MailMessageList extends AbstractViewRight {
 					let el = eqs(event, '.e-paginator button');
 					el && this.gotoPage(ko.dataFor(el)?.value);
 
-					eqs(event, '.checkboxCheckAll') && this.checkAll(!this.checkAll());
+					if (eqs(event, '.checkboxCheckAll')) {
+						this.checkAll(!this.checkAll());
+						// After the mouse the keys are for the messages, not for the button
+						event.detail && b_content.focus();
+					}
 				}
 			},
 			dblclick: event => {
@@ -831,7 +848,8 @@ export class MailMessageList extends AbstractViewRight {
 		});
 
 		// Arrow shortcuts deliberately move DOM focus with the mailbox shortcut scope.
-		const focusFolderList = () => {
+		const listFocus = '#V-MailMessageList .b-content, #V-MailMessageList .messageListItem',
+		focusFolderList = () => {
 			AppUserStore.focusedState(ScopeFolderList);
 			const folderList = doc.getElementById('V-MailFolderList');
 			(folderList?.querySelector('li a.focused') || folderList?.querySelector('li a.selectable'))?.focus();
@@ -839,10 +857,10 @@ export class MailMessageList extends AbstractViewRight {
 		};
 
 		addShortcut('arrowleft', '', ScopeMessageList, () => {
-			return doc.activeElement?.matches('#V-MailMessageList .b-content') ? focusFolderList() : undefined;
+			return doc.activeElement?.matches(listFocus) ? focusFolderList() : undefined;
 		});
 		addShortcut('arrowright', '', ScopeMessageList, () => {
-			if (doc.activeElement?.matches('#V-MailMessageList .b-content') && MessageUserStore.message()) {
+			if (doc.activeElement?.matches(listFocus) && MessageUserStore.message()) {
 				AppUserStore.focusedState(ScopeMessageView);
 				return false;
 			}

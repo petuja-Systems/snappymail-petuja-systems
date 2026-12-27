@@ -2,13 +2,15 @@ import ko from 'ko';
 import { koComputable } from 'External/ko';
 
 import { SettingsGet } from 'Common/Globals';
-import { i18n, translateTrigger } from 'Common/Translator';
+import { i18n, getNotification, translateTrigger } from 'Common/Translator';
 import { ContactUserStore } from 'Stores/User/Contact';
 import Remote from 'Remote/User/Fetch';
 
 export class UserSettingsContacts /*extends AbstractViewSettings*/ {
 	constructor() {
 		this.contactsAutosave = ko.observable(!!SettingsGet('ContactsAutosave'));
+
+		this.syncError = ko.observable('');
 
 		this.allowContactsSync = ContactUserStore.allowSync;
 		this.syncMode = ContactUserStore.syncMode;
@@ -40,7 +42,10 @@ export class UserSettingsContacts /*extends AbstractViewSettings*/ {
 		);
 
 		this.saveTrigger.subscribe(() =>
-			Remote.request('SaveContactsSyncData', null, {
+			Remote.request('SaveContactsSyncData', (iError, data) =>
+				this.syncError(iError
+					? ('origin' === data?.error ? i18n('CONTACTS/SYNC_ERROR_ORIGIN') : getNotification(iError))
+					: ''), {
 				Mode: ContactUserStore.syncMode(),
 				Url: ContactUserStore.syncUrl(),
 				User: ContactUserStore.syncUser(),

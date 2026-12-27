@@ -1,10 +1,15 @@
+import { Notifications } from 'Common/Enums';
 import { SettingsGet, SettingsCapa } from 'Common/Globals';
-import { addObservablesTo, addSubscribablesTo } from 'External/ko';
+import { getErrorMessage, i18n } from 'Common/Translator';
+import { addObservablesTo, addSubscribablesTo, koComputable } from 'External/ko';
 
 import Remote from 'Remote/Admin/Fetch';
 
 import { decorateKoCommands } from 'Knoin/Knoin';
-import { AbstractViewSettings } from 'Knoin/AbstractViews';
+import { AbstractViewSettings, saveOnChange } from 'Knoin/AbstractViews';
+
+// Stands for a stored secret
+const STORED = '********';
 
 export class AdminSettingsSecurity extends AbstractViewSettings {
 	constructor() {
@@ -22,8 +27,11 @@ export class AdminSettingsSecurity extends AbstractViewSettings {
 			adminPasswordNew2: '',
 			adminPasswordNewError: false,
 			adminTOTP: '',
+			adminTOTPCode: '',
+			adminTOTPError: false,
 
 			saveError: false,
+			saveErrorDesc: '',
 			saveSuccess: false,
 
 			viewQRCode: '',
@@ -48,11 +56,13 @@ export class AdminSettingsSecurity extends AbstractViewSettings {
 
 			adminLogin: () => this.adminLoginError(false),
 
+			adminTOTPCode: () => this.adminTOTPError(false),
+
 			adminTOTP: value => {
+				this.adminTOTPCode('');
 				if (/[A-Z2-7]{16,}/.test(value) && 0 == value.length * 5 % 8) {
 					Remote.request('AdminQRCode', (iError, data) => {
 						if (!iError) {
-							console.dir({data:data});
 							this.viewQRCode(data.Result);
 						}
 					}, {
@@ -66,13 +76,14 @@ export class AdminSettingsSecurity extends AbstractViewSettings {
 
 			adminPasswordNew: reset,
 
-			adminPasswordNew2: reset,
-
-			capaGnuPG: value => Remote.saveSetting('capaGnuPG', value),
-			capaOpenPGP: value => Remote.saveSetting('capaOpenPGP', value)
+			adminPasswordNew2: reset
 		});
 
+		saveOnChange(this.capaGnuPG, 'capaGnuPG');
+		saveOnChange(this.capaOpenPGP, 'capaOpenPGP');
+
 		this.adminTOTP(SettingsGet('adminTOTP'));
+		this.adminTOTPNew = koComputable(() => this.adminTOTP() && STORED !== this.adminTOTP());
 
 		decorateKoCommands(this, {
 			saveAdminUserCommand: self => self.adminLogin().trim() && self.adminPassword()
@@ -80,13 +91,10 @@ export class AdminSettingsSecurity extends AbstractViewSettings {
 	}
 
 	generateTOTP() {
-		let CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567',
-			length = 16,
-			secret = '';
-		while (0 < length--) {
-			secret += CHARS[Math.floor(Math.random() * 32)];
-		}
-		this.adminTOTP(secret);
+		// 256 is a multiple of 32, so every character is equally likely
+		this.adminTOTP([...crypto.getRandomValues(new Uint8Array(16))].map(
+			byte => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'[byte % 32]
+		).join(''));
 	}
 
 	saveAdminUserCommand() {
@@ -100,16 +108,27 @@ export class AdminSettingsSecurity extends AbstractViewSettings {
 			return false;
 		}
 
+		if (this.adminPasswordNew() && 8 > [...this.adminPasswordNew()].length) {
+			this.adminPasswordNewError(true);
+			this.saveError(true);
+			this.saveErrorDesc(i18n('TAB_SECURITY/PASSWORD_TOO_SHORT'));
+			return false;
+		}
+
 		this.saveError(false);
 		this.saveSuccess(false);
 
 		Remote.request('AdminPasswordUpdate', (iError, data) => {
 			if (iError) {
 				this.saveError(true);
+				this.saveErrorDesc(getErrorMessage(iError, data));
+				this.adminTOTPError(Notifications.InvalidInputArgument === iError);
 			} else {
 				this.adminPassword('');
 				this.adminPasswordNew('');
 				this.adminPasswordNew2('');
+				// The server does not show a stored secret again
+				this.adminTOTP() && this.adminTOTP(STORED);
 
 				this.saveSuccess(true);
 
@@ -119,7 +138,8 @@ export class AdminSettingsSecurity extends AbstractViewSettings {
 			Login: this.adminLogin(),
 			Password: this.adminPassword(),
 			newPassword: this.adminPasswordNew(),
-			TOTP: this.adminTOTP()
+			TOTP: this.adminTOTP(),
+			TOTPCode: this.adminTOTPCode()
 		});
 
 		return true;

@@ -66,6 +66,7 @@
 		"LABEL_ENABLE_CONTACTS": "Povolit kontakty",
 		"LABEL_ALLOW_SYNC": "Povolit synchronizaci kontaktů (přes externí CardDAV server)",
 		"LABEL_STORAGE_TYPE": "Typ",
+		"TYPE_SAVED_AFTER_TEST": "Typ se uloží po úspěšném testu.",
 		"LABEL_STORAGE_DSN": "Dsn",
 		"LABEL_STORAGE_USER": "Uživatel",
 		"LABEL_STORAGE_PASSWORD": "Heslo",
@@ -84,6 +85,7 @@
 		"HTML_DOMAINS_HELPER": "Seznam domén, ke kterým je možné přistupovat přes webmail.\n<br>\nKlikněte na jméno domény pro její konfiguraci.\n"
 	},
 	"TAB_SECURITY": {
+		"BUTTON_GENERATE": "Vygenerovat",
 		"LEGEND_SECURITY": "Zabezpečení",
 		"LABEL_USE_IMAGE_PROXY": "Použít lokální proxy pro externí obrázky",
 		"LABEL_AUTO_VERIFY": "Verify signatures automatically",
@@ -93,20 +95,14 @@
 		"LABEL_CURRENT_PASSWORD": "Současné heslo",
 		"LABEL_NEW_PASSWORD": "Nové heslo",
 		"LABEL_REPEAT_PASSWORD": "Znovu",
+		"PASSWORD_TOO_SHORT": "Nové heslo musí mít alespoň 8 znaků.",
+		"LABEL_TOTP_SECRET": "Tajný klíč TOTP",
 		"LABEL_REQUIRE_VERIFICATION": "Vyžadovat ověření SSL certifikátu",
 		"CRYPTO": "Crypto",
 		"LABEL_ALLOW_SELF_SIGNED": "Povolit self-signed certifikáty"
 	},
 	"TAB_ABOUT": {
-		"LEGEND_ABOUT": "Info",
-		"LABEL_TAG_HINT": "Jednoduchý, moderní a rychlý webový emailový klient",
-		"LABEL_ALL_RIGHTS_RESERVED": "Všechna práva vyhrazena.",
-		"HINT_READ_CHANGE_LOG": "Přečtěte si prosím change log předtím, než budete chtít provést aktualizaci.",
-		"HINT_IS_UP_TO_DATE": "SnappyMail je v aktuální verzi.",
-		"HTML_NEW_VERSION": "Nová verze <b>%VERSION%<\/b> je k dispozici.",
-		"LABEL_UPDATING": "Aktualizuji",
-		"LABEL_CHECKING": "Kontroluji nové aktualizace",
-		"BUTTON_RELEASES": "Releases"
+		"LEGEND_ABOUT": "Info"
 	},
 	"POPUPS_DOMAIN_ALIAS": {
 		"TITLE_ADD_DOMAIN_ALIAS": "Přidat alias",
@@ -114,6 +110,7 @@
 		"LABEL_DOMAIN": "Doména"
 	},
 	"POPUPS_DOMAIN": {
+		"BUTTON_AUTOCONFIG": "Zjistit nastavení",
 		"TITLE_ADD_DOMAIN": "Přidat Doménu",
 		"TITLE_ADD_DOMAIN_WITH_NAME": "Přidat Doménu \"%NAME%\"",
 		"TITLE_EDIT_DOMAIN": "Editovat Doménu \"%NAME%\"",
@@ -161,6 +158,9 @@
 		"RequestTimeout": "Request timed out",
 		"InvalidToken": "Neplatný token",
 		"AuthError": "Chyba autorizace",
+		"InvalidInputArgument": "Nevalidní vstupní argument",
+		"AccountNotAllowed": "Účet není povolený",
+		"DomainNotAllowed": "Doména není povolená",
 		"DomainAlreadyExists": "Tato doména již existuje",
 		"UnknownError": "Neznámá chyba"
 	}

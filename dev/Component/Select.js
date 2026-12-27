@@ -9,6 +9,7 @@ export class SelectComponent {
 	constructor(params) {
 		this.value = params.value;
 		this.label = params.label;
+		this.labelledby = params.labelledby;
 		this.trigger = params.trigger?.subscribe ? params.trigger : null;
 		this.placeholder = params.placeholder;
 		this.options = params.options;

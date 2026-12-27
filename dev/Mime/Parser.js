@@ -1,6 +1,43 @@
-import { decodeEncodedWords, BDecode, BEncode, QPDecode, decodeText } from 'Mime/Encoding';
+import { decodeEncodedWords, BDecode, QPDecode, decodeText } from 'Mime/Encoding';
 import { addressparser } from 'Mime/Address';
 
+// These can have parameters, all other headers can contain any text
+const structured = /^content-(type|disposition|transfer-encoding)$/,
+
+	/**
+	 * https://datatracker.ietf.org/doc/html/rfc2231
+	 * filename*=utf-8''a%20b.txt or filename*0="a "; filename*1="b.txt"
+	 */
+	joinParams = params => {
+		const names = {};
+		Object.entries(params).forEach(([key, value]) => {
+			const match = key.match(/^([^*]+)\*(?:(\d{1,2})(\*)?)?$/);
+			if (match) {
+				names[match[1]] = names[match[1]] || [];
+				names[match[1]][match[2] || 0] = [value, !match[2] || match[3]];
+			}
+		});
+		Object.entries(names).forEach(([name, parts]) => {
+			let charset;
+			const data = parts.map(([value, encoded], index) => {
+				if (!encoded) {
+					return unescape(encodeURIComponent(value));
+				}
+				const start = !index && value.match(/^([^']*)'[^']*'(.*)$/);
+				if (start) {
+					charset = start[1];
+					value = start[2];
+				}
+				return value.replace(/%([0-9A-F]{2})/gi, (m, hex) => String.fromCharCode(parseInt(hex, 16)));
+			}).join('');
+			params[name] = decodeText(charset, data);
+		});
+		return params;
+	};
+
+/**
+ * @param string text As a byte string, because each part has its own charset
+ */
 export function ParseMime(text)
 {
 	class MimePart
@@ -80,6 +117,11 @@ export function ParseMime(text)
 			return text.slice(this.bodyStart, this.bodyEnd);
 		}
 
+		// Signed data is 7bit (RFC 3156 and RFC 8551), be tolerant to UTF-8
+		get rawText() {
+			return decodeText('utf-8', this.raw);
+		}
+
 		get body() {
 			let body = this.bodyRaw,
 				charset = this.header('content-type')?.params.charset,
@@ -98,12 +140,9 @@ export function ParseMime(text)
 			if ('base64' == encoding) {
 				body = body.replace(/\r?\n/g, '');
 			} else {
-				if ('quoted-printable' == encoding) {
-					body = QPDecode(body);
-				}
-				body = BEncode(body);
+				body = btoa('quoted-printable' == encoding ? QPDecode(body) : body);
 			}
-			return 'data:' + this.headerValue('content-type') + ';base64,' + body;
+			return 'data:' + (this.headerValue('content-type') || 'application/octet-stream') + ';base64,' + body;
 		}
 
 		forEach(fn) {
@@ -112,7 +151,8 @@ export function ParseMime(text)
 		}
 
 		getByContentType(type) {
-			if (type == this.headerValue('content-type')?.toLowerCase()) {
+			if (type == (this.headerValue('content-type') || 'text/plain').toLowerCase()
+			 && 'attachment' != this.headerValue('content-disposition')?.toLowerCase()) {
 				return this;
 			}
 			let i = 0, p = this.parts, part;
@@ -141,14 +181,19 @@ export function ParseMime(text)
 
 		// get headers
 		if (head) {
-			head.replace(/\r?\n\s+/g, ' ').split(/\r?\n/).forEach(header => {
-				let match = header.match(/^([^:]+):\s*([^;]+)/),
+			decodeText('utf-8', head).replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/).forEach(header => {
+				let match = header.match(/^([^:]+):\s*(.+)/),
 					params = {};
 				if (match) {
-					[...header.matchAll(/;\s*([^;=]+)=\s*"?([^;"]+)"?/g)].forEach(param =>
-						params[param[1].trim().toLowerCase()] = param[2].trim()
-					);
 					let field = match[1].trim().toLowerCase();
+					if (structured.test(field)) {
+						[...match[2].matchAll(/;\s*([^\s;=]+)\s*=\s*(?:"((?:\\.|[^"\\])*)"|([^;]*))/g)].forEach(
+							([, name, quoted, value]) =>
+								params[name.toLowerCase()] = quoted?.replace(/\\(.)/g, '$1') ?? value.trim()
+						);
+						params = joinParams(params);
+						match[2] = match[2].split(';')[0];
+					}
 					if (lists.includes(field)) {
 						match[2] = addressparser(match[2]);
 					} else if ('keywords' === field) {

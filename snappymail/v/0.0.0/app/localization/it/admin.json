@@ -66,6 +66,7 @@
 		"LABEL_ENABLE_CONTACTS": "Abilita contatti",
 		"LABEL_ALLOW_SYNC": "Abilita sincronizzazione contatti (con server esterno CardDAV)",
 		"LABEL_STORAGE_TYPE": "Type",
+		"TYPE_SAVED_AFTER_TEST": "Il tipo viene salvato dopo un test riuscito.",
 		"LABEL_STORAGE_DSN": "Dsn",
 		"LABEL_STORAGE_USER": "Utente",
 		"LABEL_STORAGE_PASSWORD": "Passphrase",
@@ -84,6 +85,7 @@
 		"HTML_DOMAINS_HELPER": "Lista dei domini a cui webmail può accedere.\n<br>\nClicca sul nome per configurare il dominio."
 	},
 	"TAB_SECURITY": {
+		"BUTTON_GENERATE": "Genera",
 		"LEGEND_SECURITY": "Sicurezza",
 		"LABEL_USE_IMAGE_PROXY": "Use local proxy for external images",
 		"LABEL_AUTO_VERIFY": "Verify signatures automatically",
@@ -93,20 +95,14 @@
 		"LABEL_CURRENT_PASSWORD": "Passphrase Corrente",
 		"LABEL_NEW_PASSWORD": "Nuova passphrase",
 		"LABEL_REPEAT_PASSWORD": "Ripeti",
+		"PASSWORD_TOO_SHORT": "La nuova password deve contenere almeno 8 caratteri.",
+		"LABEL_TOTP_SECRET": "Segreto TOTP",
 		"LABEL_REQUIRE_VERIFICATION": "Richiesta verifica del certificato SSL utilizzato",
 		"CRYPTO": "Crypto",
 		"LABEL_ALLOW_SELF_SIGNED": "Permetti certificati auto-firmati"
 	},
 	"TAB_ABOUT": {
-		"LEGEND_ABOUT": "About",
-		"LABEL_TAG_HINT": "Simple, modern & fast web-based email client",
-		"LABEL_ALL_RIGHTS_RESERVED": "Tutti i Diritti Riservati.",
-		"HINT_READ_CHANGE_LOG": "Leggere il changelog prima di effettuare l'aggiornamento.",
-		"HINT_IS_UP_TO_DATE": "SnappyMail è aggiornato.",
-		"HTML_NEW_VERSION": "La nuova versione <b>%VERSION%<\/b> è disponibile.",
-		"LABEL_UPDATING": "Aggiornamento in corso...",
-		"LABEL_CHECKING": "Controllo della presenza di aggiornamenti...",
-		"BUTTON_RELEASES": "Rilasci"
+		"LEGEND_ABOUT": "About"
 	},
 	"POPUPS_DOMAIN_ALIAS": {
 		"TITLE_ADD_DOMAIN_ALIAS": "Aggiungi Alias",
@@ -114,6 +110,7 @@
 		"LABEL_DOMAIN": "Dominio"
 	},
 	"POPUPS_DOMAIN": {
+		"BUTTON_AUTOCONFIG": "Rileva impostazioni",
 		"TITLE_ADD_DOMAIN": "Aggiungi Domain",
 		"TITLE_ADD_DOMAIN_WITH_NAME": "Aggiungi Domain \"%NAME%\"",
 		"TITLE_EDIT_DOMAIN": "Modifica Domain \"%NAME%\"",
@@ -161,6 +158,9 @@
 		"RequestTimeout": "Richiesta scaduta",
 		"InvalidToken": "Token non valido",
 		"AuthError": "Autenticazione fallita",
+		"InvalidInputArgument": "Argomento non valido",
+		"AccountNotAllowed": "L'account non è autorizzato",
+		"DomainNotAllowed": "Il dominio non è autorizzato",
 		"DomainAlreadyExists": "Il dominio esiste già",
 		"UnknownError": "Errore sconosciuto"
 	}

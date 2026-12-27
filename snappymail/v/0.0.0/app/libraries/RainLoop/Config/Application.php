@@ -12,14 +12,20 @@ class Application extends \RainLoop\Config\AbstractConfig
 	{
 		parent::__construct('application.ini',
 			'; SnappyMail configuration file
-; Please don\'t add custom parameters here, those will be overwritten',
-			APP_CONFIGURATION_NAME);
+; Please don\'t add custom parameters here, those will be overwritten');
 	}
 
 	public function Load() : bool
 	{
 		$aPersistedConfig = $this->readPersistedConfig();
-		$bResult = parent::Load();
+		try {
+			$bResult = parent::Load();
+		} catch (\RuntimeException $oException) {
+			\error_log('petuja.email stopped, the configuration was not changed: '.$oException->getMessage());
+			\header('HTTP/1.1 503 Service Unavailable', true, 503);
+			\header('Retry-After: 120');
+			exit('The configuration can not be read. Please contact the administrator.');
+		}
 		$aLegacyPlugins = \is_array($aPersistedConfig['plugins'] ?? null) ? $aPersistedConfig['plugins'] : [];
 		foreach (array('enable', 'enabled_list') as $sKey) {
 			if (\array_key_exists($sKey, $aLegacyPlugins)) {
@@ -80,34 +86,12 @@ class Application extends \RainLoop\Config\AbstractConfig
 	 */
 	private function readPersistedConfig() : ?array
 	{
-		$aResult = [];
-		$aFiles = [APP_PRIVATE_DATA.'configs/application.ini'];
-		if (defined('APP_CONFIGURATION_NAME') && APP_CONFIGURATION_NAME) {
-			$aFiles[] = APP_PRIVATE_DATA.'configs/'.APP_CONFIGURATION_NAME;
+		$sFile = APP_PRIVATE_DATA.'configs/application.ini';
+		if (!\file_exists($sFile)) {
+			return [];
 		}
-
-		foreach (\array_unique($aFiles) as $sFile) {
-			if (!\file_exists($sFile)) {
-				continue;
-			}
-			if (!\is_readable($sFile)) {
-				return null;
-			}
-
-			$sContents = @\file_get_contents($sFile);
-			if (!\is_string($sContents)) {
-				return null;
-			}
-			$aData = \str_ends_with($sFile, '.json')
-				? \json_decode($sContents, true)
-				: @\parse_ini_file($sFile, true, INI_SCANNER_TYPED);
-			if (!\is_array($aData)) {
-				return null;
-			}
-			$aResult = \array_replace_recursive($aResult, $aData);
-		}
-
-		return $aResult;
+		$aData = \is_readable($sFile) ? @\parse_ini_file($sFile, true, INI_SCANNER_TYPED) : null;
+		return \is_array($aData) ? $aData : null;
 	}
 
 	private function migrateTwoFactorPolicy(?array $aPersistedConfig) : void
@@ -304,10 +288,6 @@ class Application extends \RainLoop\Config\AbstractConfig
 				$sSectionKey = 'login';
 				$sParamKey = 'fault_delay';
 			}
-			if ('log_ajax_response_write_limit' === $sParamKey) {
-				$sSectionKey = 'logs';
-				$sParamKey = 'json_response_write_limit';
-			}
 		}
 		if ('language' === $sParamKey) {
 			$mParamValue = \SnappyMail\L10n::validLanguage($mParamValue, 'admin_panel' === $sSectionKey) ?: 'en';
@@ -485,7 +465,6 @@ Values:
 				'view_show_next_message' => array(true, 'Show next message when (re)move current message'),
 				'autologout'             => array(30),
 				'view_html'              => array(true),
-				'show_images'            => array(false),
 				'view_images'            => array('ask', 'View external images:
   "ask" - always ask
   "match" - whitelist or ask
@@ -556,7 +535,6 @@ Examples:
 				'auth_logging_format' => array('[{date:Y-m-d H:i:s}] Auth failed: ip={request:ip} user={imap:login} host={imap:host} port={imap:port}'),
 				'auth_syslog' => array(false, 'Enable auth logging to syslog for fail2ban'),
 
-				'json_response_write_limit' => array(300),
 			),
 
 			'debug' => array(
@@ -614,7 +592,6 @@ Enables caching in the system'),
 				'replace_env_in_configuration' => array(''),
 				'boundary_prefix' => array(''),
 				'dev_email' => array(''),
-				'dev_password' => array('')
 			),
 
 			'version' => array(

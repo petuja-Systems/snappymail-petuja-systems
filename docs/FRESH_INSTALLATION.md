@@ -1,4 +1,4 @@
-# Fresh Linux installation: petuja.email 1.6.1
+# Fresh Linux installation: petuja.email 1.7.0
 
 This procedure is for a **new, isolated installation with an empty data
 directory**. It does not migrate an existing installation or authorize a
@@ -95,8 +95,7 @@ public origin with the actual version directory:
 - the login page, a login, `/?/AppData`, scripts, styles, a language change and
   the Service Worker still work.
 
-This example was verified only with the release container. A CloudPanel host
-has not been checked and needs this verification on the host itself.
+Verify this on every host itself: a hosting panel can add its own rules.
 
 With fresh mode enabled, startup refuses a non-canonical, overlapping,
 non-private, missing or root-owned data path. It also refuses an unexpected
@@ -111,8 +110,8 @@ production-acceptance evidence.
 
 1. Keep external admission closed. Request the application through the actual
    web server and PHP-FPM pool so the normal product bootstrap initializes the
-   empty directory. Confirm the login page and `petuja.email 1.6.1` together
-   with the separate SnappyMail engine version. Verify that the private path
+   empty directory. Confirm the login page and the installed petuja.email
+   version together with the separate SnappyMail engine version. Verify that the private path
    and its files cannot be fetched through the web server.
 2. Restrict access to the admin interface (`/?admin`). On its first use the
    generated initial admin password is held in the private
@@ -132,6 +131,37 @@ No candidate source tag is published by this procedure. Before any public use,
 the exact reviewed source for the running product version must be published
 and the rendered Source Code link verified against it. A dated changelog and
 the release-freeze validator remain separate release steps.
+
+## Update to a newer version
+
+An update replaces the program files only. The private data directory stays
+where it is and is never copied, because accounts are bound to their
+directories.
+
+1. Read the changelog of every version since the installed one. Back up the
+   private data directory and an external Contacts database while the
+   application is stopped.
+2. Compare the SHA-256 of the archive with the published value and unpack it
+   into a new, empty directory next to the running one. Do not unpack it over
+   the running version: files that no longer exist would stay.
+3. Copy your `include.php` into the new directory.
+4. In `_data_/_default_/configs/application.ini`, set `index` in the section
+   `[cache]` to a new value, for example `petuja-email-<version>`. Rendered
+   pages are cached under this name, and several versions can share one
+   SnappyMail engine.
+5. Point the web server to the new directory, reload PHP-FPM and repeat the
+   smoke test. To go back, restore the old directory and the old `index`.
+
+## Log files
+
+Logging is switched off by default. Log files carry the date in their name and
+are **never deleted** by the application. The log of failed sign-ins
+(`auth_logging`) contains IP addresses and user names, so decide how long you
+keep it and delete older files on a schedule, for example daily with:
+
+```sh
+find /absolute/private/_data_/_default_/logs -type f -mtime +30 -delete
+```
 
 ## Storage and recovery boundaries
 

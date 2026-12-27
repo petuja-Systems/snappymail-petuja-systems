@@ -66,6 +66,7 @@
 		"LABEL_ENABLE_CONTACTS": "Salli yhteystiedot",
 		"LABEL_ALLOW_SYNC": "Salli yhteystietojen synkronointi (ulkoisella CardDAV palvelimella)",
 		"LABEL_STORAGE_TYPE": "Tyyppi",
+		"TYPE_SAVED_AFTER_TEST": "Tyyppi tallennetaan onnistuneen testin jälkeen.",
 		"LABEL_STORAGE_DSN": "Dsn",
 		"LABEL_STORAGE_USER": "Käyttäjä",
 		"LABEL_STORAGE_PASSWORD": "Salasana",
@@ -84,6 +85,7 @@
 		"HTML_DOMAINS_HELPER": "Lista domaineista joilla webmaililla on pääsy.\n<br>\nKlikkaa nimeä konfiguroidaksesi domain.\n"
 	},
 	"TAB_SECURITY": {
+		"BUTTON_GENERATE": "Luo",
 		"LEGEND_SECURITY": "Tietoturva",
 		"LABEL_USE_IMAGE_PROXY": "Käytä paikallista proxya ulkoisille kuville.",
 		"LABEL_AUTO_VERIFY": "Verify signatures automatically",
@@ -93,20 +95,14 @@
 		"LABEL_CURRENT_PASSWORD": "Nykyinen salasana",
 		"LABEL_NEW_PASSWORD": "Uusi salasana",
 		"LABEL_REPEAT_PASSWORD": "Toista",
+		"PASSWORD_TOO_SHORT": "Uudessa salasanassa on oltava vähintään 8 merkkiä.",
+		"LABEL_TOTP_SECRET": "TOTP-salaisuus",
 		"LABEL_REQUIRE_VERIFICATION": "Vaadi SSL sertifikaatin varmistus",
 		"CRYPTO": "Crypto",
 		"LABEL_ALLOW_SELF_SIGNED": "Salli itse-allekirjoitetut sertifikaatit"
 	},
 	"TAB_ABOUT": {
-		"LEGEND_ABOUT": "Tietoja",
-		"LABEL_TAG_HINT": "Helppo, moderni ja nopea web-pohjainen sähköpostiohjelma",
-		"LABEL_ALL_RIGHTS_RESERVED": "Kaikki oikeudet pidätetään.",
-		"HINT_READ_CHANGE_LOG": "Lue muutosloki ennen päivitystä.",
-		"HINT_IS_UP_TO_DATE": "SnappyMail on ajan tasalla.",
-		"HTML_NEW_VERSION": "Uusi versio <b>%VERSION%<\/b> on saatavissa.",
-		"LABEL_UPDATING": "Päivitetään",
-		"LABEL_CHECKING": "Tarkastetaan päivityksiä",
-		"BUTTON_RELEASES": "Releases"
+		"LEGEND_ABOUT": "Tietoja"
 	},
 	"POPUPS_DOMAIN_ALIAS": {
 		"TITLE_ADD_DOMAIN_ALIAS": "Lisää Alias",
@@ -114,6 +110,7 @@
 		"LABEL_DOMAIN": "Verkkotunnus"
 	},
 	"POPUPS_DOMAIN": {
+		"BUTTON_AUTOCONFIG": "Tunnista asetukset",
 		"TITLE_ADD_DOMAIN": "Lisää verkkotunnus",
 		"TITLE_ADD_DOMAIN_WITH_NAME": "Lisää verkkotunnus \"%NAME%\"",
 		"TITLE_EDIT_DOMAIN": "Muokkaa verkkotunnusta \"%NAME%\"",
@@ -161,6 +158,9 @@
 		"RequestTimeout": "Request timed out",
 		"InvalidToken": "Väärä token",
 		"AuthError": "Tunnistautuminen epäonnistui",
+		"InvalidInputArgument": "Virheelinen komento",
+		"AccountNotAllowed": "Tili ei ole sallittu",
+		"DomainNotAllowed": "Verkkotunnus ei ole sallittu",
 		"DomainAlreadyExists": "Verkkotunnus on jo olemassa",
 		"UnknownError": "Tuntematon virhe"
 	}

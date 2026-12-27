@@ -20,8 +20,11 @@ abstract class Integrity
 		$result = static::phpExtensions();
 		if ($result) {
 			echo '<p>The following PHP extensions are not available in your PHP configuration!</p>';
-			echo '<ul><li>' . \implode('</li>li><li>', $result) . '</li></ul>';
+			echo '<ul><li>' . \implode('</li><li>', $result) . '</li></ul>';
+			return;
 		}
+
+		echo 'OK';
 
 		// Keep this public diagnostic local; request headers must not select a probe target.
 	}

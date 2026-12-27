@@ -111,7 +111,7 @@ class DefaultDomain implements DomainInterface
 					return \preg_quote($sItem, '/');
 				}, $aItem);
 
-				if (\preg_match('/'.\implode('.*', $aItem).'/', $sString)) {
+				if (\preg_match('/^'.\implode('.*', $aItem).'$/D', $sString)) {
 					$sFoundValue = $sItem;
 					return true;
 				}
@@ -125,7 +125,8 @@ class DefaultDomain implements DomainInterface
 	{
 //		$sName = \SnappyMail\IDN::toAscii($sName);
 		$sName = \strtolower(\idn_to_ascii($sName));
-		if ($bCheckDisabled && \in_array($sName, $this->getDisabled())) {
+		// Also a name like ".." that is no domain
+		if ('' === $sName || ($bCheckDisabled && \in_array($sName, $this->getDisabled()))) {
 			return null;
 		}
 
@@ -170,8 +171,15 @@ class DefaultDomain implements DomainInterface
 		if (!$sRealFileName) {
 			return false;
 		}
-		$this->Delete($oDomain->Name());
-		\RainLoop\Utils::saveFile("{$this->sDomainPath}/{$sRealFileName}.json", \json_encode($oDomain, \JSON_PRETTY_PRINT));
+		$sPath = "{$this->sDomainPath}/{$sRealFileName}";
+		$aOld = \array_filter(["{$sPath}.ini", "{$sPath}.alias"], 'file_exists');
+		$bNew = !$aOld && !\file_exists("{$sPath}.json");
+		\RainLoop\Utils::saveFile("{$sPath}.json", \json_encode($oDomain, \JSON_PRETTY_PRINT));
+		\array_map('unlink', $aOld);
+		// Only a new domain is switched on, a disabled one stays disabled
+		if ($bNew && \in_array(\strtolower(\idn_to_ascii($oDomain->Name())), $this->getDisabled())) {
+			$this->Disable($oDomain->Name(), false);
+		}
 		$this->oCacher && $this->oCacher->Delete(static::CACHE_KEY);
 		return true;
 	}

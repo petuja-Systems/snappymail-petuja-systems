@@ -10,8 +10,6 @@ abstract class Base
 
 	protected bool $bExplain = false;
 
-	protected bool $bSqliteCollate = true;
-
 	protected string $sDbType;
 
 	public function IsSupported() : bool
@@ -21,10 +19,29 @@ abstract class Base
 
 	abstract protected function getPdoSettings() : \RainLoop\Pdo\Settings;
 
-	public function sqliteNoCaseCollationHelper(string $sStr1, string $sStr2) : int
+	/** Upper and lower case and accents make no difference, as with the collation used in MySQL */
+	protected static function foldText(?string $sText) : string
 	{
-		$this->oLogger->WriteDump(array($sStr1, $sStr2));
-		return \strcmp(\mb_strtoupper($sStr1, 'UTF-8'), \mb_strtoupper($sStr2, 'UTF-8'));
+		$sText = \mb_strtolower($sText ?? '', 'UTF-8');
+		return \preg_match('/[^\x00-\x7F]/', $sText)
+			? \str_replace('ß', 'ss', \preg_replace('/\p{Mn}+/u', '', \Normalizer::normalize($sText, \Normalizer::FORM_D) ?: $sText) ?? $sText)
+			: $sText;
+	}
+
+	private ?\PDO $oFoldPDO = null;
+
+	/** The column for a comparison or order without case and accents, SQLite alone only knows ASCII */
+	protected function foldColumn(string $sColumn) : string
+	{
+		$oPdo = $this->getPDO();
+		if (!\class_exists('Pdo\\Sqlite', false) || !$oPdo instanceof \Pdo\Sqlite) {
+			return $sColumn;
+		}
+		if ($this->oFoldPDO !== $oPdo) {
+			$oPdo->createFunction('fold_text', static fn($sText) => static::foldText((string) $sText), 1);
+			$this->oFoldPDO = $oPdo;
+		}
+		return "fold_text({$sColumn})";
 	}
 
 	public static function getAvailableDrivers() : array
@@ -79,22 +96,15 @@ abstract class Base
 */
 		}
 
-		$oPdo = new \PDO($oSettings->dsn, $oSettings->user, $oSettings->password, $options);
+		$oPdo = \method_exists('PDO', 'connect')
+			? \PDO::connect($oSettings->dsn, $oSettings->user, $oSettings->password, $options)
+			: new \PDO($oSettings->dsn, $oSettings->user, $oSettings->password, $options);
 		$sPdoType = $oPdo->getAttribute(\PDO::ATTR_DRIVER_NAME);
 		$oPdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
 
-//		$bCaseFunc = false;
 		if ('mysql' === $oSettings->driver && 'mysql' === $sPdoType) {
 			$oPdo->exec('SET NAMES utf8mb4 COLLATE utf8mb4_general_ci');
 		}
-//		else if ('sqlite' === $oSettings->driver && 'sqlite' === $sPdoType && $this->bSqliteCollate) {
-//			if (\method_exists($oPdo, 'sqliteCreateCollation')) {
-//				$oPdo->sqliteCreateCollation('SQLITE_NOCASE_UTF8', array($this, 'sqliteNoCaseCollationHelper'));
-//				$bCaseFunc = true;
-//			}
-//		}
-//		$this->logWrite('PDO:'.$sPdoType.($bCaseFunc ? '/SQLITE_NOCASE_UTF8' : ''));
-
 		$this->oPDO = $oPdo;
 		return $oPdo;
 	}

@@ -22,9 +22,30 @@ import { LanguageStore } from 'Stores/Language';
 
 import Remote from 'Remote/User/Fetch';
 
-import { MimeToMessage } from 'Mime/Utils';
+import { MimeToMessage, isSignedText } from 'Mime/Utils';
 
 const
+	// The domain itself or one below it
+	isInDomain = (host, domain) => host === domain || host.endsWith('.' + domain),
+
+	// A rule is an address, "@domain" or a domain, compared as a whole
+	isAllowedSender = (rule, email) => !!email && (rule.includes('@')
+		? (rule.startsWith('@') ? email.endsWith(rule) : email === rule)
+		: !rule.includes('/') && isInDomain(email.split('@').pop(), rule)),
+
+	// or a host with or without "https://" and the start of a path
+	isAllowedImage = (rule, src) => {
+		const [, domain, path] = rule.match(/^(?:(?:https?)?:?\/\/)?([^/]*)(\/.*)?$/);
+		try {
+			const url = new URL(src, location.href);
+			return !!domain && !domain.includes('@')
+				&& (isInDomain(url.hostname, domain) || isInDomain(url.host, domain))
+				&& (url.pathname + url.search).toLowerCase().startsWith(path || '/');
+		} catch {
+			return false;
+		}
+	},
+
 	PreviewHTML = `<html>
 <head>
 	<meta charset="utf-8">
@@ -102,9 +123,10 @@ body > * {
 	 * @param {Map} localEmails
 	 */
 	replyHelper = (emails, unic, localEmails) =>
-		emails.forEach(email =>
-			unic[email.email] || localEmails.has(email.email) || localEmails.set(email.email, email)
-		);
+		emails.forEach(email => {
+			const key = email.email.toLowerCase();
+			unic[key] || localEmails.has(key) || localEmails.set(key, email);
+		});
 
 export class MessageModel extends AbstractModel {
 	constructor() {
@@ -226,8 +248,12 @@ export class MessageModel extends AbstractModel {
 					let from = this.from[0],
 						list = SettingsUserStore.viewImagesWhitelist(),
 						counts = {};
-					this.html().match(/src=["'][^"']+/g)?.forEach(m => {
-						m = m.replace(/^.+(:\/\/[^/]+).+$/, '$1');
+					this.html().match(/src=["']https?:\/\/[^"']+/gi)?.forEach(m => {
+						try {
+							m = '://' + new URL(m.slice(5).replace(/&amp;/g, '&')).host;
+						} catch {
+							return;
+						}
 						if (counts[m]) {
 							++counts[m];
 						} else {
@@ -246,8 +272,25 @@ export class MessageModel extends AbstractModel {
 		});
 
 		this.smimeSigned.subscribe(value =>
-			value?.body && MimeToMessage(value.body, this)
+			value?.body && MimeToMessage(atob(value.body), this)
 		);
+	}
+
+	/**
+	 * A passed check of the receiving server that is about the domain of the visible sender.
+	 * A check alone can belong to any domain, also to one of a forger.
+	 * @param {string} type dkim, dmarc or spf
+	 * @returns {Array|undefined} [status, checked domain, full text]
+	 */
+	senderAuth(type) {
+		const domains = this.from.map(({ email }) => IDN.toASCII(email).split('@').pop().toLowerCase()),
+			forSender = domain => domain && domains.length
+				&& domains.every(sender => sender === domain || sender.endsWith('.' + domain)),
+			dmarc = this.dmarc.filter(item => forSender(item[1])).map(item => item[0]),
+			passed = this[type].filter(item => 'pass' === item[0]);
+		return dmarc.includes('fail')
+			? undefined
+			: passed.find(item => forSender(item[1])) || (dmarc.includes('pass') ? passed[0] : undefined);
 	}
 
 	get requestHash() {
@@ -311,22 +354,19 @@ export class MessageModel extends AbstractModel {
 			this.deliveredTo = EmailCollectionModel.fromString(headers.valueByName('Delivered-To'));
 */
 			// Priority
-			value = headers.valueByName('X-MSMail-Priority')
-				|| headers.valueByName('Importance')
-				|| headers.valueByName('X-Priority');
-			if (value) {
-				if (/[h12]/.test(value[0])) {
-					this.priority = 1;
-				} else if (/[l45]/.test(value[0])) {
-					this.priority = 5;
-				}
+			value = ['X-MSMail-Priority', 'Importance', 'X-Priority']
+				.map(name => headers.valueByName(name)?.trim()[0] || '').join('');
+			if (/[h12]/i.test(value)) {
+				this.priority = 1;
+			} else if (/[l45]/i.test(value)) {
+				this.priority = 5;
 			}
 
 			// Unsubscribe links
 			if (value = headers.valueByName('List-Unsubscribe')) {
-				this.unsubsribeLinks(value.split(',').map(
-					link => link.replace(/^[ <>]+|[ <>]+$/g, '')
-				));
+				this.unsubsribeLinks([...value.matchAll(/<\s*([^<>\s]+)\s*>/g)]
+					.map(([, link]) => link)
+					.filter(link => /^(https?|mailto):/i.test(link)));
 			}
 
 			if (headers.valueByName('X-Virus')) {
@@ -371,6 +411,17 @@ export class MessageModel extends AbstractModel {
 		return classes.join(' ');
 	}
 
+	/**
+	 * What the row shows only as a color or an icon
+	 */
+	stateText() {
+		return [
+			this.isUnseen() && i18n('MESSAGE_LIST/MENU_SELECT_UNSEEN'),
+			this.isFlagged() && i18n('MESSAGE_LIST/MENU_SELECT_FLAGGED'),
+			this.attachments().length && i18n('GLOBAL/ATTACHMENTS')
+		].filter(v => v).join(', ');
+	}
+
 	indent() {
 		return this.level ? 'margin-left:'+this.level+'em' : null;
 	}
@@ -399,14 +450,15 @@ export class MessageModel extends AbstractModel {
 			unic = excludeEmails || {};
 		replyHelper(this.replyTo, unic, result);
 		result.size || replyHelper(this.from, unic, result);
-		return result.size ? [...result.values()] : [this.to[0]];
+		return result.size ? [...result.values()] : this.to[0] ? [this.to[0]] : [];
 	}
 
 	/**
 	 * @param {Object} excludeEmails
+	 * @param {Object} ownEmails All addresses of the user, an answer to all must not go to them
 	 * @returns {Array.<Array>}
 	 */
-	replyAllEmails(excludeEmails) {
+	replyAllEmails(excludeEmails, ownEmails) {
 		const
 			toResult = new Map(),
 			ccResult = new Map(),
@@ -415,9 +467,11 @@ export class MessageModel extends AbstractModel {
 		replyHelper(this.replyTo, unic, toResult);
 		toResult.size || replyHelper(this.from, unic, toResult);
 
-		replyHelper(this.to, unic, toResult);
+		replyHelper(this.to, ownEmails || unic, toResult);
 
-		replyHelper(this.cc, unic, ccResult);
+		replyHelper(this.cc, ownEmails || unic, ccResult);
+
+		toResult.size || ccResult.size || replyHelper(this.to, {}, toResult);
 
 		return [[...toResult.values()], [...ccResult.values()]];
 	}
@@ -444,7 +498,10 @@ export class MessageModel extends AbstractModel {
 				body.innerHTML = plainToHtml(
 					(this.plain()
 						? this.plain()
-							.replace(/-----BEGIN PGP (SIGNED MESSAGE-----(\r?\n[^\r\n]+)+|SIGNATURE-----[\s\S]*)/sg, '')
+							// Show where the signed text starts and ends, when there is more
+							.replace(isSignedText(this.plain())
+								? /-----BEGIN PGP (SIGNED MESSAGE-----(\r?\n[^\r\n]+)+|SIGNATURE-----[\s\S]*)/g
+								: '', '')
 							.trim()
 						: htmlToPlain(body.innerHTML || msgHtml(this).html)
 					)
@@ -494,13 +551,17 @@ export class MessageModel extends AbstractModel {
 			prop = property => style.getPropertyValue(property);
 		let attachments = '';
 		this.attachments.forEach(attachment => {
-			attachments += `<a href="${encodeHtml(attachment.linkDownload())}">${encodeHtml(attachment.fileName)}</a>`;
+			const name = encodeHtml(attachment.fileName);
+			// Browsers do not open a data: address, but save it
+			attachments += `<a href="${encodeHtml(attachment.linkDownload())}"${
+				attachment.url ? ` download="${name}"` : ''}>${name}</a>`;
 		});
+		// As functions, because "$&" and the like in a string have a meaning
 		sdoc.write(PreviewHTML
-			.replace('<title>', '<title>'+subject)
+			.replace('<title>', () => '<title>'+subject)
 			// eslint-disable-next-line max-len
-			.replace('<body>', `<body style="background-color:${prop('background-color')};color:${prop('color')}"><header><h1>${subject}</h1><time>${encodeHtml(m ? m.format('LLL',0,LanguageStore.hourCycle()) : '')}</time><div>${encodeHtml(this.from)}</div>${to}</header><${mode}>${this.bodyAsHTML()}</${mode}>`)
-			.replace('</body>', `<div id="attachments">${attachments}</div></body>`)
+			.replace('<body>', () => `<body style="background-color:${prop('background-color')};color:${prop('color')}"><header><h1>${subject}</h1><time>${encodeHtml(m ? m.format('LLL',0,LanguageStore.hourCycle()) : '')}</time><div>${encodeHtml(this.from)}</div>${to}</header><${mode}>${this.bodyAsHTML()}</${mode}>`)
+			.replace('</body>', () => `<div id="attachments">${attachments}</div></body>`)
 		);
 		sdoc.close();
 		(true === print) && setTimeout(() => win.print(), 100);
@@ -527,34 +588,25 @@ export class MessageModel extends AbstractModel {
 		return self;
 	}*/
 
-	showExternalImages(regex) {
+	/**
+	 * @param {boolean=} whitelist Only what the user allowed in the settings
+	 */
+	showExternalImages(whitelist) {
 		const body = this.body;
 		if (body && this.hasImages()) {
-			if (regex) {
-				regex = [];
-				SettingsUserStore.viewImagesWhitelist().trim().split(/[\s\r\n,;]+/g).forEach(rule => {
-					rule = rule.split('+');
-					rule[0] = rule[0].trim();
-					if (rule[0]
-					 && (!rule.includes('spf') || 'pass' === this.spf[0]?.[0])
-					 && (!rule.includes('dkim') || 'pass' === this.dkim[0]?.[0])
-					 && (!rule.includes('dmarc') || 'pass' === this.dmarc[0]?.[0])
-					) {
-						regex.push(rule[0].replace(/[/\-\\^$*+?.()|[\]{}]/g, '\\$&'));
-					}
-				});
-				regex = regex.join('|').replace(/\|+/g, '|');
-				if (regex) {
-					console.log('whitelist images = '+regex);
-					regex = new RegExp(regex);
-					if (this.from[0]?.email.match(regex)) {
-						regex = null;
-					}
+			let rules;
+			if (whitelist) {
+				rules = SettingsUserStore.viewImagesWhitelist().toLowerCase().split(/[\s,;]+/)
+					.map(rule => rule.match(/^(.+?)((?:\+(?:spf|dkim|dmarc))*)$/))
+					.filter(rule => rule && rule[2].split('+').every(type => !type || this.senderAuth(type)))
+					.map(rule => rule[1]);
+				if (rules.some(rule => isAllowedSender(rule, this.from[0]?.email.toLowerCase()))) {
+					rules = null;
 				}
 			}
 			let hasImages = false,
 				isValid = src => {
-					if (null == regex || (regex && src.match(regex))) {
+					if (!rules || rules.some(rule => isAllowedImage(rule, src))) {
 						return true;
 					}
 					hasImages = true;

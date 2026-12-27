@@ -5,31 +5,32 @@
 <form id="advancedsearchform" class="modal-body form-horizontal" action="#/" autocomplete="off" spellcheck="false" data-bind="submit: submitForm">
 	<div>
 		<div class="control-group">
-			<label data-i18n="GLOBAL/FROM"></label>
-			<input type="text" autofocus="" autocomplete="off" autocorrect="off" autocapitalize="off"
+			<label for="advanced-search-from" data-i18n="GLOBAL/FROM"></label>
+			<input id="advanced-search-from" type="text" autofocus="" autocomplete="off" autocorrect="off" autocapitalize="off"
 				data-bind="value: from">
 		</div>
 		<div class="control-group">
-			<label data-i18n="GLOBAL/TO"></label>
-			<input type="text" autocomplete="off" autocorrect="off" autocapitalize="off"
+			<label for="advanced-search-to" data-i18n="GLOBAL/TO"></label>
+			<input id="advanced-search-to" type="text" autocomplete="off" autocorrect="off" autocapitalize="off"
 				data-bind="value: to">
 		</div>
 		<div class="control-group">
-			<label data-i18n="GLOBAL/SUBJECT"></label>
-			<input type="text" autocomplete="off" autocorrect="off" autocapitalize="off"
+			<label for="advanced-search-subject" data-i18n="GLOBAL/SUBJECT"></label>
+			<input id="advanced-search-subject" type="text" autocomplete="off" autocorrect="off" autocapitalize="off"
 				data-bind="value: subject">
 		</div>
 		<div class="control-group">
-			<label data-i18n="SEARCH/TEXT"></label>
-			<input type="text" autocomplete="off" autocorrect="off" autocapitalize="off"
+			<label for="advanced-search-text" data-i18n="SEARCH/TEXT"></label>
+			<input id="advanced-search-text" type="text" autocomplete="off" autocorrect="off" autocapitalize="off"
 				data-bind="value: text">
 		</div>
 		<!-- ko if: showKeywords -->
 		<div class="control-group">
-			<label data-i18n="SEARCH/KEYWORD"></label>
+			<label id="advanced-search-keyword-label" data-i18n="SEARCH/KEYWORD"></label>
 			<div data-bind="component: {
 				name: 'Select',
 				params: {
+					labelledby: 'advanced-search-keyword-label',
 					options: keywords,
 					value: keyword,
 					optionsText: 'label',
@@ -41,10 +42,11 @@
 	</div>
 	<div>
 		<div class="control-group">
-			<label data-i18n="SEARCH/DATE"></label>
+			<label id="advanced-search-selecteddatevalue-label" data-i18n="SEARCH/DATE"></label>
 			<div data-bind="component: {
 				name: 'Select',
 				params: {
+					labelledby: 'advanced-search-selecteddatevalue-label',
 					options: selectedDates,
 					value: selectedDateValue,
 					optionsText: 'name',
@@ -53,10 +55,11 @@
 			}"></div>
 		</div>
 		<div class="control-group">
-			<label data-i18n="SEARCH/REPLIED"></label>
+			<label id="advanced-search-repliedvalue-label" data-i18n="SEARCH/REPLIED"></label>
 			<div data-bind="component: {
 				name: 'Select',
 				params: {
+					labelledby: 'advanced-search-repliedvalue-label',
 					options: repliedOptions,
 					value: repliedValue,
 					optionsText: 'name',
@@ -66,10 +69,11 @@
 		</div>
 		<!-- ko if: showMultisearch -->
 		<div class="control-group">
-			<label data-i18n="SEARCH/SUBFOLDERS"></label>
+			<label id="advanced-search-selectedtreevalue-label" data-i18n="SEARCH/SUBFOLDERS"></label>
 			<div data-bind="component: {
 				name: 'Select',
 				params: {
+					labelledby: 'advanced-search-selectedtreevalue-label',
 					options: selectedTree,
 					value: selectedTreeValue,
 					optionsText: 'name',

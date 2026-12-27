@@ -66,6 +66,7 @@
 		"LABEL_ENABLE_CONTACTS": "Kontakte aktivieren",
 		"LABEL_ALLOW_SYNC": "Synchronisierung von Kontakten erlauben (mit externem CardDAV-Server)",
 		"LABEL_STORAGE_TYPE": "Typ",
+		"TYPE_SAVED_AFTER_TEST": "Der Typ wird nach einem erfolgreichen Test gespeichert.",
 		"LABEL_STORAGE_DSN": "DSN",
 		"LABEL_STORAGE_USER": "Benutzer",
 		"LABEL_STORAGE_PASSWORD": "Passwort",
@@ -79,34 +80,29 @@
 		"LEGEND_DOMAINS": "Domains",
 		"BUTTON_ADD_DOMAIN": "Domain hinzufügen",
 		"BUTTON_ADD_ALIAS": "Alias hinzufügen",
-		"LABEL_TOGGLE_DOMAIN_ENABLED": "Enable or disable domain %NAME%",
+		"LABEL_TOGGLE_DOMAIN_ENABLED": "Domain %NAME% aktivieren oder deaktivieren",
 		"DELETE_ARE_YOU_SURE": "Sind Sie sicher?",
 		"HTML_DOMAINS_HELPER": "Liste der Domains, die Webmail-Nutzer verwenden dürfen.\n<br>\nKlicken Sie auf den Namen, um die Domain zu konfigurieren."
 	},
 	"TAB_SECURITY": {
+		"BUTTON_GENERATE": "Erzeugen",
 		"LEGEND_SECURITY": "Sicherheit",
 		"LABEL_USE_IMAGE_PROXY": "Lokalen Proxy für externe Bilder verwenden",
 		"LABEL_AUTO_VERIFY": "Signaturen automatisch überprüfen",
-		"LABEL_ENFORCE_TWO_FACTOR": "Zwei-Schritt-Verifizierung erzwingen",
+		"LABEL_ENFORCE_TWO_FACTOR": "Zwei-Faktor-Authentifizierung erzwingen",
 		"LABEL_SHOW_PHP_INFO": "PHP-Informationen anzeigen",
 		"LEGEND_ADMIN_PANEL_ACCESS_CREDENTIALS": "Adminpanel-Zugangsdaten",
 		"LABEL_CURRENT_PASSWORD": "Aktuelles Passwort",
 		"LABEL_NEW_PASSWORD": "Neues Passwort",
 		"LABEL_REPEAT_PASSWORD": "Wiederholen",
+		"PASSWORD_TOO_SHORT": "Das neue Passwort braucht mindestens 8 Zeichen.",
+		"LABEL_TOTP_SECRET": "TOTP-Geheimnis",
 		"LABEL_REQUIRE_VERIFICATION": "Signiertes SSL-Zertifikat erfordern",
 		"CRYPTO": "Kryptographie",
 		"LABEL_ALLOW_SELF_SIGNED": "Selbst-signiertes Zertifikat akzeptieren"
 	},
 	"TAB_ABOUT": {
-		"LEGEND_ABOUT": "Über",
-		"LABEL_TAG_HINT": "Einfacher, moderner und schneller webbasierter E-Mail-Client",
-		"LABEL_ALL_RIGHTS_RESERVED": "Alle Rechte vorbehalten.",
-		"HINT_READ_CHANGE_LOG": "Bitte Lesen Sie das Changelog vor dem Update.",
-		"HINT_IS_UP_TO_DATE": "SnappyMail ist auf dem neusten Stand.",
-		"HTML_NEW_VERSION": "Neue Version <b>%VERSION%<\/b> verfügbar.",
-		"LABEL_UPDATING": "Aktualisiere",
-		"LABEL_CHECKING": "Überprüfe auf Aktualisierungen",
-		"BUTTON_RELEASES": "Veröffentlichungen"
+		"LEGEND_ABOUT": "Über"
 	},
 	"POPUPS_DOMAIN_ALIAS": {
 		"TITLE_ADD_DOMAIN_ALIAS": "Alias hinzufügen",
@@ -114,6 +110,7 @@
 		"LABEL_DOMAIN": "Domain"
 	},
 	"POPUPS_DOMAIN": {
+		"BUTTON_AUTOCONFIG": "Einstellungen ermitteln",
 		"TITLE_ADD_DOMAIN": "Domain hinzufügen",
 		"TITLE_ADD_DOMAIN_WITH_NAME": "Domain \"%NAME%\" hinzufügen",
 		"TITLE_EDIT_DOMAIN": "Domain \"%NAME%\" bearbeiten",
@@ -161,6 +158,9 @@
 		"RequestTimeout": "Zeitüberschreitung bei der Anfrage",
 		"InvalidToken": "Ungültiger Token",
 		"AuthError": "Authentifizierung fehlgeschlagen",
+		"InvalidInputArgument": "Ungültige Eingabe",
+		"AccountNotAllowed": "Konto ist nicht zugelassen.",
+		"DomainNotAllowed": "Diese Domain ist nicht zugelassen.",
 		"DomainAlreadyExists": "Diese Domain existiert bereits",
 		"UnknownError": "Unbekannter Fehler"
 	}

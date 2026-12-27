@@ -55,7 +55,7 @@ const
 
 	urlRegExp = /https?:\/\/[^\p{C}\p{Z}]+[^\p{C}\p{Z}.]/gu,
 	// eslint-disable-next-line max-len
-	email = /(^|\r|\n|\p{C}\p{Z})((?:[^"(),.:;<>@[\]\\\p{C}\p{Z}]+(?:\.[^"(),.:;<>@[\]\\\p{C}\p{Z}]+)*|"(?:\\?[^"\\\p{C}\p{Z}])*")@[^@\p{C}\p{Z}]+[^@\p{C}\p{Z}.])/gui,
+	email = /(^|[\p{C}\p{Z}(])((?:[^"(),.:;<>@[\]\\\p{C}\p{Z}]+(?:\.[^"(),.:;<>@[\]\\\p{C}\p{Z}]+)*|"(?:\\?[^"\\\p{C}\p{Z}])*")@[^@\p{C}\p{Z},;:!?"'()<>&]*[^@\p{C}\p{Z},;:!?"'()<>&.])/gui,
 	// rfc3966
 	tel = /(tel:(\+[0-9().-]+|[0-9*#().-]+(;phone-context=\+[0-9+().-]+)?))/g,
 
@@ -67,11 +67,21 @@ const
 	 * https://maxchadwick.xyz/tracking-query-params-registry/
 	 * https://github.com/M66B/FairEmail/blob/master/app/src/main/java/eu/faircode/email/UriHelper.java
 	 */
+	// Only names that nothing else uses, a page can need a general one like "ref"
 	// eslint-disable-next-line max-len
-	stripParams = /^(utm_|ec_|fbclid|mc_eid|mkt_tok|_hsenc|vero_id|oly_enc_id|oly_anon_id|__s|Referrer|mailing|elq|bch|trc|ref|correlation_id|pd_|pf_|email_hash)$/i,
+	stripParams = /^(utm_.+|pd_rd_.+|pf_rd_.+|fbclid|gclid|dclid|msclkid|igshid|mc_cid|mc_eid|mkt_tok|_hsenc|_hsmi|vero_id|oly_enc_id|oly_anon_id|__s|elq|correlation_id|email_hash)$/i,
+	// Everything else in the address stays exactly as it is, it can be signed
+	removeParams = url => {
+		const [, start, query, hash] = url.match(/^([^?#]*)(?:\?([^#]*))?(#[\s\S]*)?$/),
+			params = query?.split('&'),
+			keep = params?.filter(param => !stripParams.test(param.split('=')[0]));
+		return params?.length === keep?.length ? url : start + (keep.length ? '?' + keep.join('&') : '') + (hash || '');
+	},
 	urlGetParam = (url, name) => new URL(url).searchParams.get(name) || url,
 	base64Url = data => atob(data.replace(/_/g,'/').replace(/-/g,'+')),
 	decode = decodeURIComponent,
+	// "auto", "calc()" or "1.5in" say nothing about a tracking pixel
+	isTiny = (size, limit) => /^[\d.]+px$/.test(size) && limit > parseFloat(size),
 	stripTracking = url => {
 		try {
 			let nurl = url
@@ -100,13 +110,11 @@ const
 						console.error(e);
 					}
 					return d?.url || url;
-				})
-				// Remove invalid URL characters
-				.replace(/[\s<>]+/gi, '');
-			nurl = new URL(nurl);
-			let s = nurl.searchParams;
-			[...s.keys()].forEach(key => stripParams.test(key) && s.delete(key));
-			return nurl.toString();
+				});
+			nurl = removeParams(nurl);
+			// Is it still a valid address?
+			nurl === url || new URL(nurl);
+			return nurl;
 		} catch (e) {
 			console.dir({
 				error:e,
@@ -132,11 +140,18 @@ const
 		+ 'text-indent text-overflow text-transform unicode-bidi vertical-align visibility width '
 		+ 'word-break word-spacing word-wrap'
 	).split(' ')),
-	cleanStyle = style => Array.from(style).forEach(property => {
-		if (!safeStyleProperties.has(property)) {
-			style.removeProperty(property);
+	cleanStyle = style => {
+		const { whiteSpace } = style;
+		Array.from(style).forEach(property => {
+			if (!safeStyleProperties.has(property)) {
+				style.removeProperty(property);
+			}
+		});
+		// Keeps line breaks, but nothing that prevents them
+		if (/^(pre|pre-wrap|pre-line|break-spaces)$/.test(whiteSpace)) {
+			style.whiteSpace = 'pre' === whiteSpace ? 'pre-wrap' : whiteSpace;
 		}
-	});
+	};
 
 export const
 
@@ -318,7 +333,11 @@ export const
 				let i = oElement.attributes.length;
 				while (i--) {
 					let sAttrName = oElement.attributes[i].name.toLowerCase();
-					if (!allowedAttributes.includes(sAttrName) && ('class' !== sAttrName || 'mail-body' !== className)) {
+					if ((!allowedAttributes.includes(sAttrName) && ('class' !== sAttrName || 'mail-body' !== className)
+						// Set by this function in a received message, the server turns them back when it is sent
+						&& (isMsg || 'IMG' !== name || !/^data-x-src(-cid|-hidden|-broken)?$/.test(sAttrName)))
+					 // A named image replaces document properties, like document.querySelector
+					 || ('name' === sAttrName && 'A' !== name)) {
 						delAttribute(sAttrName);
 						aAttrsForRemove.push(sAttrName);
 					}
@@ -342,9 +361,13 @@ export const
 					oStyle.width = '100%';
 				}
 				// Make height responsive
-				value = oStyle.removeProperty('height');
-				if (value && !oStyle.maxHeight) {
-					oStyle.maxHeight = value;
+				value = oStyle.height;
+				// A colored bar or a separator is nothing without its height
+				if (value && !(/^[\d.]+px$/.test(value) && 100 >= parseFloat(value) && 'IMG' !== name
+					&& !oElement.textContent.trim() && !oElement.querySelector('img'))
+				) {
+					oStyle.removeProperty('height');
+					oStyle.maxHeight || (oStyle.maxHeight = value);
 				}
 			}
 //			} else
@@ -378,8 +401,10 @@ export const
 			}
 
 //			if (['CENTER','FORM'].includes(name)) {
-			if (nonEmptyTags.includes(name) && ('' == oElement.textContent.trim())) {
-				('A' !== name || !oElement.querySelector('IMG')) && replaceWithChildren(oElement);
+			// A link around an image stays, so it must pass all filters below
+			if (nonEmptyTags.includes(name) && ('' == oElement.textContent.trim())
+			 && ('A' !== name || !oElement.querySelector('IMG'))) {
+				replaceWithChildren(oElement);
 				return;
 			}
 
@@ -419,9 +444,9 @@ export const
 							}
 						}
 						else if (detectHiddenImages
-							&& ((oStyle.maxHeight && 3 > pInt(oStyle.maxHeight)) // TODO: issue with 'in'
-								|| (oStyle.maxWidth && 3 > pInt(oStyle.maxWidth)) // TODO: issue with 'in'
-								|| (oStyle.width && 2 > pInt(oStyle.width))
+							&& (isTiny(oStyle.maxHeight, 3)
+								|| isTiny(oStyle.maxWidth, 3)
+								|| isTiny(oStyle.width, 2)
 								|| [
 									'email.microsoftemail.com/open',
 									'github.com/notifications/beacon/',
@@ -436,6 +461,7 @@ export const
 						}
 						else if (httpre.test(value))
 						{
+							value = value.replace(/^\/\//, 'https://');
 							let src = stripTracking(value);
 							if (src != value) {
 								result.tracking = true;
@@ -492,6 +518,9 @@ export const
 	 * @param {string} html
 	 * @returns {string}
 	 */
+	// eslint-disable-next-line max-len
+	blockSpaces = / ?(<\/?(?:address|article|blockquote|br|dd|div|dl|dt|footer|h[1-6]|header|hr|li|ol|p|section|style|table|tbody|td|tfoot|th|thead|tr|ul)(?:\s[^>]*)?>) ?/gi,
+
 	htmlToPlain = html => {
 		if (SettingsUserStore.markdown()) {
 			return htmlToMarkdown(html);
@@ -514,12 +543,14 @@ export const
 			};
 
 		html = html
-			.replace(/<pre[^>]*>([\s\S]*?)<\/pre>/gim, (...args) =>
-				1 < args.length ? args[1].toString().replace(/\n/g, '<br>') : '')
+			.split(/<pre[^>]*>([\s\S]*?)<\/pre>/i)
+			.map((part, i) => i % 2
+				? part.replace(/\r?\n/g, '<br>')
+				// A line break is a space between words, but nothing next to a block
+				: part.replace(/\s+/g, ' ').replace(blockSpaces, '$1'))
+			.join('')
 			// Remove line duplication
-			.replace(/<br><\/div>/gi, '</div>')
-			.replace(/\r?\n/g, '')
-			.replace(/\s+/gm, ' ');
+			.replace(/<br><\/div>/gi, '</div>');
 
 		while (/<(div|tr)[\s>]/i.test(html)) {
 			html = html.replace(/\n*<(div|tr)(\s[\s\S]*?)?>\n*/gi, '\n');
@@ -569,17 +600,22 @@ export const
 		// Convert anchors
 		forEach('a', a => {
 			let txt = a.textContent, href = a.href;
+			if (href.startsWith('mailto:')) {
+				// The query repeats the name
+				href = href.replace(/\?.*$/, '');
+				try { href = decodeURIComponent(href); } catch { /* As it is */ }
+			}
 			return a.replaceWith(
-				txt.replace(/[\s()-]+/g, '').includes(href.replace(/^[a-z]:/, '').replace(/[\s()-]+/g, ''))
+				txt.replace(/[\s()-]+/g, '').includes(href.replace(/^(mailto|tel):/, '').replace(/[\s()-]+/g, ''))
 				? txt
 				: txt + ' ' + href + ' '
 			);
 		});
 
 		// Bold
-		forEach('b,strong', b => b.replaceWith(`**${b.textContent}**`));
+		forEach('b,strong', b => b.replaceWith(b.textContent.trim() ? `**${b.textContent}**` : b.textContent));
 		// Italic
-		forEach('i,em', i => i.replaceWith(`*${i.textContent}*`));
+		forEach('i,em', i => i.replaceWith(i.textContent.trim() ? `*${i.textContent}*` : i.textContent));
 
 		// Convert line-breaks
 		tmpl.innerHTML = tmpl.innerHTML
@@ -607,7 +643,7 @@ export const
 	plainToHtml = plain => {
 		plain = plain.toString()
 			.replace(/\r/g, '')
-			.replace(/^>[> ]>+/gm, ([match]) => (match ? match.replace(/[ ]+/g, '') : match))
+			.replace(/^>(?: ?>)+/gm, match => match.replace(/ /g, ''))
 			// https://github.com/the-djmaze/snappymail/issues/900
 			.replace(/\u2028/g,' ');
 
@@ -660,20 +696,24 @@ export const
 				// decode the escaped text once, then encode target and label separately.
 				let url = match.replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&'),
 					trailing = '';
-				// Leave trailing unmatched closing brackets outside the link (4b2a8849f)
-				for (const [open, close] of [['(', ')'], ['[', ']'], ['<', '>']]) {
-					while (url.endsWith(close) && (url.split(open).length - 1) < (url.split(close).length - 1)) {
-						url = url.slice(0, -1);
-						trailing = close + trailing;
-					}
+				// Leave punctuation and unmatched closing brackets (4b2a8849f) at the end outside the link
+				const count = char => url.split(char).length,
+					brackets = { ')': '(', ']': '[', '>': '<' };
+				for (let last = url.slice(-1);
+					/[.,;:!?"'“”’»]/.test(last) || (brackets[last] && count(brackets[last]) < count(last));
+					last = url.slice(-1)
+				) {
+					url = url.slice(0, -1);
+					trailing = last + trailing;
 				}
 				let target = stripTracking(url);
 				// Keep the http(s) link restriction when a tracking wrapper is unwrapped
 				if (!/^https?:\/\//i.test(target)) {
 					target = url;
 				}
-				target = encodeHtml(target);
-				return `<a href="${target}" target="_blank">${target}</a>` + encodeHtml(trailing);
+				// The text of the sender stays, only a redirection shows where it leads to
+				const label = url.startsWith(target.split('?')[0]) ? url : target;
+				return `<a href="${encodeHtml(target)}" target="_blank">${encodeHtml(label)}</a>` + encodeHtml(trailing);
 			})
 			.replace(email, '$1<a href="mailto:$2">$2</a>')
 			.replace(tel, '<a href="$1">$1</a>')

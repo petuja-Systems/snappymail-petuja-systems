@@ -50,7 +50,7 @@ trait Contacts
 		$sUrl = $this->GetActionParam('Url', '');
 		if ($iMode && '' !== $sUrl && !\RainLoop\Providers\AddressBook\DavOriginPolicy::allows(
 			$sUrl, $this->Config()->Get('contacts', 'dav_allowed_origins', ''))) {
-			return $this->FalseResponse();
+			return $this->DefaultResponse(false, ['error' => 'origin']);
 		}
 		$oAddressBookProvider = $this->AddressBookProvider($oAccount);
 		if (!$oAddressBookProvider || !$oAddressBookProvider->IsActive()) {
@@ -153,7 +153,8 @@ trait Contacts
 	{
 		$oAccount = $this->getAccountFromToken();
 
-		$bResult = false;
+		$bResult = $bKeptBoth = false;
+		$oContact = null;
 
 		if ($this->HasActionParam('uid') && $this->HasActionParam('jCard')) {
 			$oAddressBookProvider = $this->AddressBookProvider($oAccount);
@@ -164,18 +165,32 @@ trait Contacts
 					$vCard->PRODID = 'SnappyMail-'.APP_VERSION;
 					$sUid = \trim($this->GetActionParam('uid'));
 					$oContact = $sUid ? $oAddressBookProvider->GetContactByID($sUid) : null;
+					$sVersion = $this->GetActionParam('version', '');
+					if ($oContact && $sVersion && $sVersion !== $oContact->version()) {
+						// Changed since the form was opened, by a synchronization or in another window
+						$bKeptBoth = true;
+						$oContact = null;
+						$vCard->UID = \SnappyMail\UUID::generate();
+					}
+					if ($oContact && !empty((string) $oContact->vCard->UID)) {
+						// Never changes, a form that created the contact does not know it
+						$vCard->UID = (string) $oContact->vCard->UID;
+					}
 					if (!$oContact) {
 						$oContact = new \RainLoop\Providers\AddressBook\Classes\Contact();
 					}
 					$oContact->setVCard($vCard);
 					$bResult = $oAddressBookProvider->ContactSave($oContact);
+					$oContact = $bResult ? $oAddressBookProvider->GetContactByID($oContact->id) : null;
 				}
 			}
 		}
 
 		return $this->DefaultResponse(array(
-			'ResultID' => $bResult ? $oContact->id : '',
-			'Result' => $bResult
+			'ResultID' => $oContact ? $oContact->id : '',
+			'Result' => $bResult,
+			'version' => $oContact ? $oContact->version() : '',
+			'keptBoth' => $bResult && $bKeptBoth
 		));
 	}
 
@@ -190,17 +205,24 @@ trait Contacts
 			if (!$this->FilesProvider()->MoveUploadedFile($oAccount, $sSavedName, $aFile['tmp_name'])) {
 				$iError = \RainLoop\Enumerations\UploadError::ON_SAVING;
 			} else {
-				\ini_set('auto_detect_line_endings', '1');
 				$mData = $this->FilesProvider()->GetFile($oAccount, $sSavedName);
 				if ($mData) {
-					$sFileStart = \fread($mData, 128);
+					$sFileStart = \fread($mData, 8192);
 					\rewind($mData);
 					if (false !== $sFileStart) {
-						$sFileStart = \trim($sFileStart);
+						if (\str_contains($sFileStart, "\r") && !\str_contains($sFileStart, "\n")) {
+							// Line endings of old Macintosh programs
+							$rLines = \fopen('php://temp', 'w+');
+							\fwrite($rLines, \str_replace("\r", "\n", \stream_get_contents($mData)));
+							\rewind($rLines);
+							\fclose($mData);
+							$mData = $rLines;
+						}
+						$sFileStart = \trim(\substr($sFileStart, 0, 128));
 						if (false !== \strpos($sFileStart, 'BEGIN:VCARD')) {
 							$mResponse = $this->importContactsFromVcfFile($oAccount, $mData);
-						} else if (false !== \strpos($sFileStart, ',') || false !== \strpos($sFileStart, ';')) {
-							$mResponse = $this->importContactsFromCsvFile($oAccount, $mData, $sFileStart);
+						} else if (\preg_match('/[,;\t]/', $sFileStart)) {
+							$mResponse = $this->importContactsFromCsvFile($oAccount, $mData);
 						}
 					}
 				}
@@ -211,8 +233,6 @@ trait Contacts
 
 				unset($mData);
 				$this->FilesProvider()->Clear($oAccount, $sSavedName);
-
-				\ini_set('auto_detect_line_endings', '0');
 			}
 		}
 
@@ -224,7 +244,10 @@ trait Contacts
 			}
 		}
 
-		return $this->DefaultResponse($mResponse);
+		return $this->DefaultResponse($mResponse, [
+			'importFailed' => $this->iContactsImportFailed,
+			'importWithoutAddresses' => $mResponse && !$this->bContactsImportReachable
+		]);
 	}
 
 	public function setContactsSyncData(\RainLoop\Model\Account $oAccount, array $aData) : bool
@@ -321,6 +344,9 @@ trait Contacts
 			$oAddressBookProvider->Export('csv') : false;
 	}
 
+	private int $iContactsImportFailed = 0;
+	private bool $bContactsImportReachable = true;
+
 	private function importContactsFromVcfFile(\RainLoop\Model\Account $oAccount, /*resource*/ $rFile): int
 	{
 		$iCount = 0;
@@ -329,11 +355,8 @@ trait Contacts
 			try
 			{
 				$this->logWrite('Import contacts from vcf');
-				foreach (\RainLoop\Providers\AddressBook\Utils::VcfStreamToContacts($rFile) as $oContact) {
-					if ($oAddressBookProvider->ContactSave($oContact)) {
-						++$iCount;
-					}
-				}
+				$oAddressBookProvider->ImportContacts(
+					\RainLoop\Providers\AddressBook\Utils::VcfStreamToContacts($rFile), $iCount, $this->iContactsImportFailed);
 			}
 			catch (\Throwable $oExc)
 			{
@@ -343,7 +366,7 @@ trait Contacts
 		return $iCount;
 	}
 
-	private function importContactsFromCsvFile(\RainLoop\Model\Account $oAccount, /*resource*/ $rFile, string $sFileStart): int
+	private function importContactsFromCsvFile(\RainLoop\Model\Account $oAccount, /*resource*/ $rFile): int
 	{
 		$iCount = 0;
 		$oAddressBookProvider = $this->AddressBookProvider($oAccount);
@@ -351,12 +374,9 @@ trait Contacts
 			try
 			{
 				$this->logWrite('Import contacts from csv');
-				$sDelimiter = ((int)\strpos($sFileStart, ',') > (int)\strpos($sFileStart, ';')) ? ',' : ';';
-				foreach (\RainLoop\Providers\AddressBook\Utils::CsvStreamToContacts($rFile, $sDelimiter) as $oContact) {
-					if ($oAddressBookProvider->ContactSave($oContact)) {
-						++$iCount;
-					}
-				}
+				$oAddressBookProvider->ImportContacts(
+					\RainLoop\Providers\AddressBook\Utils::CsvStreamToContacts($rFile, '', $this->bContactsImportReachable),
+					$iCount, $this->iContactsImportFailed);
 			}
 			catch (\Throwable $oExc)
 			{

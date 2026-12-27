@@ -1,6 +1,7 @@
 import { AbstractModel } from 'Sieve/Model/Abstract';
 import { FilterModel } from 'Sieve/Model/Filter';
-import { koArrayWithDestroy } from 'Sieve/Utils';
+import { sizeLimit } from 'Sieve/Model/FilterCondition';
+import { koArrayWithDestroy, splitList } from 'Sieve/Utils';
 
 const SIEVE_FILE_NAME = 'rainloop.user';
 
@@ -27,9 +28,14 @@ function filtersToSieveScript(filters)
 			type = condition.type(),
 			field = condition.field(),
 			value = condition.value(),
-			valueSecond = condition.valueSecond();
+			valueSecond = condition.valueSecond(),
+			isAddress = 'From' === field || 'Recipient' === field;
 
-		if (value.length && ('Header' !== field || valueSecond.length)) {
+		if ('Size' === field) {
+			value = sizeLimit(value);
+		}
+
+		if (value.length && (!isAddress || splitList(value).length) && ('Header' !== field || valueSecond.length)) {
 			switch (type)
 			{
 				case 'NotEqualTo':
@@ -84,8 +90,8 @@ function filtersToSieveScript(filters)
 					return '/* @Error: unknown field value ' + field + ' */ false';
 			}
 
-			if (('From' === field || 'Recipient' === field) && value.includes(',')) {
-				result += ' [' + value.split(',').map(value => quote(value)).join(', ') + ']';
+			if (isAddress && value.includes(',')) {
+				result += ' [' + splitList(value).map(quote).join(', ') + ']';
 			} else if ('Size' === field) {
 				result += ' ' + value;
 			} else {
@@ -159,9 +165,7 @@ function filtersToSieveScript(filters)
 
 					paramValue = ('' + (filter.actionValueFourth() || ''))
 					if (paramValue.length) {
-						paramValue = paramValue.split(',').map(email =>
-							email.length ? quote(email) : ''
-						).filter(email => email.length);
+						paramValue = splitList(paramValue).map(quote);
 						if (paramValue.length) {
 							addresses = ':addresses [' + paramValue.join(', ') + '] ';
 						}
@@ -293,10 +297,10 @@ export class SieveScriptModel extends AbstractModel
 	}
 
 	/**
-	 * Only 'rainloop.user' script supports filters
+	 * Only 'rainloop.user' script supports filters, unless another program has written it
 	 */
 	allowFilters() {
-		return SIEVE_FILE_NAME === this.name();
+		return SIEVE_FILE_NAME === this.name() && !this.foreign;
 	}
 
 	/**
@@ -307,6 +311,7 @@ export class SieveScriptModel extends AbstractModel
 	static reviveFromJson(json) {
 		const script = super.reviveFromJson(json);
 		if (script) {
+			script.foreign = !!script.body().trim() && !script.body().includes('RAINLOOP:SIEVE');
 			if (script.allowFilters()) {
 				script.filters(rainloopScriptToFilters(script.body()));
 			}

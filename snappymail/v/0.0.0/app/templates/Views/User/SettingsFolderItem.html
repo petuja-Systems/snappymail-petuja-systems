@@ -12,11 +12,11 @@
 		<button type="button" class="e-action ui-icon ui-icon-only" data-bind="visible: canBeDeleted() && !askDelete(), click: $root.folderForDeletion" data-ui-icon="trash-2" data-i18n="[aria-label]SETTINGS_FOLDERS/HELP_DELETE_FOLDER"></button>
 	</td>
 	<td data-i18n="[title]SETTINGS_FOLDERS/HELP_SHOW_HIDE_FOLDER" data-bind="if: canBeSubscribed">
-		<button type="button" class="e-action ui-icon ui-icon-only" data-bind="css: {'unsubscribed-folder':!isSubscribed()}, attr: {'aria-pressed': isSubscribed()}, click: $root.toggleFolderSubscription" data-ui-icon="eye" data-i18n="[aria-label]SETTINGS_FOLDERS/HELP_SHOW_HIDE_FOLDER"></button>
+		<button type="button" class="e-action ui-icon ui-icon-only" data-bind="css: {'unsubscribed-folder':!isSubscribed()}, attr: {'aria-pressed': isSubscribed() ? 'true' : 'false'}, click: $root.toggleFolderSubscription" data-ui-icon="eye" data-i18n="[aria-label]SETTINGS_FOLDERS/HELP_SHOW_HIDE_FOLDER"></button>
 	</td>
 	<!-- ko if: $root.displaySpecSetting -->
 	<td data-i18n="[title]SETTINGS_FOLDERS/HELP_CHECK_FOR_NEW_MESSAGES" data-bind="if: canBeSelected() && isSubscribed()">
-		<button type="button" class="e-action ui-icon ui-icon-only" data-bind="css: {'check-folder':checkable(), 'unchecked-folder':!checkable()}, attr: {'aria-pressed': checkable()}, click: $root.toggleFolderCheckable" data-ui-icon="circle-check" data-i18n="[aria-label]SETTINGS_FOLDERS/HELP_CHECK_FOR_NEW_MESSAGES"></button>
+		<button type="button" class="e-action ui-icon ui-icon-only" data-bind="css: {'check-folder':checkable(), 'unchecked-folder':!checkable()}, attr: {'aria-pressed': checkable() ? 'true' : 'false'}, click: $root.toggleFolderCheckable" data-ui-icon="circle-check" data-i18n="[aria-label]SETTINGS_FOLDERS/HELP_CHECK_FOR_NEW_MESSAGES"></button>
 	</td>
 	<!-- /ko -->
 	<!-- ko if: $root.showKolab -->

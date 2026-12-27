@@ -10,7 +10,7 @@ export const SettingsUserStore = new class {
 	constructor() {
 		const self = this;
 
-		self.messagesPerPage = ko.observable(25).extend({ debounce: 999 });
+		self.messagesPerPage = ko.observable(25);
 		self.checkMailInterval = ko.observable(15).extend({ debounce: 999 });
 		self.messageReadDelay = ko.observable(2).extend({ debounce: 999 });
 

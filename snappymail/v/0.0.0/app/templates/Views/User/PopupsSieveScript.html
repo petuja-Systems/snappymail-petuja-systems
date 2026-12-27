@@ -36,7 +36,7 @@
 			<summary>Tests</summary>
 			<pre data-bind="text: $root.availableTests"></pre>
 		</details>
-		<textarea style="width:100%;height:60vh" data-bind="value: body, valueUpdate: 'input'"></textarea>
+		<textarea style="width:100%;height:60vh" data-bind="value: body, valueUpdate: 'input', attr: {readonly: allowFilters()}"></textarea>
 	</div>
 	<div data-bind="visible: !$root.rawActive()">
 		<table class="table table-hover list-table filters-list g-ui-user-select-none">
@@ -75,11 +75,6 @@
 	<button type="button" class="btn" data-bind="visible: allowFilters(), click: function() { $root.toggleFiltersRaw(); }, css: {'active': $root.rawActive }, attr: {'aria-pressed': $root.rawActive()}" data-i18n="[aria-label]POPUPS_SIEVE_SCRIPT/BUTTON_RAW_SCRIPT">
 		<i class="" data-ui-icon="file-code-2"></i>
 	</button>
-<!--
-	<a class="btn" data-bind="visible: $root.rawActive, click: function() { $root.validateScript(); }">
-		<span data-i18n="POPUPS_SIEVE_SCRIPT/VALIDATE"></span>
-	</a>
--->
 	<button type="button" class="btn buttonSave" data-bind="click: function() { $root.saveScript(); }, css: {'btn-danger': $root.saveError}">
 		<i class="ui-icon" data-bind="css: {'ui-spinner': $root.saving}" data-ui-icon="save"></i>
 		<span data-i18n="GLOBAL/SAVE"></span>

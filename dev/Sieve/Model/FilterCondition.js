@@ -29,6 +29,13 @@ export const FilterConditionType = {
 	Raw: 'Raw'
 };
 
+/**
+ * "5 MB" is 5M for the server
+ * @returns {string} empty when it is not a size
+ */
+export const sizeLimit = value =>
+	(/^\s*(\d+)\s*([KMG]?)(?:i?B)?\s*$/i.exec(value) || []).slice(1).join('').toUpperCase();
+
 export class FilterConditionModel extends AbstractModel {
 	constructor() {
 		super();
@@ -66,6 +73,12 @@ export class FilterConditionModel extends AbstractModel {
 	}
 
 	verify() {
+		if (FilterConditionField.Size === this.field()) {
+			this.value(sizeLimit(this.value()) || this.value());
+			this.valueError(!sizeLimit(this.value()));
+			return !this.valueError();
+		}
+
 		if (!this.value()) {
 			this.valueError(true);
 			return false;

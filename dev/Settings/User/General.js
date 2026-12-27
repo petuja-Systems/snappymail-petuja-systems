@@ -7,10 +7,10 @@ import { setRefreshFoldersInterval } from 'Common/Folders';
 import { Settings, SettingsGet } from 'Common/Globals';
 import { WYSIWYGS } from 'Common/HtmlEditor';
 import { addSubscribablesTo, addComputablesTo } from 'External/ko';
-import { i18n, translateTrigger, translatorReload, convertLangName } from 'Common/Translator';
+import { i18n, translateTrigger, translatorReload, convertLangName, getErrorMessage } from 'Common/Translator';
 import { editIdentity } from 'Common/UtilsUser';
 
-import { AbstractViewSettings } from 'Knoin/AbstractViews';
+import { AbstractViewSettings, saveOnChange } from 'Knoin/AbstractViews';
 import { showScreenPopup } from 'Knoin/Knoin';
 
 import { AppUserStore } from 'Stores/User/App';
@@ -149,10 +149,11 @@ export class UserSettingsGeneral extends AbstractViewSettings {
 		this.addSetting('CheckMailInterval');
 		this.addSetting('Layout');
 		this.addSetting('MaxBlockquotesLevel');
+		this.addSetting('ViewImagesWhitelist');
 
 		this.addSettings([
 			'requestReadReceipt', 'requestDsn', 'requireTLS', 'pgpSign', 'pgpEncrypt',
-			'ViewHTML', 'ViewImages', 'ViewImagesWhitelist', 'RemoveColors', 'AllowDraftAutosave',
+			'ViewHTML', 'ViewImages', 'RemoveColors', 'AllowDraftAutosave',
 			'HideDeleted', 'ListInlineAttachments', 'simpleAttachmentsList', 'CollapseBlockquotes',
 			'UseCheckboxesInList', 'listGrouped', 'ReplySameFolder', 'allowSpellcheck',
 			'messageReadAuto', 'showNextMessage', 'messageNewWindow', 'markdown',
@@ -168,31 +169,19 @@ export class UserSettingsGeneral extends AbstractViewSettings {
 				this.languageTrigger(SaveSettingStatus.Saving);
 				translatorReload(value)
 					.then(fReloadLanguageHelper(SaveSettingStatus.Success), fReloadLanguageHelper(SaveSettingStatus.Failed))
-					.then(() => Remote.saveSetting('language', value));
-			},
-
-			hourCycle: value =>
-				Remote.saveSetting('hourCycle', value),
-
-			notificationSound: value => {
-				Remote.saveSetting('NotificationSound', value);
-				Settings.set('NotificationSound', value);
-			},
-
-			useThreads: value => {
-				MessagelistUserStore([]);
-				Remote.saveSetting('UseThreads', value);
-			},
-
-			threadAlgorithm: value => {
-				MessagelistUserStore([]);
-				Remote.saveSetting('threadAlgorithm', value);
+					.then(() => Remote.saveSetting('language', value,
+						(iError, data) => iError && alert(getErrorMessage(iError, data))));
 			},
 
 			checkMailInterval: () => {
 				setRefreshFoldersInterval(SettingsUserStore.checkMailInterval());
 			}
 		});
+
+		saveOnChange(this.hourCycle, 'hourCycle');
+		saveOnChange(this.notificationSound, 'NotificationSound', value => Settings.set('NotificationSound', value));
+		saveOnChange(this.useThreads, 'UseThreads', () => MessagelistUserStore([]));
+		saveOnChange(this.threadAlgorithm, 'threadAlgorithm', () => MessagelistUserStore([]));
 	}
 
 	editMainIdentity() {
@@ -204,7 +193,7 @@ export class UserSettingsGeneral extends AbstractViewSettings {
 	}
 
 	testSystemNotification() {
-		NotificationUserStore.display('petuja.email', 'Test notification');
+		NotificationUserStore.display('petuja.email', i18n('MESSAGE_LIST/NEW_MESSAGE_NOTIFICATION', { COUNT: 1 }));
 	}
 
 	selectLanguage() {

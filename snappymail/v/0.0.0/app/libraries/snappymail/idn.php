@@ -33,7 +33,7 @@ abstract class IDN
 	/**
 	 * Converts IDN domain part to unicode
 	 * Like: 'Smile😀@xn--du8h.SnappyMail.eu' to 'Smile😀@📧.SnappyMail.eu'
-	 * When the '@' is missing, it does nothing
+	 * When the '@' is missing or the domain is invalid, it does nothing
 	 */
 	public static function emailToUtf8(string $address) : string
 	{
@@ -44,7 +44,10 @@ abstract class IDN
 	{
 //		if ($toAscii && \preg_match('/[^\x20-\x7E]/', $domain)) {
 //		if (!$toAscii && \preg_match('/(^|\\.)xn--/i', $domain)) {
-		return $toAscii ? \strtolower(\idn_to_ascii($domain)) : \idn_to_utf8($domain);
+		if (!$toAscii) {
+			return \strlen($domain) ? (\idn_to_utf8($domain) ?: $domain) : '';
+		}
+		return \strtolower(\idn_to_ascii($domain));
 /*
 		$domain = \explode('.', $domain);
 		foreach ($domain as $k => $v) {

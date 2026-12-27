@@ -66,6 +66,7 @@
 		"LABEL_ENABLE_CONTACTS": "Slå på kontakter",
 		"LABEL_ALLOW_SYNC": "Tillat synkronisering av kontakter (med ekstern CardDAV-tjener)",
 		"LABEL_STORAGE_TYPE": "Type",
+		"TYPE_SAVED_AFTER_TEST": "Typen lagres etter en vellykket test.",
 		"LABEL_STORAGE_DSN": "Dsn",
 		"LABEL_STORAGE_USER": "Bruker",
 		"LABEL_STORAGE_PASSWORD": "Passord",
@@ -84,6 +85,7 @@
 		"HTML_DOMAINS_HELPER": "Liste over domener som programmet kan få tilgang til.\n<br>\nTrykk på et navn for å sette opp domenet."
 	},
 	"TAB_SECURITY": {
+		"BUTTON_GENERATE": "Generer",
 		"LEGEND_SECURITY": "Sikkerhet",
 		"LABEL_USE_IMAGE_PROXY": "Bruk lokal mellomtjener for eksterne bilder",
 		"LABEL_AUTO_VERIFY": "Verify signatures automatically",
@@ -93,20 +95,14 @@
 		"LABEL_CURRENT_PASSWORD": "Gjeldende passord",
 		"LABEL_NEW_PASSWORD": "Nytt passord",
 		"LABEL_REPEAT_PASSWORD": "Gjenta",
+		"PASSWORD_TOO_SHORT": "Det nye passordet må ha minst 8 tegn.",
+		"LABEL_TOTP_SECRET": "TOTP-hemmelighet",
 		"LABEL_REQUIRE_VERIFICATION": "Krev bekreftelse av SSL-sertifikat",
 		"CRYPTO": "Crypto",
 		"LABEL_ALLOW_SELF_SIGNED": "Tillat selvutstedt sertifikat"
 	},
 	"TAB_ABOUT": {
-		"LEGEND_ABOUT": "Om",
-		"LABEL_TAG_HINT": "Rask, enkel, moderne og web-basert e-postklient",
-		"LABEL_ALL_RIGHTS_RESERVED": "Alle rettigheter reservert.",
-		"HINT_READ_CHANGE_LOG": "Les endringslogg før du oppdaterer.",
-		"HINT_IS_UP_TO_DATE": "SnappyMail er oppdatert.",
-		"HTML_NEW_VERSION": "Versjon <b>%VERSION%<\/b> er nå tilgjengelig.",
-		"LABEL_UPDATING": "Oppdaterer",
-		"LABEL_CHECKING": "Ser etter oppdateringer",
-		"BUTTON_RELEASES": "Utgivelser"
+		"LEGEND_ABOUT": "Om"
 	},
 	"POPUPS_DOMAIN_ALIAS": {
 		"TITLE_ADD_DOMAIN_ALIAS": "Legg til alias",
@@ -114,6 +110,7 @@
 		"LABEL_DOMAIN": "Domene"
 	},
 	"POPUPS_DOMAIN": {
+		"BUTTON_AUTOCONFIG": "Finn innstillinger",
 		"TITLE_ADD_DOMAIN": "Legg til domene",
 		"TITLE_ADD_DOMAIN_WITH_NAME": "Legg til «%NAME%»",
 		"TITLE_EDIT_DOMAIN": "Rediger «%NAME%»",
@@ -161,6 +158,9 @@
 		"RequestTimeout": "Forespørselen ble tidsavbrutt",
 		"InvalidToken": "Ugyldig symbol",
 		"AuthError": "Autentisering mislyktes",
+		"InvalidInputArgument": "Ugyldig inndata-argument",
+		"AccountNotAllowed": "Denne kontoen tillates ikke",
+		"DomainNotAllowed": "Dette domenet tillates ikke",
 		"DomainAlreadyExists": "Domenet finnes allerede",
 		"UnknownError": "Ukjent feil"
 	}

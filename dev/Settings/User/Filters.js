@@ -1,6 +1,13 @@
 import { koComputable, addObservablesTo } from 'External/ko';
 import { FolderUserStore } from 'Stores/User/Folder';
 import { SettingsGet/*, SettingsCapa*/ } from 'Common/Globals';
+import { i18n, getErrorMessage } from 'Common/Translator';
+import { AbstractViewPopup } from 'Knoin/AbstractViews';
+
+// The separate sieve.js must use this class. Its own copy would have no translations
+// and would replace the Knockout bindings of the application.
+rl.AbstractViewPopup = AbstractViewPopup;
+rl.getErrorMessage = getErrorMessage;
 
 //export class UserSettingsFilters /*extends AbstractViewSettings*/ {
 export class UserSettingsFilters /*extends AbstractViewSettings*/ {
@@ -20,7 +27,12 @@ export class UserSettingsFilters /*extends AbstractViewSettings*/ {
 			Sieve.loading.subscribe(value => this.loading(value));
 			Sieve.scripts.subscribe(value => this.scripts(value));
 			Sieve.updateList();
-		}).catch(e => console.error(e));
+		}).catch(e => {
+			console.error(e);
+			this.loading(false);
+			this.serverErrorDesc(i18n('GLOBAL/LOAD_INCOMPLETE'));
+			this.serverError(true);
+		});
 
 		this.hasActive = koComputable(() => this.scripts().filter(script=>script.active()).length);
 

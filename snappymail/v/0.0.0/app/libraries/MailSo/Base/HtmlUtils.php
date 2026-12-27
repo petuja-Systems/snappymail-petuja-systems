@@ -135,6 +135,11 @@ abstract class HtmlUtils
 			$oElement->removeAttribute('data-x-src');
 		}
 
+		// Address of a picture in the webmail itself: useless for others and it tells folder and file names
+		foreach ($xpath->query('//*[contains(@src, "?/Raw/&q[]=")]') as $oElement) {
+			$oElement->removeAttribute('src');
+		}
+
 		// style attribute images
 		foreach ($xpath->query('//*[@data-x-style-url]') as $oElement) {
 			$aCid = \json_decode($oElement->getAttribute('data-x-style-url'), true);

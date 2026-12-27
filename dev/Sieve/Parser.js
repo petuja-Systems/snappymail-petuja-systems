@@ -70,6 +70,7 @@ const
 	].join(')|(') + ')',
 
 	TokenError = [
+		/* T_UNKNOWN           */ '',
 		/* T_STRING_LIST       */ '',
 		/* T_QUOTED_STRING     */ '',
 		/* T_MULTILINE_STRING  */ '',
@@ -84,12 +85,12 @@ const
 		/* T_TAG               */ '',
 		/* T_IDENTIFIER        */ '',
 		/* T_NUMBER            */ '',
-		/* T_WHITESPACE        */ '',
-		/* T_UNKNOWN           */ ''
+		/* T_WHITESPACE        */ ''
 	];
 
 export const parseScript = (script, name = 'script.sieve') => {
-	script = script.replace(/\r?\n/g, '\r\n');
+	// The last line end is lost when a script is loaded
+	script = script.replace(/\r?\n/g, '\r\n') + '\r\n';
 
 	// Only activate available commands
 	const Commands = availableCommands();

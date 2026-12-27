@@ -46,7 +46,7 @@ class File implements \MailSo\Cache\DriverInterface
 	public function Set(string $sKey, string $sValue) : bool
 	{
 		$sPath = $this->generateCachedFileName($sKey, true);
-		return '' === $sPath ? false : false !== \file_put_contents($sPath, $sValue);
+		return '' !== $sPath && \MailSo\Base\Utils::writeFile($sPath, $sValue, false);
 	}
 
 	public function Exists(string $sKey) : bool

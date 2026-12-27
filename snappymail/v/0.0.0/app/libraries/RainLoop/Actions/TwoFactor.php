@@ -374,7 +374,8 @@ trait TwoFactor
 			if (!$oTwoFactor->Save($mRecord)) {
 				throw new ClientException(Notifications::UnknownError);
 			}
-			if (!$this->setTwoFactorSessionAssurance($oAccount, 'verified:'.$mRecord['FactorGeneration'])) {
+			if (!$this->setTwoFactorSessionAssurance($oAccount, 'verified:'.$mRecord['FactorGeneration'])
+			 || !$this->revokeOtherMainSessions($oAccount)) {
 				throw new ClientException(Notifications::UnknownError);
 			}
 
@@ -396,7 +397,7 @@ trait TwoFactor
 				$mRecord = $aState['Record'];
 				$mRecord['Enable'] = false;
 				$mRecord['FactorGeneration'] = TwoFactorService::NewGeneration();
-				if (!$oTwoFactor->Save($mRecord)) {
+				if (!$this->revokeOtherMainSessions($oAccount) || !$oTwoFactor->Save($mRecord)) {
 					throw new ClientException(Notifications::UnknownError);
 				}
 			}
@@ -415,6 +416,9 @@ trait TwoFactor
 			}
 			if (TwoFactorService::STATE_ENABLED === $aState['Status']) {
 				$this->confirmActiveTwoFactorWhileLocked($oAccount, $oTwoFactor, $aState);
+				if (!$this->revokeOtherMainSessions($oAccount)) {
+					throw new ClientException(Notifications::UnknownError);
+				}
 			}
 			if (TwoFactorService::STATE_MISSING !== $aState['Status'] && !$oTwoFactor->Clear()) {
 				throw new ClientException(Notifications::UnknownError);
@@ -460,7 +464,7 @@ trait TwoFactor
 			$mRecord = $aUpdated['Record'];
 			$mRecord['Enable'] = true;
 			$mRecord['FactorGeneration'] = TwoFactorService::NewGeneration();
-			if (!$oTwoFactor->Save($mRecord)) {
+			if (!$this->revokeOtherMainSessions($oAccount) || !$oTwoFactor->Save($mRecord)) {
 				throw new ClientException(Notifications::UnknownError);
 			}
 			return true;
@@ -646,6 +650,13 @@ trait TwoFactor
 							throw new ClientException(Notifications::AuthError);
 						}
 					} else if ('active' === $aChallenge['Status']) {
+						// The last choice counts, the used attempts stay
+						if ($bSignMe !== $aChallenge['SignMe']) {
+							$aChallenge['SignMe'] = $bSignMe;
+							if (!$this->storeChallengeAttemptState($oStorage, $oAccount, $sChallengeKey, $aChallenge)) {
+								throw new ClientException(Notifications::AuthError);
+							}
+						}
 						return [
 							'Challenge' => $aActive['Challenge'],
 							'ExpiresAt' => $aChallenge['ExpiresAt']
@@ -982,7 +993,7 @@ trait TwoFactor
 	private function assertTwoFactorStateValid(array $aState) : void
 	{
 		if (TwoFactorService::STATE_INVALID === $aState['Status']) {
-			throw new ClientException(Notifications::AuthError);
+			throw new ClientException(empty($aState['Unavailable']) ? Notifications::AuthError : Notifications::UnknownError);
 		}
 	}
 

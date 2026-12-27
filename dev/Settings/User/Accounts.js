@@ -8,6 +8,7 @@ import { AccountUserStore } from 'Stores/User/Account';
 import { IdentityUserStore } from 'Stores/User/Identity';
 import { SettingsUserStore } from 'Stores/User/Settings';
 import Remote from 'Remote/User/Fetch';
+import { saveOnChange } from 'Knoin/AbstractViews';
 
 import { showScreenPopup } from 'Knoin/Knoin';
 
@@ -27,7 +28,7 @@ export class UserSettingsAccounts /*extends AbstractViewSettings*/ {
 		this.identityForDeletion = ko.observable(null).askDeleteHelper();
 
 		this.showUnread = SettingsUserStore.showUnreadCount;
-		SettingsUserStore.showUnreadCount.subscribe(value => Remote.saveSetting('ShowUnreadCount', value));
+		saveOnChange(SettingsUserStore.showUnreadCount, 'ShowUnreadCount');
 
 //		this.additionalAccounts = koComputable(() => AccountUserStore.filter(account => account.isAdditional()));
 	}
@@ -80,7 +81,7 @@ export class UserSettingsAccounts /*extends AbstractViewSettings*/ {
 		if (identityToRemove?.askDelete()) {
 			this.identityForDeletion(null);
 			IdentityUserStore.remove(oIdentity => identityToRemove === oIdentity);
-			Remote.request('IdentityDelete', () => rl.app.accountsAndIdentities(), {
+			Remote.request('IdentityDelete', () => loadAccountsAndIdentities(), {
 				idToDelete: identityToRemove.id()
 			});
 		}

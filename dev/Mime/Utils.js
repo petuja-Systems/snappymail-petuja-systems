@@ -1,19 +1,33 @@
 
 import { ParseMime } from 'Mime/Parser';
+import { decodeEncodedWords, decodeText } from 'Mime/Encoding';
 import { AttachmentModel } from 'Model/Attachment';
 import { FileInfo } from 'Common/File';
 import { BEGIN_PGP_MESSAGE } from 'Stores/User/Pgp';
 
 import { EmailModel } from 'Model/Email';
 
+const BEGIN_PGP_SIGNED = '-----BEGIN PGP SIGNED MESSAGE-----',
+	END_PGP_SIGNATURE = '-----END PGP SIGNATURE-----';
+
 /**
- * @param string data
- * @param MessageModel message
+ * Is it one inline signed text (RFC 9580 section 7) without anything before or after it
  */
-export function MimeToMessage(data, message)
+export const isSignedText = text => {
+	text = text.trim();
+	return 0 === text.lastIndexOf(BEGIN_PGP_SIGNED)
+		&& text.length - END_PGP_SIGNATURE.length === text.indexOf(END_PGP_SIGNATURE);
+};
+
+/**
+ * @param string data Byte string: one character for each byte
+ * @param MessageModel message
+ * @param boolean isMail The data is a complete mail, and not something decrypted that can also be just a text
+ */
+export function MimeToMessage(data, message, isMail)
 {
 	const struct = ParseMime(data);
-	if (struct.headers) {
+	if (struct.header('content-type') || (isMail && struct.headers)) {
 		let html = struct.getByContentType('text/html'),
 			subject = struct.headerValue('subject');
 		html = html ? html.body : '';
@@ -21,8 +35,13 @@ export function MimeToMessage(data, message)
 		// Content-Type: ...; protected-headers="v1"
 		subject && message.subject(subject);
 
+		if (isMail) {
+			const date = Date.parse(struct.headerValue('date'));
+			date && message.dateTimestamp(date / 1000);
+		}
+
 		// EmailCollectionModel
-		['from','to'].forEach(name => {
+		(isMail ? ['from','to','cc','bcc'] : ['from','to']).forEach(name => {
 			const items = message[name];
 			struct.headerValue(name)?.forEach(item => {
 				item = new EmailModel(item.email, item.name);
@@ -36,14 +55,17 @@ export function MimeToMessage(data, message)
 		struct.forEach(part => {
 			let cd = part.header('content-disposition'),
 				cId = part.header('content-id'),
-				type = part.header('content-type');
+				type = part.header('content-type'),
+				mimeType = type?.value.toLowerCase() || 'text/plain',
+				// Everything outside of the signed part is not covered by the signature
+				partial = part !== struct;
 			if (cId || cd) {
 				// if (cd && 'attachment' === cd.value) {
 				let attachment = new AttachmentModel;
-				attachment.mimeType = type.value;
-				attachment.fileName = type.name || (cd && cd.params.filename) || '';
+				attachment.mimeType = mimeType;
+				attachment.fileName = decodeEncodedWords(cd?.params.filename || type?.params.name || '');
 				attachment.fileNameExt = attachment.fileName.replace(/^.+(\.[a-z]+)$/, '$1');
-				attachment.fileType = FileInfo.getType('', type.value);
+				attachment.fileType = FileInfo.getType('', mimeType);
 				attachment.url = part.dataUrl;
 				attachment.estimatedSize = part.body.length;
 /*
@@ -65,25 +87,28 @@ export function MimeToMessage(data, message)
 				} else {
 					message.attachments.push(attachment);
 				}
-			} else if ('multipart/signed' === type.value) {
-				let protocol = type.params.protocol;
+			} else if ('multipart/signed' === mimeType) {
+				let protocol = type.params.protocol?.toLowerCase();
 				if ('application/pgp-signature' === protocol) {
 					message.pgpSigned({
-						micAlg: type.micalg,
+						partial,
+						micAlg: type.params.micalg,
 						bodyPart: part.parts[0],
 						sigPart: part.parts[1]
 					});
-				} else if ('application/pkcs7-signature' === protocol.replace('x-')) {
+				} else if ('application/pkcs7-signature' === protocol?.replace('x-', '')) {
 					message.smimeSigned({
-						micAlg: type.micalg,
+						partial,
+						micAlg: type.params.micalg,
 						bodyPart: part,
 						sigPart: part.parts[1], // For importing
 						detached: true
 					});
 				}
-			} else if ('application/pkcs7-mime' === type.value /*&& 'signed-data' === type.params['smime-type']=*/) {
+			} else if ('application/pkcs7-mime' === mimeType.replace('x-', '')) {
 				message.smimeSigned({
-					micAlg: type.micalg,
+					partial,
+					micAlg: type.params.micalg,
 					bodyPart: part,
 					detached: false
 				});
@@ -94,10 +119,14 @@ export function MimeToMessage(data, message)
 		message.plain(text ? text.body : '');
 		message.html(html);
 	} else {
-		message.plain(data);
+		message.html('');
+		message.plain(decodeText('utf-8', data).replace(/\r\n/g, '\n'));
 	}
 
+	// Encrypted or signed again
 	if (message.plain().includes(BEGIN_PGP_MESSAGE)) {
-		message.pgpSigned(true);
+		message.pgpEncrypted({ keyIds: [] });
+	} else if (message.plain().includes(BEGIN_PGP_SIGNED)) {
+		message.pgpSigned({});
 	}
 }
